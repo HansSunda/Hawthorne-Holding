@@ -8,8 +8,8 @@ An end-to-end **Consolidated Enterprise Business Simulator & BI Data Warehouse**
 
 ## Live Production Portal
 
-- **Web App & Holding Command Center:** `PENDING_VERCEL_URL`
-- **Public Read-Only SQL Sandbox:** `PENDING_VERCEL_URL/sql-lab`
+- **Web App & Holding Command Center:** https://hawthorne-holding-sim.vercel.app
+- **Public Read-Only SQL Sandbox:** https://hawthorne-holding-sim.vercel.app/sql-lab
 - **Star Schema CSV Export Pack:** [`analytics/exports/`](./analytics/exports) (14 Power BI & Google Sheets-ready CSV files)
 
 ---
