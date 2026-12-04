@@ -68,7 +68,8 @@ export default async function AnalyticsPage() {
 
   return (
     <AppShell user={user} clock={clock} consolidatedCash={consolidatedCash}>
-      <AnalyticsClient
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <AnalyticsClient
         businesses={businesses}
         allPnl={pnlRows as DailyPnlRow[]}
         consolidatedDaily={
@@ -93,6 +94,7 @@ export default async function AnalyticsPage() {
           }>
         }
       />
+      </div>
     </AppShell>
   );
 }

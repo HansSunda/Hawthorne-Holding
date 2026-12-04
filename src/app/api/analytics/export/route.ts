@@ -13,30 +13,69 @@ function getExportPool(): Pool {
   return exportPool;
 }
 
-const ALLOWED_EXPORT_QUERIES: Record<string, string> = {
-  dim_business: "SELECT * FROM dim_business ORDER BY id",
-  dim_sector: "SELECT * FROM dim_sector ORDER BY sector",
-  dim_date: "SELECT * FROM dim_date ORDER BY sim_day",
-  dim_customer: "SELECT * FROM dim_customer ORDER BY id",
-  dim_product: "SELECT * FROM dim_product ORDER BY business_id, product_id",
-  fact_holding_daily_pnl:
-    "SELECT * FROM fact_holding_daily_pnl ORDER BY sim_day, business_id",
-  fact_intercompany_eliminations:
-    "SELECT * FROM fact_intercompany_eliminations ORDER BY sim_day, business_id",
-  v_holding_consolidated_daily:
-    "SELECT * FROM v_holding_consolidated_daily ORDER BY sim_day",
-  v_market_share_daily:
-    "SELECT * FROM v_market_share_daily ORDER BY sim_day, sector, slug",
-  v_cannibalization_matrix:
-    "SELECT * FROM v_cannibalization_matrix ORDER BY sector, slug",
-  v_courier_sla_customer_impact:
-    "SELECT * FROM v_courier_sla_customer_impact ORDER BY sim_day, sender_slug",
-  v_bank_credit_risk_cohorts:
-    "SELECT * FROM v_bank_credit_risk_cohorts ORDER BY loan_scope, risk_tier",
-  v_clothing_size_performance:
-    "SELECT * FROM v_clothing_size_performance ORDER BY slug, product_sku, size_label",
-  v_holding_accounting_reconciliation:
-    "SELECT * FROM v_holding_accounting_reconciliation ORDER BY sim_day, slug",
+const ALLOWED_EXPORT_QUERIES: Record<
+  string,
+  { base: string; filteredBySlug?: string }
+> = {
+  dim_business: {
+    base: "SELECT * FROM dim_business ORDER BY id",
+    filteredBySlug: "SELECT * FROM dim_business WHERE slug = $1 ORDER BY id",
+  },
+  dim_sector: {
+    base: "SELECT * FROM dim_sector ORDER BY sector",
+  },
+  dim_date: {
+    base: "SELECT * FROM dim_date ORDER BY sim_day",
+  },
+  dim_customer: {
+    base: "SELECT * FROM dim_customer ORDER BY id",
+  },
+  dim_product: {
+    base: "SELECT * FROM dim_product ORDER BY business_id, product_id",
+    filteredBySlug:
+      "SELECT * FROM dim_product WHERE business_slug = $1 ORDER BY product_id",
+  },
+  fact_holding_daily_pnl: {
+    base: "SELECT * FROM fact_holding_daily_pnl ORDER BY sim_day, business_id",
+    filteredBySlug:
+      "SELECT * FROM fact_holding_daily_pnl WHERE slug = $1 ORDER BY sim_day",
+  },
+  fact_intercompany_eliminations: {
+    base: "SELECT * FROM fact_intercompany_eliminations ORDER BY sim_day, business_id",
+    filteredBySlug:
+      "SELECT * FROM fact_intercompany_eliminations WHERE reporting_entity = $1 ORDER BY sim_day",
+  },
+  v_holding_consolidated_daily: {
+    base: "SELECT * FROM v_holding_consolidated_daily ORDER BY sim_day",
+  },
+  v_market_share_daily: {
+    base: "SELECT * FROM v_market_share_daily ORDER BY sim_day, sector, slug",
+    filteredBySlug:
+      "SELECT * FROM v_market_share_daily WHERE slug = $1 ORDER BY sim_day",
+  },
+  v_cannibalization_matrix: {
+    base: "SELECT * FROM v_cannibalization_matrix ORDER BY sector, slug",
+    filteredBySlug:
+      "SELECT * FROM v_cannibalization_matrix WHERE slug = $1",
+  },
+  v_courier_sla_customer_impact: {
+    base: "SELECT * FROM v_courier_sla_customer_impact ORDER BY sim_day, sender_slug",
+    filteredBySlug:
+      "SELECT * FROM v_courier_sla_customer_impact WHERE sender_slug = $1 ORDER BY sim_day",
+  },
+  v_bank_credit_risk_cohorts: {
+    base: "SELECT * FROM v_bank_credit_risk_cohorts ORDER BY loan_scope, risk_tier",
+  },
+  v_clothing_size_performance: {
+    base: "SELECT * FROM v_clothing_size_performance ORDER BY slug, product_sku, size_label",
+    filteredBySlug:
+      "SELECT * FROM v_clothing_size_performance WHERE slug = $1 ORDER BY product_sku, size_label",
+  },
+  v_holding_accounting_reconciliation: {
+    base: "SELECT * FROM v_holding_accounting_reconciliation ORDER BY sim_day, slug",
+    filteredBySlug:
+      "SELECT * FROM v_holding_accounting_reconciliation WHERE slug = $1 ORDER BY sim_day",
+  },
 };
 
 function escapeCsvCell(val: unknown): string {
@@ -55,14 +94,13 @@ function escapeCsvCell(val: unknown): string {
 
 export async function GET(req: NextRequest) {
   const table = req.nextUrl.searchParams.get("table") ?? "";
-  const query = ALLOWED_EXPORT_QUERIES[table];
+  const slug = req.nextUrl.searchParams.get("slug")?.trim() ?? "";
+  const spec = ALLOWED_EXPORT_QUERIES[table];
 
-  if (!query) {
+  if (!spec) {
     return NextResponse.json(
       {
-        error: `Unsupported or restricted export table "${table}". Allowed: ${Object.keys(
-          ALLOWED_EXPORT_QUERIES
-        ).join(", ")}`,
+        error: `Unsupported or restricted export table "${table}".`,
       },
       { status: 400 }
     );
@@ -70,7 +108,11 @@ export async function GET(req: NextRequest) {
 
   try {
     const pool = getExportPool();
-    const res = await pool.query(query);
+    const res =
+      slug && spec.filteredBySlug
+        ? await pool.query(spec.filteredBySlug, [slug])
+        : await pool.query(spec.base);
+
     const cols = res.fields.map((f) => f.name);
     const lines: string[] = [cols.map(escapeCsvCell).join(",")];
 
@@ -78,12 +120,13 @@ export async function GET(req: NextRequest) {
       lines.push(cols.map((c) => escapeCsvCell(row[c])).join(","));
     }
 
+    const fileName = slug ? `${slug}_${table}.csv` : `${table}.csv`;
     const csv = lines.join("\r\n");
     return new NextResponse(csv, {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${table}.csv"`,
+        "Content-Disposition": `attachment; filename="${fileName}"`,
         "Cache-Control": "no-store",
       },
     });

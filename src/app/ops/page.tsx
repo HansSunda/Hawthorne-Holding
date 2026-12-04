@@ -128,7 +128,8 @@ export default async function OpsPage() {
 
   return (
     <AppShell user={user} clock={clock} consolidatedCash={consolidatedCash}>
-      <OpsClient
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <OpsClient
         user={user}
         clock={clock}
         businesses={businesses}
@@ -158,6 +159,7 @@ export default async function OpsPage() {
           } | undefined) ?? null
         }
       />
+      </div>
     </AppShell>
   );
 }

@@ -3,7 +3,20 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Menu, X, LogOut, ShieldCheck } from "lucide-react";
+import {
+  Menu,
+  X,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Building2,
+} from "lucide-react";
+import {
+  BRAND_DIRECTORY,
+  SECTOR_GROUPS,
+  getBrandMeta,
+  getBrandTheme,
+} from "@/lib/brandThemes";
 import type { AuthUser, HoldingClock } from "@/lib/types";
 
 interface AppShellProps {
@@ -11,6 +24,7 @@ interface AppShellProps {
   user: AuthUser | null;
   clock?: HoldingClock | null;
   consolidatedCash?: number;
+  activeBrandSlug?: string | null;
 }
 
 function formatUsd(val: number): string {
@@ -33,19 +47,32 @@ export function AppShell({
   user,
   clock,
   consolidatedCash,
+  activeBrandSlug = null,
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const navItems = [
-    { href: "/", label: "Holding" },
-    { href: "/ops", label: "Operations" },
-    { href: "/decisions", label: "Decisions" },
-    { href: "/analytics", label: "Analytics" },
-    { href: "/sql-lab", label: "SQL Lab" },
-  ];
+  const theme = getBrandTheme(activeBrandSlug);
+  const activeMeta = activeBrandSlug ? getBrandMeta(activeBrandSlug) : null;
+
+  const navItems = activeBrandSlug
+    ? [
+        { href: `/brands/${activeBrandSlug}`, label: theme.storefrontTabLabel },
+        { href: `/brands/${activeBrandSlug}/ops`, label: "Operations" },
+        { href: `/brands/${activeBrandSlug}/decisions`, label: "Decisions" },
+        { href: `/brands/${activeBrandSlug}/analytics`, label: "Analytics" },
+        { href: `/brands/${activeBrandSlug}/sql-lab`, label: "SQL Lab" },
+      ]
+    : [
+        { href: "/", label: "Holding" },
+        { href: "/ops", label: "Operations" },
+        { href: "/decisions", label: "Decisions" },
+        { href: "/analytics", label: "Analytics" },
+        { href: "/sql-lab", label: "SQL Lab" },
+      ];
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -58,194 +85,385 @@ export function AppShell({
     }
   }
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[#F7F4EE] text-[#1C1714] overflow-x-clip">
-      <header className="sticky top-0 z-30 border-b border-[#E2DACD] bg-[#F7F4EE]/95 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4">
-          {/* Left: Brand */}
-          <div className="flex items-center justify-start min-w-0">
-            <Link
-              href="/"
-              onClick={() => setMobileOpen(false)}
-              className="group flex items-baseline gap-2.5 whitespace-nowrap"
-            >
-              <span className="font-serif text-xl sm:text-2xl tracking-tight font-medium text-[#1C1714]">
-                Hawthorne &amp; Co.
-              </span>
-              <span className="hidden xl:inline text-xs font-mono uppercase tracking-[0.14em] text-[#5C4B3E]">
-                Holdings
-              </span>
-            </Link>
+  function renderSidebarContents(onNavigate?: () => void) {
+    return (
+      <div className="flex flex-col h-full py-4 px-3 space-y-5 overflow-y-auto">
+        <div>
+          <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#7D6C5D]">
+            HOLDING GROUP
           </div>
-
-          {/* Center: Desktop Navigation */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden md:flex items-center justify-center gap-1 lg:gap-2"
+          <Link
+            href="/"
+            onClick={onNavigate}
+            className={`flex items-center gap-2 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
+              !activeBrandSlug
+                ? "bg-[#1C1714] text-[#F7F4EE]"
+                : "text-[#3D3128] hover:bg-black/5"
+            }`}
           >
-            {navItems.map((item) => {
-              const active =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`px-3 py-1.5 text-sm whitespace-nowrap transition-colors ${
-                    active
-                      ? "bg-[#1C1714] text-[#F7F4EE] font-medium"
-                      : "text-[#5C4B3E] hover:text-[#1C1714] hover:bg-[#EFECE4]"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right: Account + Mobile Menu */}
-          <div className="flex items-center justify-end gap-2 min-w-0">
-            {user ? (
-              <div className="hidden sm:flex items-center gap-2 min-w-0">
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-[#E2DACD] bg-white text-xs truncate max-w-[200px] hover:border-[#1C1714]"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#B45F24] shrink-0" />
-                  <span className="font-medium truncate">{user.display_name}</span>
-                  <span
-                    className={`px-1.5 py-0.5 text-[10px] font-mono uppercase border ${
-                      ROLE_BADGE_STYLES[user.role] ?? ROLE_BADGE_STYLES.customer
-                    }`}
-                  >
-                    {user.role}
-                  </span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  disabled={signingOut}
-                  title="Sign out"
-                  className="p-1.5 border border-[#E2DACD] bg-white text-[#5C4B3E] hover:text-[#1C1714] hover:border-[#1C1714] cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : (
-              <Link
-                href="/login"
-                className="hidden md:inline-flex items-center px-3 py-1.5 border border-[#1C1714] text-xs font-mono uppercase tracking-wider text-[#1C1714] hover:bg-[#1C1714] hover:text-[#F7F4EE] transition-colors whitespace-nowrap"
-              >
-                Sign In
-              </Link>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setMobileOpen((prev) => !prev)}
-              aria-label="Toggle navigation menu"
-              className="md:hidden p-2 border border-[#E2DACD] bg-white text-[#1C1714]"
-            >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
+            <Building2 className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Hawthorne Command Center</span>
+          </Link>
         </div>
 
-        {/* Mobile Drawer */}
-        {mobileOpen && (
-          <div className="md:hidden border-t border-[#E2DACD] bg-[#F7F4EE] px-4 py-4 space-y-3">
-            <div className="flex flex-col gap-1">
+        {SECTOR_GROUPS.map((group) => {
+          const items = BRAND_DIRECTORY.filter(
+            (b) => b.sector === group.sector
+          );
+          return (
+            <div key={group.sector}>
+              <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#7D6C5D]">
+                {group.label}
+              </div>
+              <div className="space-y-0.5">
+                {items.map((item) => {
+                  const isActive = activeBrandSlug === item.slug;
+                  return (
+                    <Link
+                      key={item.slug}
+                      href={`/brands/${item.slug}`}
+                      onClick={onNavigate}
+                      className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs rounded-sm transition-colors ${
+                        isActive
+                          ? "font-semibold bg-white shadow-xs"
+                          : "text-[#493B30] hover:bg-black/5"
+                      }`}
+                      style={
+                        isActive
+                          ? {
+                              color: theme.ink,
+                              borderLeft: `3px solid ${item.accent}`,
+                            }
+                          : undefined
+                      }
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: item.accent }}
+                      />
+                      <span className="truncate">{item.brand_name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="min-h-screen flex overflow-x-clip transition-colors duration-200"
+      style={{ backgroundColor: theme.bg, color: theme.ink }}
+    >
+      {/* Desktop Collapsible Left Sector Sidebar */}
+      {desktopSidebarOpen && (
+        <aside
+          aria-label="Subsidiary directory sidebar"
+          className="hidden lg:flex lg:flex-col w-60 shrink-0 border-r sticky top-0 h-screen"
+          style={{
+            backgroundColor: theme.headerBg,
+            borderColor: theme.border,
+          }}
+        >
+          <div
+            className="h-16 px-4 flex items-center justify-between border-b shrink-0"
+            style={{ borderColor: theme.border }}
+          >
+            <Link href="/" className="font-mono text-[11px] uppercase tracking-[0.14em] font-semibold">
+              HAWTHORNE &amp; CO.
+            </Link>
+            <button
+              type="button"
+              onClick={() => setDesktopSidebarOpen(false)}
+              title="Collapse sidebar"
+              className="p-1 hover:bg-black/5 rounded-sm cursor-pointer"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          </div>
+          {renderSidebarContents()}
+        </aside>
+      )}
+
+      {/* Right Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        {/* Sticky Top Header */}
+        <header
+          className="sticky top-0 z-30 border-b backdrop-blur-sm"
+          style={{
+            backgroundColor: `${theme.bg}F2`,
+            borderColor: theme.border,
+          }}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4">
+            {/* Left: Sidebar toggle + Active Brand Title */}
+            <div className="flex items-center justify-start gap-2.5 min-w-0">
+              {!desktopSidebarOpen && (
+                <button
+                  type="button"
+                  onClick={() => setDesktopSidebarOpen(true)}
+                  title="Open subsidiary directory"
+                  className="hidden lg:inline-flex p-1.5 border bg-white/80 hover:bg-white cursor-pointer"
+                  style={{ borderColor: theme.border }}
+                >
+                  <PanelLeftOpen className="w-4 h-4" />
+                </button>
+              )}
+
+              <Link
+                href={activeBrandSlug ? `/brands/${activeBrandSlug}` : "/"}
+                onClick={() => setMobileOpen(false)}
+                className="group flex items-baseline gap-2.5 min-w-0 whitespace-nowrap"
+              >
+                <span className="font-serif text-xl sm:text-2xl tracking-tight font-medium truncate">
+                  {activeMeta ? activeMeta.short_name : "Hawthorne & Co."}
+                </span>
+                <span
+                  className="hidden xl:inline text-xs font-mono uppercase tracking-[0.14em]"
+                  style={{ color: theme.muted }}
+                >
+                  {activeMeta ? activeMeta.est_label : "HOLDINGS"}
+                </span>
+              </Link>
+            </div>
+
+            {/* Center: Desktop Underline Tabs (identical to Alder & Roast) */}
+            <nav
+              aria-label="Primary navigation"
+              className="hidden md:flex items-center justify-center gap-1 lg:gap-3"
+            >
               {navItems.map((item) => {
-                const active =
-                  item.href === "/"
-                    ? pathname === "/"
-                    : pathname.startsWith(item.href);
+                const isRoot =
+                  item.href === "/" ||
+                  (activeBrandSlug &&
+                    item.href === `/brands/${activeBrandSlug}`);
+                const active = isRoot
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`px-3 py-2 text-sm ${
-                      active
-                        ? "bg-[#1C1714] text-[#F7F4EE] font-medium"
-                        : "text-[#5C4B3E] hover:bg-[#EFECE4]"
-                    }`}
+                    className="px-2.5 py-2 text-sm font-medium whitespace-nowrap transition-colors border-b-2"
+                    style={{
+                      borderColor: active ? theme.accent : "transparent",
+                      color: active ? theme.ink : theme.muted,
+                    }}
                   >
                     {item.label}
                   </Link>
                 );
               })}
-            </div>
+            </nav>
 
-            {typeof consolidatedCash === "number" && (
-              <div className="px-3 py-2 border border-[#E2DACD] bg-white flex items-center justify-between text-xs font-mono">
-                <span className="text-[#5C4B3E]">GROUP CASH</span>
-                <span className="font-semibold text-[#1C1714] tabular-nums">
-                  {formatUsd(consolidatedCash)}
+            {/* Right: Account + Mobile Menu */}
+            <div className="flex items-center justify-end gap-2 min-w-0">
+              {user ? (
+                <div className="hidden sm:flex items-center gap-1.5 min-w-0">
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center gap-2 px-2.5 py-1 border bg-white text-xs max-w-[205px] hover:border-black"
+                    style={{ borderColor: theme.border }}
+                  >
+                    <span className="font-medium truncate">
+                      {user.display_name}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 text-[10px] font-mono uppercase border ${
+                        ROLE_BADGE_STYLES[user.role] ??
+                        ROLE_BADGE_STYLES.customer
+                      }`}
+                    >
+                      {user.role}
+                    </span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    disabled={signingOut}
+                    title="Sign out"
+                    className="p-1.5 border bg-white hover:border-black cursor-pointer"
+                    style={{ borderColor: theme.border, color: theme.muted }}
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/login"
+                  className="hidden md:inline-flex items-center px-3 py-1.5 border text-xs font-mono uppercase tracking-wider hover:bg-black hover:text-white transition-colors whitespace-nowrap"
+                  style={{ borderColor: theme.ink, color: theme.ink }}
+                >
+                  Sign In
+                </Link>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setMobileOpen((prev) => !prev)}
+                aria-label="Toggle navigation & subsidiaries"
+                className="lg:hidden p-2 border bg-white"
+                style={{ borderColor: theme.border, color: theme.ink }}
+              >
+                {mobileOpen ? (
+                  <X className="w-5 h-5" />
+                ) : (
+                  <Menu className="w-5 h-5" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Drawer (Sub-tabs + Full 9-Brand Sector Directory) */}
+          {mobileOpen && (
+            <div
+              className="lg:hidden border-t max-h-[80vh] overflow-y-auto px-4 py-4 space-y-4"
+              style={{
+                backgroundColor: theme.bg,
+                borderColor: theme.border,
+              }}
+            >
+              <div className="flex flex-col gap-1">
+                {navItems.map((item) => {
+                  const isRoot =
+                    item.href === "/" ||
+                    (activeBrandSlug &&
+                      item.href === `/brands/${activeBrandSlug}`);
+                  const active = isRoot
+                    ? pathname === item.href
+                    : pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className="px-3 py-2 text-sm font-medium border-l-2"
+                      style={{
+                        borderColor: active ? theme.accent : "transparent",
+                        backgroundColor: active ? "#FFFFFF" : "transparent",
+                      }}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div
+                className="border-t pt-3"
+                style={{ borderColor: theme.border }}
+              >
+                {renderSidebarContents(() => setMobileOpen(false))}
+              </div>
+
+              {typeof consolidatedCash === "number" && (
+                <div
+                  className="px-3 py-2 border bg-white flex items-center justify-between text-xs font-mono"
+                  style={{ borderColor: theme.border }}
+                >
+                  <span style={{ color: theme.muted }}>GROUP CASH</span>
+                  <span className="font-semibold tabular-nums">
+                    {formatUsd(consolidatedCash)}
+                  </span>
+                </div>
+              )}
+
+              {user ? (
+                <div
+                  className="pt-2 border-t flex items-center justify-between text-xs"
+                  style={{ borderColor: theme.border }}
+                >
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <div className="font-medium">{user.display_name}</div>
+                    <div
+                      className="font-mono uppercase"
+                      style={{ color: theme.muted }}
+                    >
+                      {user.role} · Account
+                    </div>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    disabled={signingOut}
+                    className="px-2.5 py-1 border bg-white"
+                    style={{ borderColor: theme.border }}
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="block w-full text-center px-3 py-2 text-xs font-mono uppercase tracking-wider text-white"
+                  style={{ backgroundColor: theme.ink }}
+                >
+                  Sign In / Register
+                </Link>
+              )}
+            </div>
+          )}
+        </header>
+
+        <main className="flex-1 w-full">{children}</main>
+
+        <footer
+          className="border-t py-6 mt-12"
+          style={{
+            backgroundColor: theme.headerBg,
+            borderColor: theme.border,
+          }}
+        >
+          <div
+            className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 text-xs"
+            style={{ color: theme.muted }}
+          >
+            <div className="font-mono">
+              {activeMeta
+                ? `${activeMeta.brand_name.toUpperCase()} · PART OF HAWTHORNE & CO. HOLDINGS`
+                : "HAWTHORNE & CO. HOLDINGS · 9 SUBSIDIARIES · 4 SECTORS"}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 font-mono">
+              {typeof consolidatedCash === "number" && (
+                <div
+                  className="inline-flex items-center gap-2 px-2.5 py-1 border bg-white tabular-nums"
+                  style={{ borderColor: theme.border, color: theme.ink }}
+                >
+                  <span style={{ color: theme.muted }}>GROUP CASH</span>
+                  <span className="font-semibold">
+                    {formatUsd(consolidatedCash)}
+                  </span>
+                </div>
+              )}
+              <div
+                className="inline-flex items-center gap-2 px-2.5 py-1 border bg-white tabular-nums"
+                style={{ borderColor: theme.border, color: theme.ink }}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{
+                    backgroundColor: clock?.is_running
+                      ? "#235E45"
+                      : theme.accent,
+                  }}
+                />
+                <span>
+                  DAY {String(clock?.current_sim_day ?? 0).padStart(3, "0")} ·{" "}
+                  {clock?.sim_date ?? "2026-01-01"} ·{" "}
+                  {clock?.is_running ? "RUNNING" : "PAUSED"}
                 </span>
               </div>
-            )}
-
-            {user ? (
-              <div className="pt-2 border-t border-[#E2DACD] flex items-center justify-between text-xs">
-                <Link href="/login" onClick={() => setMobileOpen(false)}>
-                  <div className="font-medium text-[#1C1714]">{user.display_name}</div>
-                  <div className="font-mono uppercase text-[#5C4B3E]">{user.role} · Account</div>
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  disabled={signingOut}
-                  className="px-2.5 py-1 border border-[#E2DACD] bg-white text-[#1C1714]"
-                >
-                  Sign Out
-                </button>
-              </div>
-            ) : (
-              <Link
-                href="/login"
-                onClick={() => setMobileOpen(false)}
-                className="block w-full text-center px-3 py-2 border border-[#1C1714] bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-wider"
-              >
-                Sign In / Register
-              </Link>
-            )}
-          </div>
-        )}
-      </header>
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {children}
-      </main>
-
-      <footer className="border-t border-[#E2DACD] bg-[#EFECE4]/60 py-6 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 text-xs text-[#5C4B3E]">
-          <div className="font-mono">
-            HAWTHORNE &amp; CO. HOLDINGS · 9 SUBSIDIARIES · 4 SECTORS
-          </div>
-          <div className="flex flex-wrap items-center gap-3 font-mono">
-            {typeof consolidatedCash === "number" && (
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 border border-[#E2DACD] bg-white text-[#1C1714] tabular-nums">
-                <span className="text-[#5C4B3E]">CONSOLIDATED CASH</span>
-                <span className="font-semibold">{formatUsd(consolidatedCash)}</span>
-              </div>
-            )}
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 border border-[#E2DACD] bg-white text-[#1C1714] tabular-nums">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  clock?.is_running ? "bg-emerald-700" : "bg-[#B45F24]"
-                }`}
-              />
-              <span>
-                DAY {String(clock?.current_sim_day ?? 0).padStart(3, "0")} ·{" "}
-                {clock?.sim_date ?? "2026-01-01"} ·{" "}
-                {clock?.is_running ? "RUNNING" : "PAUSED"}
-              </span>
             </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }

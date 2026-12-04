@@ -157,12 +157,14 @@ export default async function DecisionsPage() {
 
   return (
     <AppShell user={user} clock={clock} consolidatedCash={consolidatedCash}>
-      <DecisionsClient
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <DecisionsClient
         user={user}
         businesses={businesses}
         params={paramRows as BusinessOperatingParams[]}
         decisions={evaluations}
       />
+      </div>
     </AppShell>
   );
 }
