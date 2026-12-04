@@ -1,0 +1,8 @@
+sector,slug,active_customers,brand_orders,multi_brand_switchers,cross_shop_rate_pct
+clothing,linen-loom,286,912,277,96.85
+clothing,wren-stitch,291,1009,277,95.19
+coffee,alder-roast,300,7393,300,100.00
+coffee,birch-steam,300,7030,300,100.00
+coffee,rowan-house,300,8825,300,100.00
+restaurant,bramble-bowl,300,8170,300,100.00
+restaurant,hearth-sage,300,8693,300,100.00

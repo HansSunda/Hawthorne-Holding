@@ -1,0 +1,36 @@
+product_id,business_id,business_slug,sector,sku,product_name,category,base_price,unit_cost,unit_margin,is_active
+1,1,alder-roast,coffee,AR-ESP-01,Single-Origin Espresso,coffee,4.5000,0.9500,3.5500,true
+2,1,alder-roast,coffee,AR-LAT-02,Oat Honey Cortado,coffee,5.7500,1.4500,4.3000,true
+3,1,alder-roast,coffee,AR-POU-03,Ethiopia Washed Pour-Over,coffee,6.2500,1.5500,4.7000,true
+4,1,alder-roast,coffee,AR-PAS-04,Brown Butter Croissant,pastry,4.9500,1.6500,3.3000,true
+5,1,alder-roast,coffee,AR-PAS-05,Cardamom Morning Bun,pastry,5.2500,1.7000,3.5500,true
+6,2,birch-steam,coffee,BS-AMR-01,Commuter Drip Black,coffee,2.9500,0.5500,2.4000,true
+7,2,birch-steam,coffee,BS-LAT-02,Classic House Latte,coffee,3.9500,0.9500,3.0000,true
+8,2,birch-steam,coffee,BS-CLD-03,Cold Brew Express,coffee,3.7500,0.8500,2.9000,true
+9,2,birch-steam,coffee,BS-PAS-04,Warm Cheddar Biscuit,pastry,3.5000,1.1500,2.3500,true
+10,2,birch-steam,coffee,BS-PAS-05,Cinnamon Brioche Knot,pastry,3.8000,1.2000,2.6000,true
+11,3,rowan-house,coffee,RH-FLT-01,Roaster Tasting Flight,coffee,8.5000,2.1000,6.4000,true
+12,3,rowan-house,coffee,RH-VEL-02,Velvet Flat White,coffee,5.9500,1.4000,4.5500,true
+13,3,rowan-house,coffee,RH-MAT-03,Uji Matcha Tonic,tea,6.5000,1.7500,4.7500,true
+14,3,rowan-house,coffee,RH-TAR-04,Dark Chocolate Hazelnut Tart,pastry,7.2500,2.2500,5.0000,true
+15,3,rowan-house,coffee,RH-TAR-05,Lemon Olive Oil Cake Slice,pastry,6.7500,2.0000,4.7500,true
+16,4,hearth-sage,restaurant,HS-STK-01,Herb-Crusted Bavette Plate,main,24.0000,8.4000,15.6000,true
+17,4,hearth-sage,restaurant,HS-PAS-02,Wild Mushroom Tagliatelle,main,19.5000,5.8000,13.7000,true
+18,4,hearth-sage,restaurant,HS-SLM-03,Wood-Roasted Trout & Fennel,main,22.0000,7.6000,14.4000,true
+19,4,hearth-sage,restaurant,HS-STR-04,Charred Sourdough & Cultured Butter,starter,9.0000,2.2000,6.8000,true
+20,4,hearth-sage,restaurant,HS-DES-05,Salted Caramel Pot de Creme,dessert,10.5000,2.8000,7.7000,true
+21,5,bramble-bowl,restaurant,BB-BWL-01,Charred Chicken Farro Bowl,bowl,12.5000,4.1000,8.4000,true
+22,5,bramble-bowl,restaurant,BB-BWL-02,Miso Glazed Salmon Bowl,bowl,14.5000,5.1000,9.4000,true
+23,5,bramble-bowl,restaurant,BB-BWL-03,Crispy Halloumi Harvest Bowl,bowl,11.7500,3.6000,8.1500,true
+24,5,bramble-bowl,restaurant,BB-SID-04,Roasted Sweet Potato Wedges,side,5.5000,1.5000,4.0000,true
+25,5,bramble-bowl,restaurant,BB-DRK-05,Sparkling Yuzu Ginger Cooler,beverage,4.2500,1.1000,3.1500,true
+26,6,linen-loom,clothing,LL-SHRT-01,Washed Flax Linen Shirt,tops,68.0000,24.0000,44.0000,true
+27,6,linen-loom,clothing,LL-TEE-02,Heavyweight Organic Cotton Tee,tops,34.0000,10.5000,23.5000,true
+28,6,linen-loom,clothing,LL-CHNO-03,Relaxed Twill Everyday Trouser,bottoms,78.0000,27.5000,50.5000,true
+29,6,linen-loom,clothing,LL-KNIT-04,Merino Rib Crewneck,knitwear,92.0000,33.0000,59.0000,true
+30,6,linen-loom,clothing,LL-CHOR-05,Brushed Canvas Chore Jacket,outerwear,118.0000,42.0000,76.0000,true
+31,7,wren-stitch,clothing,WS-JKT-01,Capsule Waxed Field Parka,outerwear,165.0000,54.0000,111.0000,true
+32,7,wren-stitch,clothing,WS-DNM-02,14oz Selvedge Carpenter Jean,bottoms,128.0000,41.0000,87.0000,true
+33,7,wren-stitch,clothing,WS-HDY-03,Loopback Fleece Drop Hoodie,tops,96.0000,30.0000,66.0000,true
+34,7,wren-stitch,clothing,WS-OVR-04,Wool Plaid Studio Overshirt,tops,112.0000,36.5000,75.5000,true
+35,7,wren-stitch,clothing,WS-KNT-05,Fisherman Waffle Cardigan,knitwear,138.0000,45.0000,93.0000,true

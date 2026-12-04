@@ -1,0 +1,421 @@
+sim_day,sector,slug,brand_name,orders_count,net_revenue,sector_revenue_share_pct
+1,clothing,linen-loom,Linen & Loom Goods,10,900.0000,31.06
+1,clothing,wren-stitch,Wren & Stitch Atelier,16,1998.0000,68.94
+1,coffee,alder-roast,Alder & Roast Coffee Co.,123,1067.3500,33.49
+1,coffee,birch-steam,Birch & Steam Coffee,114,596.7500,18.72
+1,coffee,rowan-house,Rowan Espresso House,138,1522.9000,47.78
+1,restaurant,bramble-bowl,Bramble & Bowl Kitchen,141,2263.0000,39.65
+1,restaurant,hearth-sage,Hearth & Sage Bistro,136,3444.5000,60.35
+2,clothing,linen-loom,Linen & Loom Goods,15,1124.0000,41.45
+2,clothing,wren-stitch,Wren & Stitch Atelier,12,1588.0000,58.55
+2,coffee,alder-roast,Alder & Roast Coffee Co.,137,1198.4000,32.57
+2,coffee,birch-steam,Birch & Steam Coffee,134,756.1500,20.55
+2,coffee,rowan-house,Rowan Espresso House,163,1724.3500,46.87
+2,restaurant,bramble-bowl,Bramble & Bowl Kitchen,155,2592.7500,39.68
+2,restaurant,hearth-sage,Hearth & Sage Bistro,155,3942.0000,60.32
+3,clothing,linen-loom,Linen & Loom Goods,14,1214.0000,37.45
+3,clothing,wren-stitch,Wren & Stitch Atelier,15,2028.0000,62.55
+3,coffee,alder-roast,Alder & Roast Coffee Co.,150,1306.1500,36.18
+3,coffee,birch-steam,Birch & Steam Coffee,131,711.2000,19.70
+3,coffee,rowan-house,Rowan Espresso House,156,1593.2000,44.13
+3,restaurant,bramble-bowl,Bramble & Bowl Kitchen,153,2482.5000,38.85
+3,restaurant,hearth-sage,Hearth & Sage Bistro,153,3907.5000,61.15
+4,clothing,linen-loom,Linen & Loom Goods,13,1066.0000,35.55
+4,clothing,wren-stitch,Wren & Stitch Atelier,15,1932.5000,64.45
+4,coffee,alder-roast,Alder & Roast Coffee Co.,115,938.0500,31.29
+4,coffee,birch-steam,Birch & Steam Coffee,106,606.2000,20.22
+4,coffee,rowan-house,Rowan Espresso House,142,1453.8000,48.49
+4,restaurant,bramble-bowl,Bramble & Bowl Kitchen,128,2270.5000,39.72
+4,restaurant,hearth-sage,Hearth & Sage Bistro,136,3446.0000,60.28
+5,clothing,linen-loom,Linen & Loom Goods,14,1116.0000,39.86
+5,clothing,wren-stitch,Wren & Stitch Atelier,13,1684.0000,60.14
+5,coffee,alder-roast,Alder & Roast Coffee Co.,107,912.8500,29.01
+5,coffee,birch-steam,Birch & Steam Coffee,106,600.1500,19.08
+5,coffee,rowan-house,Rowan Espresso House,151,1633.2500,51.91
+5,restaurant,bramble-bowl,Bramble & Bowl Kitchen,128,2158.5000,38.12
+5,restaurant,hearth-sage,Hearth & Sage Bistro,136,3504.5000,61.88
+6,clothing,linen-loom,Linen & Loom Goods,15,1162.0000,22.82
+6,clothing,wren-stitch,Wren & Stitch Atelier,31,3930.0000,77.18
+6,coffee,alder-roast,Alder & Roast Coffee Co.,117,934.2500,30.63
+6,coffee,birch-steam,Birch & Steam Coffee,112,689.7000,22.61
+6,coffee,rowan-house,Rowan Espresso House,135,1426.5500,46.76
+6,restaurant,bramble-bowl,Bramble & Bowl Kitchen,137,2283.2500,39.20
+6,restaurant,hearth-sage,Hearth & Sage Bistro,140,3541.0000,60.80
+7,clothing,linen-loom,Linen & Loom Goods,21,1730.0000,40.00
+7,clothing,wren-stitch,Wren & Stitch Atelier,20,2594.5000,60.00
+7,coffee,alder-roast,Alder & Roast Coffee Co.,111,938.9500,31.29
+7,coffee,birch-steam,Birch & Steam Coffee,113,636.4000,21.21
+7,coffee,rowan-house,Rowan Espresso House,131,1425.7500,47.51
+7,restaurant,bramble-bowl,Bramble & Bowl Kitchen,125,2052.0000,36.40
+7,restaurant,hearth-sage,Hearth & Sage Bistro,137,3585.0000,63.60
+8,clothing,linen-loom,Linen & Loom Goods,13,1096.0000,35.63
+8,clothing,wren-stitch,Wren & Stitch Atelier,16,1980.0000,64.37
+8,coffee,alder-roast,Alder & Roast Coffee Co.,115,900.9500,31.01
+8,coffee,birch-steam,Birch & Steam Coffee,112,605.8000,20.85
+8,coffee,rowan-house,Rowan Espresso House,134,1398.4500,48.14
+8,restaurant,bramble-bowl,Bramble & Bowl Kitchen,128,2195.0000,38.32
+8,restaurant,hearth-sage,Hearth & Sage Bistro,138,3532.5000,61.68
+9,clothing,linen-loom,Linen & Loom Goods,14,1092.0000,36.53
+9,clothing,wren-stitch,Wren & Stitch Atelier,13,1897.5000,63.47
+9,coffee,alder-roast,Alder & Roast Coffee Co.,132,1162.0500,34.83
+9,coffee,birch-steam,Birch & Steam Coffee,117,627.3000,18.80
+9,coffee,rowan-house,Rowan Espresso House,146,1547.3500,46.37
+9,restaurant,bramble-bowl,Bramble & Bowl Kitchen,133,2102.7500,32.74
+9,restaurant,hearth-sage,Hearth & Sage Bistro,171,4319.0000,67.26
+10,clothing,linen-loom,Linen & Loom Goods,10,882.0000,28.65
+10,clothing,wren-stitch,Wren & Stitch Atelier,16,2196.5000,71.35
+10,coffee,alder-roast,Alder & Roast Coffee Co.,142,1197.3500,33.06
+10,coffee,birch-steam,Birch & Steam Coffee,133,750.6000,20.72
+10,coffee,rowan-house,Rowan Espresso House,160,1674.3000,46.22
+10,restaurant,bramble-bowl,Bramble & Bowl Kitchen,138,2317.2500,35.86
+10,restaurant,hearth-sage,Hearth & Sage Bistro,154,4144.5000,64.14
+11,clothing,linen-loom,Linen & Loom Goods,16,1190.0000,44.07
+11,clothing,wren-stitch,Wren & Stitch Atelier,11,1510.0000,55.93
+11,coffee,alder-roast,Alder & Roast Coffee Co.,128,1081.0500,33.03
+11,coffee,birch-steam,Birch & Steam Coffee,107,605.7000,18.51
+11,coffee,rowan-house,Rowan Espresso House,146,1586.4000,48.47
+11,restaurant,bramble-bowl,Bramble & Bowl Kitchen,132,2154.7500,40.14
+11,restaurant,hearth-sage,Hearth & Sage Bistro,129,3213.5000,59.86
+12,clothing,linen-loom,Linen & Loom Goods,18,1494.0000,47.98
+12,clothing,wren-stitch,Wren & Stitch Atelier,12,1620.0000,52.02
+12,coffee,alder-roast,Alder & Roast Coffee Co.,127,1022.1000,34.37
+12,coffee,birch-steam,Birch & Steam Coffee,101,573.8500,19.30
+12,coffee,rowan-house,Rowan Espresso House,127,1377.5500,46.33
+12,restaurant,bramble-bowl,Bramble & Bowl Kitchen,142,2346.2500,43.16
+12,restaurant,hearth-sage,Hearth & Sage Bistro,125,3090.5000,56.84
+13,clothing,linen-loom,Linen & Loom Goods,11,1060.0000,21.62
+13,clothing,wren-stitch,Wren & Stitch Atelier,29,3843.5000,78.38
+13,coffee,alder-roast,Alder & Roast Coffee Co.,106,897.4000,29.62
+13,coffee,birch-steam,Birch & Steam Coffee,128,738.1500,24.37
+13,coffee,rowan-house,Rowan Espresso House,135,1393.7500,46.01
+13,restaurant,bramble-bowl,Bramble & Bowl Kitchen,153,2518.7500,43.93
+13,restaurant,hearth-sage,Hearth & Sage Bistro,128,3215.0000,56.07
+14,clothing,linen-loom,Linen & Loom Goods,18,1588.0000,35.28
+14,clothing,wren-stitch,Wren & Stitch Atelier,23,2912.5000,64.72
+14,coffee,alder-roast,Alder & Roast Coffee Co.,123,1089.0000,35.38
+14,coffee,birch-steam,Birch & Steam Coffee,118,672.1500,21.84
+14,coffee,rowan-house,Rowan Espresso House,122,1317.1000,42.79
+14,restaurant,bramble-bowl,Bramble & Bowl Kitchen,140,2280.7500,36.65
+14,restaurant,hearth-sage,Hearth & Sage Bistro,150,3942.0000,63.35
+15,clothing,linen-loom,Linen & Loom Goods,15,1184.0000,47.48
+15,clothing,wren-stitch,Wren & Stitch Atelier,11,1309.5000,52.52
+15,coffee,alder-roast,Alder & Roast Coffee Co.,121,1071.8000,35.46
+15,coffee,birch-steam,Birch & Steam Coffee,109,613.4500,20.30
+15,coffee,rowan-house,Rowan Espresso House,125,1336.9500,44.24
+15,restaurant,bramble-bowl,Bramble & Bowl Kitchen,126,2102.5000,38.37
+15,restaurant,hearth-sage,Hearth & Sage Bistro,130,3377.5000,61.63
+16,clothing,linen-loom,Linen & Loom Goods,16,1068.0000,40.80
+16,clothing,wren-stitch,Wren & Stitch Atelier,13,1549.5000,59.20
+16,coffee,alder-roast,Alder & Roast Coffee Co.,135,1141.2000,30.87
+16,coffee,birch-steam,Birch & Steam Coffee,137,770.3500,20.84
+16,coffee,rowan-house,Rowan Espresso House,170,1785.7000,48.30
+16,restaurant,bramble-bowl,Bramble & Bowl Kitchen,158,2669.7500,41.43
+16,restaurant,hearth-sage,Hearth & Sage Bistro,154,3773.5000,58.57
+17,clothing,linen-loom,Linen & Loom Goods,14,1122.0000,39.94
+17,clothing,wren-stitch,Wren & Stitch Atelier,13,1687.5000,60.06
+17,coffee,alder-roast,Alder & Roast Coffee Co.,118,963.1500,27.96
+17,coffee,birch-steam,Birch & Steam Coffee,126,740.4500,21.49
+17,coffee,rowan-house,Rowan Espresso House,168,1741.4000,50.55
+17,restaurant,bramble-bowl,Bramble & Bowl Kitchen,133,2167.2500,35.07
+17,restaurant,hearth-sage,Hearth & Sage Bistro,165,4013.0000,64.93
+18,clothing,linen-loom,Linen & Loom Goods,13,1128.0000,37.44
+18,clothing,wren-stitch,Wren & Stitch Atelier,15,1885.0000,62.56
+18,coffee,alder-roast,Alder & Roast Coffee Co.,111,955.7500,29.01
+18,coffee,birch-steam,Birch & Steam Coffee,122,716.3500,21.74
+18,coffee,rowan-house,Rowan Espresso House,146,1622.4000,49.25
+18,restaurant,bramble-bowl,Bramble & Bowl Kitchen,130,2269.0000,37.62
+18,restaurant,hearth-sage,Hearth & Sage Bistro,144,3762.5000,62.38
+19,clothing,linen-loom,Linen & Loom Goods,15,1306.0000,44.58
+19,clothing,wren-stitch,Wren & Stitch Atelier,12,1623.5000,55.42
+19,coffee,alder-roast,Alder & Roast Coffee Co.,127,1076.7000,32.47
+19,coffee,birch-steam,Birch & Steam Coffee,107,620.3500,18.71
+19,coffee,rowan-house,Rowan Espresso House,151,1619.2000,48.83
+19,restaurant,bramble-bowl,Bramble & Bowl Kitchen,130,2063.7500,37.80
+19,restaurant,hearth-sage,Hearth & Sage Bistro,130,3395.5000,62.20
+20,clothing,linen-loom,Linen & Loom Goods,16,1408.0000,25.12
+20,clothing,wren-stitch,Wren & Stitch Atelier,32,4196.0000,74.88
+20,coffee,alder-roast,Alder & Roast Coffee Co.,111,884.4000,28.71
+20,coffee,birch-steam,Birch & Steam Coffee,128,697.0500,22.63
+20,coffee,rowan-house,Rowan Espresso House,145,1499.1500,48.66
+20,restaurant,bramble-bowl,Bramble & Bowl Kitchen,130,2150.7500,39.02
+20,restaurant,hearth-sage,Hearth & Sage Bistro,131,3361.5000,60.98
+21,clothing,linen-loom,Linen & Loom Goods,18,1396.0000,26.33
+21,clothing,wren-stitch,Wren & Stitch Atelier,27,3905.0000,73.67
+21,coffee,alder-roast,Alder & Roast Coffee Co.,137,1131.6500,36.05
+21,coffee,birch-steam,Birch & Steam Coffee,112,626.9000,19.97
+21,coffee,rowan-house,Rowan Espresso House,130,1380.5500,43.98
+21,restaurant,bramble-bowl,Bramble & Bowl Kitchen,126,2024.2500,32.66
+21,restaurant,hearth-sage,Hearth & Sage Bistro,153,4174.0000,67.34
+22,clothing,linen-loom,Linen & Loom Goods,12,1176.0000,38.06
+22,clothing,wren-stitch,Wren & Stitch Atelier,15,1913.5000,61.94
+22,coffee,alder-roast,Alder & Roast Coffee Co.,125,1042.1000,35.40
+22,coffee,birch-steam,Birch & Steam Coffee,111,590.5000,20.06
+22,coffee,rowan-house,Rowan Espresso House,128,1310.8000,44.53
+22,restaurant,bramble-bowl,Bramble & Bowl Kitchen,134,2270.7500,38.39
+22,restaurant,hearth-sage,Hearth & Sage Bistro,139,3644.5000,61.61
+23,clothing,linen-loom,Linen & Loom Goods,16,1244.0000,38.86
+23,clothing,wren-stitch,Wren & Stitch Atelier,15,1957.5000,61.14
+23,coffee,alder-roast,Alder & Roast Coffee Co.,141,1120.2500,30.69
+23,coffee,birch-steam,Birch & Steam Coffee,139,798.7500,21.88
+23,coffee,rowan-house,Rowan Espresso House,164,1730.8500,47.42
+23,restaurant,bramble-bowl,Bramble & Bowl Kitchen,165,2901.7500,40.90
+23,restaurant,hearth-sage,Hearth & Sage Bistro,161,4192.5000,59.10
+24,clothing,linen-loom,Linen & Loom Goods,13,962.0000,30.98
+24,clothing,wren-stitch,Wren & Stitch Atelier,17,2143.0000,69.02
+24,coffee,alder-roast,Alder & Roast Coffee Co.,150,1325.5500,37.31
+24,coffee,birch-steam,Birch & Steam Coffee,108,626.5500,17.64
+24,coffee,rowan-house,Rowan Espresso House,151,1600.2500,45.05
+24,restaurant,bramble-bowl,Bramble & Bowl Kitchen,148,2583.2500,36.31
+24,restaurant,hearth-sage,Hearth & Sage Bistro,170,4532.0000,63.69
+25,clothing,linen-loom,Linen & Loom Goods,12,978.0000,37.15
+25,clothing,wren-stitch,Wren & Stitch Atelier,13,1654.5000,62.85
+25,coffee,alder-roast,Alder & Roast Coffee Co.,97,794.4500,25.26
+25,coffee,birch-steam,Birch & Steam Coffee,136,776.2000,24.68
+25,coffee,rowan-house,Rowan Espresso House,151,1574.5500,50.06
+25,restaurant,bramble-bowl,Bramble & Bowl Kitchen,139,2405.2500,43.01
+25,restaurant,hearth-sage,Hearth & Sage Bistro,128,3187.5000,56.99
+26,clothing,linen-loom,Linen & Loom Goods,15,1274.0000,41.96
+26,clothing,wren-stitch,Wren & Stitch Atelier,14,1762.0000,58.04
+26,coffee,alder-roast,Alder & Roast Coffee Co.,116,977.9000,31.23
+26,coffee,birch-steam,Birch & Steam Coffee,122,682.3500,21.79
+26,coffee,rowan-house,Rowan Espresso House,140,1471.5000,46.99
+26,restaurant,bramble-bowl,Bramble & Bowl Kitchen,143,2265.7500,37.69
+26,restaurant,hearth-sage,Hearth & Sage Bistro,143,3746.5000,62.31
+27,clothing,linen-loom,Linen & Loom Goods,13,1024.0000,20.53
+27,clothing,wren-stitch,Wren & Stitch Atelier,29,3963.0000,79.47
+27,coffee,alder-roast,Alder & Roast Coffee Co.,113,1003.3500,30.77
+27,coffee,birch-steam,Birch & Steam Coffee,116,627.3500,19.24
+27,coffee,rowan-house,Rowan Espresso House,151,1630.1000,49.99
+27,restaurant,bramble-bowl,Bramble & Bowl Kitchen,143,2461.7500,41.37
+27,restaurant,hearth-sage,Hearth & Sage Bistro,142,3489.5000,58.63
+28,clothing,linen-loom,Linen & Loom Goods,14,1086.0000,20.91
+28,clothing,wren-stitch,Wren & Stitch Atelier,32,4107.5000,79.09
+28,coffee,alder-roast,Alder & Roast Coffee Co.,119,1007.4500,30.77
+28,coffee,birch-steam,Birch & Steam Coffee,132,726.0500,22.18
+28,coffee,rowan-house,Rowan Espresso House,142,1540.3500,47.05
+28,restaurant,bramble-bowl,Bramble & Bowl Kitchen,131,2148.5000,38.84
+28,restaurant,hearth-sage,Hearth & Sage Bistro,130,3383.0000,61.16
+29,clothing,linen-loom,Linen & Loom Goods,19,1608.0000,58.63
+29,clothing,wren-stitch,Wren & Stitch Atelier,8,1134.5000,41.37
+29,coffee,alder-roast,Alder & Roast Coffee Co.,121,1065.4000,32.00
+29,coffee,birch-steam,Birch & Steam Coffee,120,680.1000,20.43
+29,coffee,rowan-house,Rowan Espresso House,146,1584.1500,47.58
+29,restaurant,bramble-bowl,Bramble & Bowl Kitchen,143,2395.0000,39.98
+29,restaurant,hearth-sage,Hearth & Sage Bistro,138,3596.0000,60.02
+30,clothing,linen-loom,Linen & Loom Goods,13,1228.0000,43.90
+30,clothing,wren-stitch,Wren & Stitch Atelier,13,1569.5000,56.10
+30,coffee,alder-roast,Alder & Roast Coffee Co.,126,1129.1000,32.26
+30,coffee,birch-steam,Birch & Steam Coffee,135,740.6000,21.16
+30,coffee,rowan-house,Rowan Espresso House,163,1629.8500,46.57
+30,restaurant,bramble-bowl,Bramble & Bowl Kitchen,135,2290.5000,33.59
+30,restaurant,hearth-sage,Hearth & Sage Bistro,172,4528.0000,66.41
+31,clothing,linen-loom,Linen & Loom Goods,14,937.8000,30.04
+31,clothing,wren-stitch,Wren & Stitch Atelier,17,2184.0000,69.96
+31,coffee,alder-roast,Alder & Roast Coffee Co.,132,1169.6000,32.15
+31,coffee,birch-steam,Birch & Steam Coffee,111,629.3402,17.30
+31,coffee,rowan-house,Rowan Espresso House,176,1839.2000,50.55
+31,restaurant,bramble-bowl,Bramble & Bowl Kitchen,141,2267.5000,37.08
+31,restaurant,hearth-sage,Hearth & Sage Bistro,155,3847.5000,62.92
+32,clothing,linen-loom,Linen & Loom Goods,19,1567.2000,61.42
+32,clothing,wren-stitch,Wren & Stitch Atelier,8,984.5000,38.58
+32,coffee,alder-roast,Alder & Roast Coffee Co.,120,1070.8500,33.54
+32,coffee,birch-steam,Birch & Steam Coffee,115,640.7689,20.07
+32,coffee,rowan-house,Rowan Espresso House,138,1480.7000,46.38
+32,restaurant,bramble-bowl,Bramble & Bowl Kitchen,127,1956.5000,35.88
+32,restaurant,hearth-sage,Hearth & Sage Bistro,140,3496.0000,64.12
+33,clothing,linen-loom,Linen & Loom Goods,17,1210.2000,48.22
+33,clothing,wren-stitch,Wren & Stitch Atelier,10,1299.5000,51.78
+33,coffee,alder-roast,Alder & Roast Coffee Co.,122,1048.4000,32.42
+33,coffee,birch-steam,Birch & Steam Coffee,109,639.4511,19.78
+33,coffee,rowan-house,Rowan Espresso House,145,1545.6000,47.80
+33,restaurant,bramble-bowl,Bramble & Bowl Kitchen,135,2212.5000,36.35
+33,restaurant,hearth-sage,Hearth & Sage Bistro,149,3874.5000,63.65
+34,clothing,linen-loom,Linen & Loom Goods,18,1449.6000,31.82
+34,clothing,wren-stitch,Wren & Stitch Atelier,22,3105.5000,68.18
+34,coffee,alder-roast,Alder & Roast Coffee Co.,125,1042.2000,33.76
+34,coffee,birch-steam,Birch & Steam Coffee,104,585.3637,18.96
+34,coffee,rowan-house,Rowan Espresso House,137,1459.5500,47.28
+34,restaurant,bramble-bowl,Bramble & Bowl Kitchen,136,2345.5000,39.88
+34,restaurant,hearth-sage,Hearth & Sage Bistro,139,3536.5000,60.12
+35,clothing,linen-loom,Linen & Loom Goods,19,1315.2000,25.77
+35,clothing,wren-stitch,Wren & Stitch Atelier,28,3787.5000,74.23
+35,coffee,alder-roast,Alder & Roast Coffee Co.,115,950.1500,30.92
+35,coffee,birch-steam,Birch & Steam Coffee,112,642.0954,20.90
+35,coffee,rowan-house,Rowan Espresso House,144,1480.2000,48.18
+35,restaurant,bramble-bowl,Bramble & Bowl Kitchen,142,2310.2500,39.33
+35,restaurant,hearth-sage,Hearth & Sage Bistro,137,3564.5000,60.67
+36,clothing,linen-loom,Linen & Loom Goods,15,976.8000,35.62
+36,clothing,wren-stitch,Wren & Stitch Atelier,13,1765.5000,64.38
+36,coffee,alder-roast,Alder & Roast Coffee Co.,115,1027.2500,30.06
+36,coffee,birch-steam,Birch & Steam Coffee,117,670.7645,19.63
+36,coffee,rowan-house,Rowan Espresso House,155,1719.2000,50.31
+36,restaurant,bramble-bowl,Bramble & Bowl Kitchen,125,2069.7500,36.92
+36,restaurant,hearth-sage,Hearth & Sage Bistro,137,3536.5000,63.08
+37,clothing,linen-loom,Linen & Loom Goods,14,1035.6000,41.23
+37,clothing,wren-stitch,Wren & Stitch Atelier,12,1476.0000,58.77
+37,coffee,alder-roast,Alder & Roast Coffee Co.,141,1187.5000,32.29
+37,coffee,birch-steam,Birch & Steam Coffee,127,731.8896,19.90
+37,coffee,rowan-house,Rowan Espresso House,164,1757.7000,47.80
+37,restaurant,bramble-bowl,Bramble & Bowl Kitchen,151,2626.7500,38.91
+37,restaurant,hearth-sage,Hearth & Sage Bistro,154,4124.5000,61.09
+38,clothing,linen-loom,Linen & Loom Goods,17,1099.2000,40.79
+38,clothing,wren-stitch,Wren & Stitch Atelier,13,1595.5000,59.21
+38,coffee,alder-roast,Alder & Roast Coffee Co.,142,1215.8000,33.72
+38,coffee,birch-steam,Birch & Steam Coffee,126,691.1969,19.17
+38,coffee,rowan-house,Rowan Espresso House,162,1698.3500,47.11
+38,restaurant,bramble-bowl,Bramble & Bowl Kitchen,135,2315.7500,35.87
+38,restaurant,hearth-sage,Hearth & Sage Bistro,159,4140.5000,64.13
+39,clothing,linen-loom,Linen & Loom Goods,19,1372.2000,52.59
+39,clothing,wren-stitch,Wren & Stitch Atelier,9,1237.0000,47.41
+39,coffee,alder-roast,Alder & Roast Coffee Co.,129,1052.9000,32.69
+39,coffee,birch-steam,Birch & Steam Coffee,97,622.9811,19.34
+39,coffee,rowan-house,Rowan Espresso House,139,1544.8500,47.97
+39,restaurant,bramble-bowl,Bramble & Bowl Kitchen,147,2410.5000,43.46
+39,restaurant,hearth-sage,Hearth & Sage Bistro,119,3135.5000,56.54
+40,clothing,linen-loom,Linen & Loom Goods,12,811.8000,23.97
+40,clothing,wren-stitch,Wren & Stitch Atelier,18,2575.0000,76.03
+40,coffee,alder-roast,Alder & Roast Coffee Co.,120,992.4500,32.07
+40,coffee,birch-steam,Birch & Steam Coffee,108,649.8469,21.00
+40,coffee,rowan-house,Rowan Espresso House,134,1452.7000,46.94
+40,restaurant,bramble-bowl,Bramble & Bowl Kitchen,133,2354.2500,41.31
+40,restaurant,hearth-sage,Hearth & Sage Bistro,138,3344.5000,58.69
+41,clothing,linen-loom,Linen & Loom Goods,18,1395.0000,27.90
+41,clothing,wren-stitch,Wren & Stitch Atelier,28,3605.0000,72.10
+41,coffee,alder-roast,Alder & Roast Coffee Co.,125,1096.3000,35.41
+41,coffee,birch-steam,Birch & Steam Coffee,112,626.2456,20.23
+41,coffee,rowan-house,Rowan Espresso House,132,1373.5000,44.36
+41,restaurant,bramble-bowl,Bramble & Bowl Kitchen,145,2319.7500,41.28
+41,restaurant,hearth-sage,Hearth & Sage Bistro,129,3299.5000,58.72
+42,clothing,linen-loom,Linen & Loom Goods,19,1396.8000,31.66
+42,clothing,wren-stitch,Wren & Stitch Atelier,23,3015.5000,68.34
+42,coffee,alder-roast,Alder & Roast Coffee Co.,103,864.0500,27.95
+42,coffee,birch-steam,Birch & Steam Coffee,118,721.4364,23.34
+42,coffee,rowan-house,Rowan Espresso House,142,1505.8500,48.71
+42,restaurant,bramble-bowl,Bramble & Bowl Kitchen,117,1860.7500,33.37
+42,restaurant,hearth-sage,Hearth & Sage Bistro,144,3715.5000,66.63
+43,clothing,linen-loom,Linen & Loom Goods,15,1182.6000,39.33
+43,clothing,wren-stitch,Wren & Stitch Atelier,13,1824.5000,60.67
+43,coffee,alder-roast,Alder & Roast Coffee Co.,106,916.2500,28.77
+43,coffee,birch-steam,Birch & Steam Coffee,114,654.3462,20.55
+43,coffee,rowan-house,Rowan Espresso House,147,1614.0500,50.68
+43,restaurant,bramble-bowl,Bramble & Bowl Kitchen,136,2209.0000,42.06
+43,restaurant,hearth-sage,Hearth & Sage Bistro,130,3042.5000,57.94
+44,clothing,linen-loom,Linen & Loom Goods,15,1044.6000,42.32
+44,clothing,wren-stitch,Wren & Stitch Atelier,12,1424.0000,57.68
+44,coffee,alder-roast,Alder & Roast Coffee Co.,133,1139.7500,31.55
+44,coffee,birch-steam,Birch & Steam Coffee,133,755.7566,20.92
+44,coffee,rowan-house,Rowan Espresso House,163,1717.0500,47.53
+44,restaurant,bramble-bowl,Bramble & Bowl Kitchen,136,2153.5000,32.15
+44,restaurant,hearth-sage,Hearth & Sage Bistro,166,4545.5000,67.85
+45,clothing,linen-loom,Linen & Loom Goods,15,1086.6000,43.21
+45,clothing,wren-stitch,Wren & Stitch Atelier,10,1428.0000,56.79
+45,coffee,alder-roast,Alder & Roast Coffee Co.,147,1268.1000,32.79
+45,coffee,birch-steam,Birch & Steam Coffee,143,801.2771,20.72
+45,coffee,rowan-house,Rowan Espresso House,169,1798.0500,46.49
+45,restaurant,bramble-bowl,Bramble & Bowl Kitchen,139,2331.2500,34.95
+45,restaurant,hearth-sage,Hearth & Sage Bistro,156,4339.5000,65.05
+46,clothing,linen-loom,Linen & Loom Goods,18,1599.0000,56.45
+46,clothing,wren-stitch,Wren & Stitch Atelier,9,1233.5000,43.55
+46,coffee,alder-roast,Alder & Roast Coffee Co.,125,1089.6500,34.55
+46,coffee,birch-steam,Birch & Steam Coffee,113,663.3734,21.03
+46,coffee,rowan-house,Rowan Espresso House,129,1401.2000,44.42
+46,restaurant,bramble-bowl,Bramble & Bowl Kitchen,119,2153.7500,35.82
+46,restaurant,hearth-sage,Hearth & Sage Bistro,143,3859.5000,64.18
+47,clothing,linen-loom,Linen & Loom Goods,15,1352.4000,40.82
+47,clothing,wren-stitch,Wren & Stitch Atelier,15,1961.0000,59.18
+47,coffee,alder-roast,Alder & Roast Coffee Co.,108,930.2500,31.71
+47,coffee,birch-steam,Birch & Steam Coffee,111,608.2042,20.73
+47,coffee,rowan-house,Rowan Espresso House,136,1395.3500,47.56
+47,restaurant,bramble-bowl,Bramble & Bowl Kitchen,126,2080.5000,37.20
+47,restaurant,hearth-sage,Hearth & Sage Bistro,139,3512.5000,62.80
+48,clothing,linen-loom,Linen & Loom Goods,21,1426.8000,31.69
+48,clothing,wren-stitch,Wren & Stitch Atelier,24,3075.5000,68.31
+48,coffee,alder-roast,Alder & Roast Coffee Co.,102,857.3500,29.21
+48,coffee,birch-steam,Birch & Steam Coffee,118,690.0535,23.51
+48,coffee,rowan-house,Rowan Espresso House,134,1388.1000,47.29
+48,restaurant,bramble-bowl,Bramble & Bowl Kitchen,119,2010.5000,34.59
+48,restaurant,hearth-sage,Hearth & Sage Bistro,154,3802.5000,65.41
+49,clothing,linen-loom,Linen & Loom Goods,13,974.4000,21.34
+49,clothing,wren-stitch,Wren & Stitch Atelier,27,3592.0000,78.66
+49,coffee,alder-roast,Alder & Roast Coffee Co.,109,923.9000,29.40
+49,coffee,birch-steam,Birch & Steam Coffee,123,701.0658,22.31
+49,coffee,rowan-house,Rowan Espresso House,143,1517.3500,48.29
+49,restaurant,bramble-bowl,Bramble & Bowl Kitchen,131,2129.7500,36.76
+49,restaurant,hearth-sage,Hearth & Sage Bistro,135,3663.5000,63.24
+50,clothing,linen-loom,Linen & Loom Goods,12,897.0000,26.81
+50,clothing,wren-stitch,Wren & Stitch Atelier,18,2449.0000,73.19
+50,coffee,alder-roast,Alder & Roast Coffee Co.,115,986.2000,30.77
+50,coffee,birch-steam,Birch & Steam Coffee,103,614.0281,19.16
+50,coffee,rowan-house,Rowan Espresso House,158,1605.0500,50.08
+50,restaurant,bramble-bowl,Bramble & Bowl Kitchen,117,2109.0000,35.66
+50,restaurant,hearth-sage,Hearth & Sage Bistro,153,3805.5000,64.34
+51,clothing,linen-loom,Linen & Loom Goods,17,1183.8000,45.91
+51,clothing,wren-stitch,Wren & Stitch Atelier,11,1394.5000,54.09
+51,coffee,alder-roast,Alder & Roast Coffee Co.,126,1064.8000,31.10
+51,coffee,birch-steam,Birch & Steam Coffee,136,817.3182,23.87
+51,coffee,rowan-house,Rowan Espresso House,143,1542.0000,45.03
+51,restaurant,bramble-bowl,Bramble & Bowl Kitchen,164,2806.2500,41.24
+51,restaurant,hearth-sage,Hearth & Sage Bistro,155,3998.0000,58.76
+52,clothing,linen-loom,Linen & Loom Goods,14,1060.8000,35.30
+52,clothing,wren-stitch,Wren & Stitch Atelier,15,1944.0000,64.70
+52,coffee,alder-roast,Alder & Roast Coffee Co.,137,1084.7000,29.37
+52,coffee,birch-steam,Birch & Steam Coffee,113,666.5072,18.05
+52,coffee,rowan-house,Rowan Espresso House,180,1942.1000,52.58
+52,restaurant,bramble-bowl,Bramble & Bowl Kitchen,139,2284.7500,33.70
+52,restaurant,hearth-sage,Hearth & Sage Bistro,171,4495.5000,66.30
+53,clothing,linen-loom,Linen & Loom Goods,14,1252.2000,39.13
+53,clothing,wren-stitch,Wren & Stitch Atelier,14,1948.0000,60.87
+53,coffee,alder-roast,Alder & Roast Coffee Co.,130,1156.3000,35.52
+53,coffee,birch-steam,Birch & Steam Coffee,118,664.8596,20.43
+53,coffee,rowan-house,Rowan Espresso House,133,1433.8500,44.05
+53,restaurant,bramble-bowl,Bramble & Bowl Kitchen,129,2051.0000,34.52
+53,restaurant,hearth-sage,Hearth & Sage Bistro,135,3890.0000,65.48
+54,clothing,linen-loom,Linen & Loom Goods,12,894.0000,29.46
+54,clothing,wren-stitch,Wren & Stitch Atelier,15,2140.5000,70.54
+54,coffee,alder-roast,Alder & Roast Coffee Co.,113,1032.3500,33.20
+54,coffee,birch-steam,Birch & Steam Coffee,102,584.7892,18.81
+54,coffee,rowan-house,Rowan Espresso House,141,1491.9500,47.99
+54,restaurant,bramble-bowl,Bramble & Bowl Kitchen,126,1977.5000,35.92
+54,restaurant,hearth-sage,Hearth & Sage Bistro,144,3527.5000,64.08
+55,clothing,linen-loom,Linen & Loom Goods,19,1513.8000,29.55
+55,clothing,wren-stitch,Wren & Stitch Atelier,27,3609.0000,70.45
+55,coffee,alder-roast,Alder & Roast Coffee Co.,114,1014.4500,32.57
+55,coffee,birch-steam,Birch & Steam Coffee,106,588.8311,18.90
+55,coffee,rowan-house,Rowan Espresso House,154,1511.5500,48.53
+55,restaurant,bramble-bowl,Bramble & Bowl Kitchen,124,1910.2500,31.88
+55,restaurant,hearth-sage,Hearth & Sage Bistro,158,4081.0000,68.12
+56,clothing,linen-loom,Linen & Loom Goods,15,1165.2000,21.57
+56,clothing,wren-stitch,Wren & Stitch Atelier,30,4236.0000,78.43
+56,coffee,alder-roast,Alder & Roast Coffee Co.,110,918.7000,30.45
+56,coffee,birch-steam,Birch & Steam Coffee,110,631.3552,20.93
+56,coffee,rowan-house,Rowan Espresso House,141,1467.0500,48.62
+56,restaurant,bramble-bowl,Bramble & Bowl Kitchen,135,2183.7500,38.08
+56,restaurant,hearth-sage,Hearth & Sage Bistro,134,3551.0000,61.92
+57,clothing,linen-loom,Linen & Loom Goods,11,708.6000,25.55
+57,clothing,wren-stitch,Wren & Stitch Atelier,16,2065.0000,74.45
+57,coffee,alder-roast,Alder & Roast Coffee Co.,114,979.4500,30.04
+57,coffee,birch-steam,Birch & Steam Coffee,100,580.0281,17.79
+57,coffee,rowan-house,Rowan Espresso House,160,1700.5000,52.16
+57,restaurant,bramble-bowl,Bramble & Bowl Kitchen,140,2360.2500,41.86
+57,restaurant,hearth-sage,Hearth & Sage Bistro,121,3278.5000,58.14
+58,clothing,linen-loom,Linen & Loom Goods,11,690.0000,25.35
+58,clothing,wren-stitch,Wren & Stitch Atelier,15,2032.0000,74.65
+58,coffee,alder-roast,Alder & Roast Coffee Co.,151,1283.7000,36.30
+58,coffee,birch-steam,Birch & Steam Coffee,120,679.6000,19.22
+58,coffee,rowan-house,Rowan Espresso House,157,1572.7500,44.48
+58,restaurant,bramble-bowl,Bramble & Bowl Kitchen,128,2091.5000,29.26
+58,restaurant,hearth-sage,Hearth & Sage Bistro,189,5055.5000,70.74
+59,clothing,linen-loom,Linen & Loom Goods,16,1104.6000,46.76
+59,clothing,wren-stitch,Wren & Stitch Atelier,10,1257.5000,53.24
+59,coffee,alder-roast,Alder & Roast Coffee Co.,150,1298.9000,35.38
+59,coffee,birch-steam,Birch & Steam Coffee,119,680.5210,18.54
+59,coffee,rowan-house,Rowan Espresso House,154,1691.6500,46.08
+59,restaurant,bramble-bowl,Bramble & Bowl Kitchen,141,2287.2500,34.34
+59,restaurant,hearth-sage,Hearth & Sage Bistro,162,4373.5000,65.66
+60,clothing,linen-loom,Linen & Loom Goods,22,1550.4000,65.67
+60,clothing,wren-stitch,Wren & Stitch Atelier,6,810.5000,34.33
+60,coffee,alder-roast,Alder & Roast Coffee Co.,113,973.3000,30.56
+60,coffee,birch-steam,Birch & Steam Coffee,100,581.9677,18.27
+60,coffee,rowan-house,Rowan Espresso House,158,1629.8000,51.17
+60,restaurant,bramble-bowl,Bramble & Bowl Kitchen,140,2169.2500,38.65
+60,restaurant,hearth-sage,Hearth & Sage Bistro,130,3443.5000,61.35

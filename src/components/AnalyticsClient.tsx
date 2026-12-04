@@ -1,0 +1,388 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Download, BarChart3, Layers } from "lucide-react";
+import type { BusinessSummary, DailyPnlRow } from "@/lib/types";
+
+interface ConsolidatedDayRow {
+  sim_day: number;
+  sim_date: string;
+  standalone_net_revenue: number;
+  intercompany_eliminated_revenue: number;
+  consolidated_net_revenue: number;
+  consolidated_net_profit: number;
+  elimination_variance: number;
+}
+
+interface CannibalizationRow {
+  sector: string;
+  slug: string;
+  active_customers: number;
+  brand_orders: number;
+  multi_brand_switchers: number;
+  cross_shop_rate_pct: number;
+}
+
+interface AnalyticsClientProps {
+  businesses: BusinessSummary[];
+  allPnl: DailyPnlRow[];
+  consolidatedDaily: ConsolidatedDayRow[];
+  cannibalization: CannibalizationRow[];
+}
+
+const STAR_SCHEMA_EXPORTS = [
+  { name: "dim_business", label: "dim_business (9 Entities)" },
+  { name: "dim_sector", label: "dim_sector (4 Sectors)" },
+  { name: "dim_date", label: "dim_date (Calendar)" },
+  { name: "dim_customer", label: "dim_customer (300 Pool)" },
+  { name: "dim_product", label: "dim_product (SKU Catalog)" },
+  { name: "fact_holding_daily_pnl", label: "fact_holding_daily_pnl" },
+  {
+    name: "fact_intercompany_eliminations",
+    label: "fact_intercompany_eliminations",
+  },
+  { name: "v_holding_consolidated_daily", label: "v_holding_consolidated_daily" },
+  { name: "v_market_share_daily", label: "v_market_share_daily" },
+  { name: "v_cannibalization_matrix", label: "v_cannibalization_matrix" },
+  { name: "v_courier_sla_customer_impact", label: "v_courier_sla_customer_impact" },
+  { name: "v_bank_credit_risk_cohorts", label: "v_bank_credit_risk_cohorts" },
+  { name: "v_clothing_size_performance", label: "v_clothing_size_performance" },
+  {
+    name: "v_holding_accounting_reconciliation",
+    label: "v_holding_accounting_reconciliation",
+  },
+];
+
+function fmtUsd(val: number): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(val);
+}
+
+export function AnalyticsClient({
+  businesses,
+  allPnl,
+  consolidatedDaily,
+  cannibalization,
+}: AnalyticsClientProps) {
+  const [scope, setScope] = useState<string>("all");
+
+  const filteredPnl = useMemo(() => {
+    if (scope === "all") return allPnl;
+    if (scope.startsWith("sector:")) {
+      const sec = scope.replace("sector:", "");
+      return allPnl.filter((p) => p.sector === sec);
+    }
+    return allPnl.filter((p) => p.slug === scope);
+  }, [allPnl, scope]);
+
+  const dailyTrend = useMemo(() => {
+    if (scope === "all") {
+      return consolidatedDaily.map((d) => ({
+        sim_day: d.sim_day,
+        revenue: d.consolidated_net_revenue,
+        profit: d.consolidated_net_profit,
+      }));
+    }
+    const byDay = new Map<
+      number,
+      { sim_day: number; revenue: number; profit: number }
+    >();
+    for (const row of filteredPnl) {
+      const cur = byDay.get(row.sim_day) ?? {
+        sim_day: row.sim_day,
+        revenue: 0,
+        profit: 0,
+      };
+      cur.revenue += row.net_revenue;
+      cur.profit += row.net_profit;
+      byDay.set(row.sim_day, cur);
+    }
+    return Array.from(byDay.values()).sort((a, b) => a.sim_day - b.sim_day);
+  }, [consolidatedDaily, filteredPnl, scope]);
+
+  const leaderboard = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        slug: string;
+        brand_name: string;
+        sector: string;
+        orders: number;
+        net_revenue: number;
+        net_profit: number;
+      }
+    >();
+    for (const row of allPnl) {
+      const cur = map.get(row.slug) ?? {
+        slug: row.slug,
+        brand_name: row.brand_name,
+        sector: row.sector,
+        orders: 0,
+        net_revenue: 0,
+        net_profit: 0,
+      };
+      cur.orders += row.orders_count;
+      cur.net_revenue += row.net_revenue;
+      cur.net_profit += row.net_profit;
+      map.set(row.slug, cur);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.net_revenue - a.net_revenue
+    );
+  }, [allPnl]);
+
+  const maxRev = Math.max(1, ...dailyTrend.map((d) => d.revenue));
+  const totals = useMemo(() => {
+    const rev = dailyTrend.reduce((a, b) => a + b.revenue, 0);
+    const prof = dailyTrend.reduce((a, b) => a + b.profit, 0);
+    const ic =
+      scope === "all"
+        ? consolidatedDaily.reduce(
+            (a, b) => a + b.intercompany_eliminated_revenue,
+            0
+          )
+        : 0;
+    return {
+      rev,
+      prof,
+      margin: rev > 0 ? (prof / rev) * 100 : 0,
+      ic,
+    };
+  }, [consolidatedDaily, dailyTrend, scope]);
+
+  return (
+    <div className="space-y-8">
+      {/* Header + Filter */}
+      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2DACD] pb-5">
+        <div className="space-y-1">
+          <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#B45F24]">
+            Holding Intelligence &amp; Star Schema BI Warehouse
+          </div>
+          <h1 className="font-serif text-3xl tracking-tight text-[#1C1714]">
+            Holding &amp; Sector Analytics
+          </h1>
+          <p className="text-sm text-[#5C4B3E]">
+            Slice financial performance across consolidated Holding, sectors, or
+            individual subsidiaries and download Power BI / Google Sheets CSVs.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <span className="font-mono uppercase text-[#5C4B3E]">Scope:</span>
+          <select
+            value={scope}
+            onChange={(e) => setScope(e.target.value)}
+            className="px-3 py-2 border border-[#E2DACD] bg-white font-mono"
+          >
+            <option value="all">All Holding (Consolidated)</option>
+            <option value="sector:coffee">Sector: Coffee (3)</option>
+            <option value="sector:restaurant">Sector: Restaurant (2)</option>
+            <option value="sector:clothing">Sector: Clothing (2)</option>
+            <option value="sector:logistics">Sector: Logistics (1)</option>
+            <option value="sector:banking">Sector: Commercial Bank (1)</option>
+            {businesses.map((b) => (
+              <option key={b.slug} value={b.slug}>
+                Brand: {b.brand_name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </section>
+
+      {/* Summary KPIs */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="border border-[#E2DACD] bg-white p-4">
+          <div className="text-[11px] font-mono uppercase text-[#5C4B3E]">
+            {scope === "all" ? "Consolidated Revenue" : "Filtered Net Revenue"}
+          </div>
+          <div className="mt-1 font-serif text-2xl tabular-nums text-[#1C1714]">
+            {fmtUsd(totals.rev)}
+          </div>
+        </div>
+        <div className="border border-[#E2DACD] bg-white p-4">
+          <div className="text-[11px] font-mono uppercase text-[#5C4B3E]">
+            Net Profit
+          </div>
+          <div
+            className={`mt-1 font-serif text-2xl tabular-nums ${
+              totals.prof >= 0 ? "text-emerald-800" : "text-red-700"
+            }`}
+          >
+            {fmtUsd(totals.prof)}
+          </div>
+        </div>
+        <div className="border border-[#E2DACD] bg-white p-4">
+          <div className="text-[11px] font-mono uppercase text-[#5C4B3E]">
+            Operating Margin
+          </div>
+          <div className="mt-1 font-serif text-2xl tabular-nums text-[#1C1714]">
+            {totals.margin.toFixed(1)}%
+          </div>
+        </div>
+        <div className="border border-[#E2DACD] bg-white p-4">
+          <div className="text-[11px] font-mono uppercase text-[#5C4B3E]">
+            Inter-Company Eliminated
+          </div>
+          <div className="mt-1 font-serif text-2xl tabular-nums text-[#1C1714]">
+            {fmtUsd(totals.ic)}
+          </div>
+        </div>
+      </section>
+
+      {/* Revenue vs Profit Trend */}
+      <section className="border border-[#E2DACD] bg-white p-5 space-y-4">
+        <div className="flex items-center gap-2 font-serif text-xl text-[#1C1714]">
+          <BarChart3 className="w-5 h-5 text-[#B45F24]" />
+          <span>Daily Revenue &amp; Profit Trajectory ({dailyTrend.length} Days)</span>
+        </div>
+
+        <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          {dailyTrend.map((d) => {
+            const widthPct = Math.max(2, Math.round((d.revenue / maxRev) * 100));
+            return (
+              <div
+                key={d.sim_day}
+                className="grid grid-cols-[52px_1fr_92px_92px] items-center gap-3 text-xs font-mono"
+              >
+                <span className="text-[#5C4B3E]">
+                  D{String(d.sim_day).padStart(3, "0")}
+                </span>
+                <div className="h-4 bg-[#FAF7F2] border border-[#EFECE4] overflow-hidden">
+                  <div
+                    className="h-full bg-[#B45F24]"
+                    style={{ width: `${widthPct}%` }}
+                  />
+                </div>
+                <span className="text-right tabular-nums text-[#1C1714]">
+                  {fmtUsd(d.revenue)}
+                </span>
+                <span
+                  className={`text-right tabular-nums font-semibold ${
+                    d.profit >= 0 ? "text-emerald-800" : "text-red-700"
+                  }`}
+                >
+                  {fmtUsd(d.profit)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Leaderboard + Cannibalization */}
+      <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="border border-[#E2DACD] bg-white p-5 space-y-3">
+          <h2 className="font-serif text-xl text-[#1C1714]">
+            Subsidiary Leaderboard (Cumulative)
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[#E2DACD] font-mono uppercase text-[#5C4B3E]">
+                  <th className="py-2 pr-3">Entity</th>
+                  <th className="py-2 pr-3">Sector</th>
+                  <th className="py-2 pr-3 text-right">Net Rev</th>
+                  <th className="py-2 pr-3 text-right">Net Profit</th>
+                  <th className="py-2 text-right">Margin</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leaderboard.map((row) => {
+                  const m =
+                    row.net_revenue > 0
+                      ? (row.net_profit / row.net_revenue) * 100
+                      : 0;
+                  return (
+                    <tr key={row.slug} className="border-b border-[#EFECE4]">
+                      <td className="py-2 pr-3 font-medium">{row.brand_name}</td>
+                      <td className="py-2 pr-3 font-mono uppercase text-[#B45F24]">
+                        {row.sector}
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono tabular-nums">
+                        {fmtUsd(row.net_revenue)}
+                      </td>
+                      <td
+                        className={`py-2 pr-3 text-right font-mono font-semibold tabular-nums ${
+                          row.net_profit >= 0 ? "text-emerald-800" : "text-red-700"
+                        }`}
+                      >
+                        {fmtUsd(row.net_profit)}
+                      </td>
+                      <td className="py-2 text-right font-mono tabular-nums">
+                        {m.toFixed(1)}%
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="border border-[#E2DACD] bg-white p-5 space-y-3">
+          <h2 className="font-serif text-xl text-[#1C1714]">
+            Shared Customer Pool &amp; Cross-Shopping Matrix
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[#E2DACD] font-mono uppercase text-[#5C4B3E]">
+                  <th className="py-2 pr-3">Sector</th>
+                  <th className="py-2 pr-3">Brand</th>
+                  <th className="py-2 pr-3 text-right">Active Cust</th>
+                  <th className="py-2 pr-3 text-right">Switchers</th>
+                  <th className="py-2 text-right">Cross-Shop %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cannibalization.map((c) => (
+                  <tr
+                    key={`${c.sector}-${c.slug}`}
+                    className="border-b border-[#EFECE4]"
+                  >
+                    <td className="py-2 pr-3 font-mono uppercase text-[#B45F24]">
+                      {c.sector}
+                    </td>
+                    <td className="py-2 pr-3 font-mono">{c.slug}</td>
+                    <td className="py-2 pr-3 text-right font-mono tabular-nums">
+                      {c.active_customers}
+                    </td>
+                    <td className="py-2 pr-3 text-right font-mono tabular-nums">
+                      {c.multi_brand_switchers}
+                    </td>
+                    <td className="py-2 text-right font-mono font-semibold tabular-nums">
+                      {c.cross_shop_rate_pct.toFixed(1)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Star Schema CSV Export Deck */}
+      <section className="border border-[#E2DACD] bg-white p-6 space-y-4">
+        <div className="flex items-center gap-2 font-serif text-xl text-[#1C1714]">
+          <Layers className="w-5 h-5 text-[#B45F24]" />
+          <span>Power BI &amp; Google Sheets CSV Export Deck (14 Tables &amp; Views)</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {STAR_SCHEMA_EXPORTS.map((exp) => (
+            <a
+              key={exp.name}
+              href={`/api/analytics/export?table=${exp.name}`}
+              className="flex items-center justify-between gap-2 px-3 py-2 border border-[#E2DACD] bg-[#FAF7F2] hover:border-[#1C1714] text-xs font-mono text-[#1C1714]"
+            >
+              <span className="truncate">{exp.label}</span>
+              <Download className="w-3.5 h-3.5 text-[#B45F24] shrink-0" />
+            </a>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
