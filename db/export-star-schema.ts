@@ -30,6 +30,18 @@ const EXPORT_VIEWS: Record<string, string> = {
     "SELECT * FROM v_clothing_size_performance ORDER BY slug, product_sku, size_label",
   v_holding_accounting_reconciliation:
     "SELECT * FROM v_holding_accounting_reconciliation ORDER BY sim_day, slug",
+  v_bank_credit_lifecycle:
+    "SELECT * FROM v_bank_credit_lifecycle ORDER BY originated_day, loan_code",
+  fact_bank_underwriting:
+    "SELECT * FROM fact_bank_underwriting ORDER BY sim_day, id",
+  fact_bank_transactions:
+    "SELECT * FROM fact_bank_transactions ORDER BY sim_day, id",
+  fact_orders_header:
+    "SELECT * FROM fact_orders_header ORDER BY sim_day, order_id",
+  fact_shipments_sla:
+    "SELECT * FROM fact_shipments_sla ORDER BY sim_day, shipment_id",
+  v_fnb_inventory_waste:
+    "SELECT * FROM v_fnb_inventory_waste ORDER BY slug, code",
 };
 
 function escapeCsvCell(val: unknown): string {
@@ -72,7 +84,7 @@ async function main() {
       fs.writeFileSync(filePath, lines.join("\r\n"), "utf8");
       summary.push({ file: `${name}.csv`, rows: res.rows.length });
     }
-    console.log("Exported 14 Star Schema CSVs to analytics/exports/:");
+    console.log("Exported 20 Star Schema CSVs to analytics/exports/:");
     console.table(summary);
   } finally {
     await client.end();

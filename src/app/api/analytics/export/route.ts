@@ -76,6 +76,30 @@ const ALLOWED_EXPORT_QUERIES: Record<
     filteredBySlug:
       "SELECT * FROM v_holding_accounting_reconciliation WHERE slug = $1 ORDER BY sim_day",
   },
+  v_bank_credit_lifecycle: {
+    base: "SELECT * FROM v_bank_credit_lifecycle ORDER BY originated_day, loan_code",
+  },
+  fact_bank_underwriting: {
+    base: "SELECT * FROM fact_bank_underwriting ORDER BY sim_day, id",
+  },
+  fact_bank_transactions: {
+    base: "SELECT * FROM fact_bank_transactions ORDER BY sim_day, id",
+  },
+  fact_orders_header: {
+    base: "SELECT * FROM fact_orders_header ORDER BY sim_day, order_id",
+    filteredBySlug:
+      "SELECT * FROM fact_orders_header WHERE slug = $1 ORDER BY sim_day, order_id",
+  },
+  fact_shipments_sla: {
+    base: "SELECT * FROM fact_shipments_sla ORDER BY sim_day, shipment_id",
+    filteredBySlug:
+      "SELECT * FROM fact_shipments_sla WHERE sender_slug = $1 ORDER BY sim_day, shipment_id",
+  },
+  v_fnb_inventory_waste: {
+    base: "SELECT * FROM v_fnb_inventory_waste ORDER BY slug, code",
+    filteredBySlug:
+      "SELECT * FROM v_fnb_inventory_waste WHERE slug = $1 ORDER BY code",
+  },
 };
 
 function escapeCsvCell(val: unknown): string {

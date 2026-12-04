@@ -122,8 +122,7 @@ export async function advanceHoldingSimulation(
         clothRes.totalNetRevenue +
         logRes.intercompanyRevenue +
         logRes.externalRevenue +
-        bankRes.mdrIncome +
-        bankRes.loanInterestIncome;
+        bankRes.netRevenue;
       const dayIntercompany = logRes.intercompanyRevenue + bankRes.mdrIncome;
       const dayProfit =
         fnbRes.totalNetProfit +

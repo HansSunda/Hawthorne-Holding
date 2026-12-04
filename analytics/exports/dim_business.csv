@@ -1,10 +1,10 @@
 id,slug,brand_name,sector,sub_sector,tagline,status,current_sim_day,opening_cash,cash_balance,credit_limit,seed
-1,alder-roast,Alder & Roast Coffee Co.,coffee,Flagship Specialty Roastery,"Single-origin pour-overs, seasonal milk espresso & morning viennoiserie.",active,60,45000.0000,33984.1577,25000.0000,20260101
-2,birch-steam,Birch & Steam Coffee,coffee,Grab-and-Go Commuter,High-throughput transit espresso bar built for fast morning commuters.,active,60,32000.0000,9198.6361,20000.0000,20260102
-3,rowan-house,Rowan Espresso House,coffee,Premium Third-Place Lounge,"Unhurried afternoon tasting flights, ceramics & quiet workspace tables.",active,60,55000.0000,64106.4092,30000.0000,20260103
-4,hearth-sage,Hearth & Sage Bistro,restaurant,Seasonal Casual Dining,"Wood-fired seasonal plates, braised mains & curated cellar pairings.",active,60,75000.0000,130053.6530,45000.0000,20260104
-5,bramble-bowl,Bramble & Bowl Kitchen,restaurant,Fast-Casual Grain & Hearth Delivery,Charred harvest bowls & warm protein plates built for Cairn Courier dispatch.,active,60,42000.0000,57871.0430,25000.0000,20260105
-6,linen-loom,Linen & Loom Goods,clothing,Minimalist Everyday Basics,"Breathable natural-fiber shirts, chore coats & tailored everyday staples.",active,60,65000.0000,54408.3164,40000.0000,20260106
-7,wren-stitch,Wren & Stitch Atelier,clothing,Contemporary Capsule Drops,"Limited-batch heavyweight outerwear, selvedge denim & structured knitwear.",active,60,60000.0000,70512.1420,45000.0000,20260107
-8,cairn-courier,Cairn Courier Co.,logistics,Last-Mile Courier & Parcel,Shared urban dispatch network serving Hawthorne subsidiaries and external 3PL accounts.,active,60,50000.0000,56158.9021,35000.0000,20260108
-9,sterling-vale,Sterling & Vale Bank,banking,Commercial & Merchant Bank,"Group merchant acquiring, treasury, working capital credit lines & external SME lending.",active,60,250000.0000,162871.9705,0.0000,20260109
+1,alder-roast,Alder & Roast Coffee Co.,coffee,Flagship Specialty Roastery,"Single-origin pour-overs, seasonal milk espresso & morning viennoiserie.",active,60,45000.0000,98883.4369,25000.0000,20260101
+2,birch-steam,Birch & Steam Coffee,coffee,Grab-and-Go Commuter,High-throughput transit espresso bar built for fast morning commuters.,active,60,32000.0000,51621.6297,20000.0000,20260102
+3,rowan-house,Rowan Espresso House,coffee,Premium Third-Place Lounge,"Unhurried afternoon tasting flights, ceramics & quiet workspace tables.",active,60,55000.0000,150371.6998,30000.0000,20260103
+4,hearth-sage,Hearth & Sage Bistro,restaurant,Seasonal Casual Dining,"Wood-fired seasonal plates, braised mains & curated cellar pairings.",active,60,75000.0000,205303.5071,45000.0000,20260104
+5,bramble-bowl,Bramble & Bowl Kitchen,restaurant,Fast-Casual Grain & Hearth Delivery,Charred harvest bowls & warm protein plates built for Cairn Courier dispatch.,active,60,42000.0000,98967.2582,25000.0000,20260105
+6,linen-loom,Linen & Loom Goods,clothing,Minimalist Everyday Basics,"Breathable natural-fiber shirts, chore coats & tailored everyday staples.",active,60,65000.0000,74766.3482,40000.0000,20260106
+7,wren-stitch,Wren & Stitch Atelier,clothing,Contemporary Capsule Drops,"Limited-batch heavyweight outerwear, selvedge denim & structured knitwear.",active,60,60000.0000,106739.1800,45000.0000,20260107
+8,cairn-courier,Cairn Courier Co.,logistics,Last-Mile Courier & Parcel,Shared urban dispatch network serving Hawthorne subsidiaries and external 3PL accounts.,active,60,50000.0000,76587.2731,35000.0000,20260108
+9,sterling-vale,Sterling & Vale Bank,banking,Commercial & Merchant Bank,"Group merchant acquiring, treasury, working capital credit lines & external SME lending.",active,60,250000.0000,258673.0810,0.0000,20260109

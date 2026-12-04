@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import {
   createPrng,
+  getDayMacroSignals,
   round2,
   round4,
   type DeliveryOrderLink,
@@ -284,8 +285,14 @@ export async function simulateClothingDay(
   const businessUpdates: Array<{ id: number; endingCash: number }> = [];
   const mdrLinks: SubsidiaryMdrLink[] = [];
 
+  const macro = getDayMacroSignals(simDay, simDate);
   const isDropDay = simDay % 7 === 6 || simDay % 7 === 0;
-  const totalApparelTraffic = Math.round((isDropDay ? 44 : 28) * (0.9 + rand() * 0.2));
+  const totalApparelTraffic = Math.round(
+    (isDropDay ? 56 : 36) *
+      (0.9 + rand() * 0.2) *
+      (macro.isPaydayWindow ? 1.15 : 1.0) *
+      (macro.weather === "rainy" ? 0.94 : 1.0)
+  );
 
   // Distribute apparel shoppers across the 2 clothing brands
   const ordersByBrand = new Map<number, typeof customers>();
@@ -367,7 +374,7 @@ export async function simulateClothingDay(
       const unitPrice = round4(chosenVar.base_price * biz.price_multiplier);
       const unitCost = round4(chosenVar.unit_cost);
       const discount = round4(unitPrice * (biz.promo_discount_pct / 100));
-      const isDelivery = rand() < 0.72;
+      const isDelivery = rand() < (macro.weather === "rainy" ? 0.84 : 0.7);
       const channel = isDelivery ? "delivery" : "in_store";
       const paymentMethod = rand() < 0.72 ? "card" : "digital_wallet";
       const shippingFee = isDelivery ? round4(biz.delivery_fee_charged) : 0;
@@ -377,17 +384,17 @@ export async function simulateClothingDay(
 
       if (isDelivery) deliveryCount++;
 
-      // Return simulation (~7% Linen & Loom, ~16% Wren & Stitch)
-      const baseReturnRate = biz.slug === "wren-stitch" ? 0.16 : 0.07;
+      // Return simulation (~6.5% Linen & Loom, ~11% Wren & Stitch)
+      const baseReturnRate = biz.slug === "wren-stitch" ? 0.11 : 0.065;
       const sizeMismatchPenalty =
-        chosenVar.size_label !== cust.apparel_size_pref ? 0.12 : 0;
+        chosenVar.size_label !== cust.apparel_size_pref ? 0.1 : 0;
       const isReturned = rand() < baseReturnRate + sizeMismatchPenalty;
 
       let returnCandidate: PendingOrder["returnCandidate"] | undefined;
       if (isReturned) {
         totalClothingReturns++;
         const refundAmount = round4(unitPrice - discount);
-        const restockable = rand() < 0.75;
+        const restockable = rand() < 0.78;
         returnCashRefunds = round4(returnCashRefunds + refundAmount);
         if (restockable) {
           chosenVar.qty_on_hand += 1;
@@ -422,7 +429,9 @@ export async function simulateClothingDay(
 
       grossRevenue = round4(grossRevenue + grossLine);
       discounts = round4(discounts + discount);
-      cogsTotal = round4(cogsTotal + unitCost);
+      if (!isReturned) {
+        cogsTotal = round4(cogsTotal + unitCost);
+      }
       bankFees = round4(bankFees + mdrFee);
 
       pendingOrders.push({
@@ -494,7 +503,7 @@ export async function simulateClothingDay(
     const wasteAndReturnsCost = round4(
       returnCashRefunds + nonRestockableWriteoff
     );
-    const laborCost = round4(biz.staff_per_shift * 11 * biz.hourly_wage);
+    const laborCost = round4(biz.staff_per_shift * 9 * biz.hourly_wage);
     const rentAndOverhead = round4(biz.daily_rent_overhead);
     const marketingCost = round4(biz.daily_marketing_budget);
     const shippingExpense = round4(

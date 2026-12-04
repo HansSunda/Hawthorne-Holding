@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import {
   createPrng,
+  getDayMacroSignals,
   round2,
   round4,
   type DeliveryOrderLink,
@@ -57,19 +58,24 @@ export async function simulateLogisticsDay(
 
   const cairnId = cairn.id;
   const bankId = bank?.id ?? null;
+  const macro = getDayMacroSignals(simDay, simDate);
   const activeDrivers = cairn.staff_per_shift ?? 12;
-  const maxDeliveriesPerDay = activeDrivers * 22;
+  const maxDeliveriesPerDay = activeDrivers * 24;
   const hourlyWage = Number(cairn.hourly_wage ?? 19);
   const rentAndOverhead = round4(Number(cairn.daily_rent_overhead ?? 190));
   const marketingCost = round4(Number(cairn.daily_marketing_budget ?? 30));
   const mdrRate = Number(cairn.mdr_rate ?? 0.018);
 
-  const externalCount = Math.round(52 + rand() * 24);
+  const externalCount = Math.round(
+    (62 + rand() * 24) *
+      (macro.weather === "rainy" ? 1.16 : 1.0) *
+      (macro.isPaydayWindow ? 1.08 : 1.0)
+  );
   const totalShipments = internalDeliveries.length + externalCount;
   const utilization = totalShipments / Math.max(1, maxDeliveriesPerDay);
   const lateProbability = Math.min(
-    0.45,
-    Math.max(0.03, 0.04 + Math.max(0, utilization - 0.72) * 0.55)
+    0.42,
+    Math.max(0.025, 0.03 + Math.max(0, utilization - 0.78) * 0.65)
   );
 
   interface PendingShipment {
@@ -143,7 +149,7 @@ export async function simulateLogisticsDay(
   // External 3PL shipments
   for (let i = 0; i < externalCount; i++) {
     const distanceKm = round2(2.5 + rand() * 11.5);
-    const shippingFee = round4(6.5 + distanceKm * 0.45);
+    const shippingFee = round4(7.4 + distanceKm * 0.48);
     const slaTarget = 90;
     const isLate = rand() < lateProbability;
     const actualMin = isLate

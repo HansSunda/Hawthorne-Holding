@@ -1,6 +1,6 @@
 # Hawthorne & Co. Holdings — Multi-Sector Digital Twin & Analytics Warehouse
 
-An end-to-end **Consolidated Enterprise Business Simulator & BI Data Warehouse** spanning **1 Holding Company + 9 Operating Subsidiaries across 4 Sectors** (Specialty Coffee, Dining, Apparel, Last-Mile Logistics, and Commercial Banking), built on **Next.js 16 + Neon PostgreSQL 18 + Vercel**.
+An end-to-end **Consolidated Enterprise Business Simulator & BI Data Warehouse** spanning **1 Holding Company + 9 Operating Subsidiaries across 5 Sectors** (Specialty Coffee, Dining, Apparel, Last-Mile Logistics, and Commercial Banking), built on **Next.js 16 + Neon PostgreSQL 18 + Vercel**.
 
 > **Sibling Standalone Showcase:** Looking for the single-entity flagship storefront & simulation sandbox? See [**Alder & Roast Coffee Co.**](https://alder-roast-coffee-sim.vercel.app) (kept independent as a clean standalone product).
 
@@ -10,7 +10,7 @@ An end-to-end **Consolidated Enterprise Business Simulator & BI Data Warehouse**
 
 - **Web App & Holding Command Center:** https://hawthorne-holding-sim.vercel.app
 - **Public Read-Only SQL Sandbox:** https://hawthorne-holding-sim.vercel.app/sql-lab
-- **Star Schema CSV Export Pack:** [`analytics/exports/`](./analytics/exports) (14 Power BI & Google Sheets-ready CSV files)
+- **Star Schema CSV Export Pack:** [`analytics/exports/`](./analytics/exports) (20 Power BI & Google Sheets-ready CSV files)
 
 ---
 

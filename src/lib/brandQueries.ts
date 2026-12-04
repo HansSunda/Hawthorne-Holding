@@ -821,25 +821,56 @@ export async function loadBrandAnalyticsExtras(ctx: BrandBaseContext) {
         GROUP BY p.id, p.sku, p.name, p.category
         ORDER BY gross_sales DESC
       `,
-      sql`
-        SELECT
-          channel,
-          COUNT(*)::int AS orders_count,
-          ROUND(COALESCE(SUM(total_paid), 0), 2)::float8 AS revenue,
-          ROUND(COALESCE(AVG(satisfaction_score), 0), 2)::float8 AS avg_csat
-        FROM orders
-        WHERE business_id = ${brand.id}
-        GROUP BY channel
-        ORDER BY revenue DESC
-      `,
+      brand.sector === "banking"
+        ? sql`
+            SELECT
+              tx_type AS channel,
+              COUNT(*)::int AS orders_count,
+              ROUND(COALESCE(SUM(amount), 0), 2)::float8 AS revenue,
+              5.0::float8 AS avg_csat
+            FROM bank_daily_transactions
+            WHERE bank_business_id = ${brand.id}
+            GROUP BY tx_type
+            ORDER BY revenue DESC
+          `
+        : brand.sector === "logistics"
+        ? sql`
+            SELECT
+              CASE
+                WHEN s.is_intercompany THEN 'intercompany_group'
+                ELSE 'external_3pl'
+              END AS channel,
+              COUNT(*)::int AS orders_count,
+              ROUND(COALESCE(SUM(s.shipping_fee), 0), 2)::float8 AS revenue,
+              ROUND(COALESCE(AVG(COALESCE(o.satisfaction_score, CASE WHEN s.is_late THEN 2.5 ELSE 5.0 END)), 0), 2)::float8 AS avg_csat
+            FROM shipments s
+            LEFT JOIN orders o ON o.id = s.source_order_id
+            WHERE s.courier_business_id = ${brand.id}
+            GROUP BY 1
+            ORDER BY revenue DESC
+          `
+        : sql`
+            SELECT
+              channel,
+              COUNT(*)::int AS orders_count,
+              ROUND(COALESCE(SUM(total_paid), 0), 2)::float8 AS revenue,
+              ROUND(COALESCE(AVG(satisfaction_score), 0), 2)::float8 AS avg_csat
+            FROM orders
+            WHERE business_id = ${brand.id}
+            GROUP BY channel
+            ORDER BY revenue DESC
+          `,
       brand.sector === "banking"
         ? sql`
             SELECT
               risk_tier, loan_count,
               total_outstanding::float8 AS total_outstanding,
               avg_apy_pct::float8 AS avg_apy_pct,
-              npl_count, npl_ratio_pct::float8 AS npl_ratio_pct
+              npl_count, npl_ratio_pct::float8 AS npl_ratio_pct,
+              written_off_count,
+              total_recovered::float8 AS total_recovered
             FROM v_bank_credit_risk_cohorts
+            WHERE loan_scope = 'external_sme'
             ORDER BY risk_tier
           `
         : Promise.resolve([]),
@@ -882,6 +913,8 @@ export async function loadBrandAnalyticsExtras(ctx: BrandBaseContext) {
       avg_apy_pct: number;
       npl_count: number;
       npl_ratio_pct: number;
+      written_off_count: number;
+      total_recovered: number;
     }>,
     logisticsBreakdown: slaRows as Array<{
       sender_slug: string;

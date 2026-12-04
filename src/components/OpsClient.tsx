@@ -189,7 +189,7 @@ export function OpsClient({
       <section className="border border-[#E2DACD] bg-white p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#B45F24]">
-            All-Sector Holding Simulation Engine (9 Entities · 4 Sectors)
+            All-Sector Holding Simulation Engine (9 Entities · 5 Sectors)
           </div>
           <h1 className="font-serif text-3xl tracking-tight text-[#1C1714]">
             Holding Operations Control

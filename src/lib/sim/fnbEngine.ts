@@ -16,6 +16,18 @@ export function createPrng(seedA: number, seedB: number): () => number {
   };
 }
 
+export function getDayMacroSignals(
+  simDay: number,
+  simDate: string
+): { weather: "rainy" | "cloudy" | "sunny"; isPaydayWindow: boolean } {
+  const wRoll = (simDay * 37 + 11) % 100;
+  const weather: "rainy" | "cloudy" | "sunny" =
+    wRoll < 18 ? "rainy" : wRoll < 45 ? "cloudy" : "sunny";
+  const dom = Number(simDate.slice(8, 10));
+  const isPaydayWindow = [1, 2, 3, 15, 16, 17].includes(dom);
+  return { weather, isPaydayWindow };
+}
+
 export interface DeliveryOrderLink {
   orderId: number;
   businessId: number;
@@ -137,7 +149,7 @@ const DELIVERY_SHARE_BY_SLUG: Record<string, number> = {
   "bramble-bowl": 0.56,
 };
 
-const DELIVERY_INTERNAL_COST = 3.5;
+const DELIVERY_INTERNAL_COST = 3.85;
 
 export async function simulateFnbDay(
   client: PoolClient,
@@ -149,6 +161,7 @@ export async function simulateFnbDay(
   const dt = new Date(`${simDate}T00:00:00Z`);
   const dayOfWeek = dt.getUTCDay();
   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+  const macro = getDayMacroSignals(simDay, simDate);
 
   const allBizRes = await client.query<{
     id: number;
@@ -399,6 +412,16 @@ export async function simulateFnbDay(
           const aff =
             affinityMap.get(`${cust.id}:${b.id}`)?.affinity_score ?? 0.5;
           const isPeak = b.hourly_profile.peak_hours.includes(hour) ? 1.45 : 0.9;
+          const segmentDayFactor =
+            b.slug === "birch-steam"
+              ? !isWeekend && hour <= 10
+                ? 1.18
+                : isWeekend
+                ? 0.84
+                : 1.0
+              : b.sector === "coffee" && isWeekend
+              ? 1.15
+              : 1.0;
           const promoBoost =
             1 + (b.promo_discount_pct / 100) * (0.8 + cust.price_sensitivity * 1.8);
           const pricePenalty = Math.max(
@@ -408,7 +431,7 @@ export async function simulateFnbDay(
           const mktBoost = 1 + Math.min(0.4, b.daily_marketing_budget / 180);
           return Math.max(
             0.05,
-            aff * isPeak * promoBoost * pricePenalty * mktBoost
+            aff * isPeak * segmentDayFactor * promoBoost * pricePenalty * mktBoost
           );
         });
 
@@ -431,17 +454,20 @@ export async function simulateFnbDay(
     }
   }
 
-  // Calibrated realistic urban foot-traffic
+  // Calibrated realistic urban foot-traffic + macro payday/weather signals
+  const coffeeMacro =
+    (macro.isPaydayWindow ? 1.08 : 1.0) * (macro.weather === "rainy" ? 0.93 : 1.0);
+  const restMacro =
+    (macro.isPaydayWindow ? 1.12 : 1.0) * (macro.weather === "rainy" ? 0.95 : 1.0);
+
   assignPoolArrivals(coffeeBrands, (h) => {
-    if (h >= 7 && h <= 10) return 38;
-    if (h >= 13 && h <= 16) return 26;
-    return 15;
+    const base = h >= 7 && h <= 10 ? 68 : h >= 11 && h <= 16 ? 44 : 25;
+    return base * coffeeMacro;
   });
 
   assignPoolArrivals(restaurantBrands, (h) => {
-    if (h >= 12 && h <= 14) return 30;
-    if (h >= 18 && h <= 20) return 34;
-    return 12;
+    const base = h >= 12 && h <= 14 ? 36 : h >= 18 && h <= 20 ? 42 : 15;
+    return base * restMacro;
   });
 
   interface PendingOrder {
@@ -611,7 +637,15 @@ export async function simulateFnbDay(
         served++;
         bizOrdersCount++;
 
-        const itemCount = rand() < 0.48 ? 2 : 1;
+        const itemCount =
+          biz.sector === "coffee"
+            ? (() => {
+                const rItem = rand();
+                return rItem < 0.42 ? 1 : rItem < 0.86 ? 2 : 3;
+              })()
+            : rand() < 0.58
+            ? 2
+            : 1;
         const chosenItems: PendingOrder["items"] = [];
         let orderSubtotal = 0;
         let orderCogs = 0;
@@ -652,9 +686,13 @@ export async function simulateFnbDay(
           orderCogs = round4(orderCogs + itemCogs);
         }
 
-        const delivProb =
+        const weatherDelivMult = macro.weather === "rainy" ? 1.32 : 1.0;
+        const delivProb = Math.min(
+          0.85,
           (DELIVERY_SHARE_BY_SLUG[biz.slug] ?? 0.1) *
-          (0.75 + cust.delivery_preference * 0.5);
+            (0.75 + cust.delivery_preference * 0.5) *
+            weatherDelivMult
+        );
         const isDelivery = rand() < delivProb;
         const channel = isDelivery
           ? "delivery"
@@ -751,6 +789,15 @@ export async function simulateFnbDay(
           lot.qty_remaining = 0;
           lot.dirty = true;
         } else {
+          if (ing.shelf_life_days <= 3 && lot.id > 0) {
+            const trimQty = round4(lot.qty_remaining * (0.03 + rand() * 0.025));
+            if (trimQty > 0) {
+              lot.qty_remaining = round4(Math.max(0, lot.qty_remaining - trimQty));
+              lot.spoiled_qty = round4(lot.spoiled_qty + trimQty);
+              wasteCost = round4(wasteCost + trimQty * lot.unit_cost);
+              lot.dirty = true;
+            }
+          }
           stockRemaining = round4(stockRemaining + lot.qty_remaining);
         }
       }
@@ -794,8 +841,10 @@ export async function simulateFnbDay(
     const midH = Math.floor((openH + closeH) / 2);
     const shift1Hours = Math.max(1, midH - openH);
     const shift2Hours = Math.max(1, closeH - midH);
-    const shift1Cost = round4(biz.staff_per_shift * shift1Hours * biz.hourly_wage);
-    const shift2Cost = round4(biz.staff_per_shift * shift2Hours * biz.hourly_wage);
+    const shift1Staff = biz.staff_per_shift;
+    const shift2Staff = Math.max(1, Math.ceil(biz.staff_per_shift * 0.68));
+    const shift1Cost = round4(shift1Staff * shift1Hours * biz.hourly_wage);
+    const shift2Cost = round4(shift2Staff * shift2Hours * biz.hourly_wage);
     const laborCost = round4(shift1Cost + shift2Cost);
 
     pendingShifts.push(
@@ -805,7 +854,7 @@ export async function simulateFnbDay(
         shift_name: "Morning Shift",
         start_hour: openH,
         end_hour: midH,
-        staff_count: biz.staff_per_shift,
+        staff_count: shift1Staff,
         hourly_wage: biz.hourly_wage,
         total_wage_cost: shift1Cost,
       },
@@ -815,7 +864,7 @@ export async function simulateFnbDay(
         shift_name: "Afternoon Shift",
         start_hour: midH,
         end_hour: closeH,
-        staff_count: biz.staff_per_shift,
+        staff_count: shift2Staff,
         hourly_wage: biz.hourly_wage,
         total_wage_cost: shift2Cost,
       }

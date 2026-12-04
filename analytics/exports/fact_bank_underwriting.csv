@@ -1,0 +1,65 @@
+id,bank_business_id,application_code,sim_day,applicant_scope,borrower_business_id,applicant_name,sector_industry,risk_tier,credit_score,requested_amount,annual_ebitda,dscr,collateral_ltv_pct,proposed_apy,decision,rejection_reason,disbursed_loan_id,origination_fee,created_at
+18,9,SV-APP-0018,-102,external_sme,,Oakridge Independent Press,Publishing,Subprime,590,95000.0000,38000.0000,1.16,82.00,0.1680,approved,,18,1187.5000,2026-12-04
+1,9,SV-APP-0001,-60,external_sme,,Harborview Dairy Fleet Expansion,Agri-Food,Prime,758,340000.0000,185000.0000,2.15,58.00,0.0720,approved,,1,4250.0000,2026-12-04
+17,9,SV-APP-0017,-54,external_sme,,Dockside Seafood Cold Storage,Foodservice,Subprime,596,105000.0000,41000.0000,1.18,81.00,0.1640,approved,,17,1312.5000,2026-12-04
+2,9,SV-APP-0002,-52,external_sme,,Northbridge Timber Equipment Line,Forestry,Prime,742,310000.0000,162000.0000,1.98,60.00,0.0750,approved,,2,3875.0000,2026-12-04
+9,9,SV-APP-0009,-50,external_sme,,Cedarhill Corrugated Press,Packaging,Standard,678,225000.0000,94000.0000,1.48,70.00,0.1050,approved,,9,2812.5000,2026-12-04
+3,9,SV-APP-0003,-45,external_sme,,Loomcraft Dye House Upgrade,Textiles,Prime,735,290000.0000,148000.0000,1.88,62.00,0.0740,approved,,3,3625.0000,2026-12-04
+10,9,SV-APP-0010,-42,external_sme,,Beacon Cold Chain Van Lease,Logistics,Standard,669,205000.0000,86000.0000,1.42,72.00,0.1080,approved,,10,2562.5000,2026-12-04
+4,9,SV-APP-0004,-38,external_sme,,Pacific Grain Silo Working Cap,Logistics,Prime,749,260000.0000,140000.0000,1.92,61.00,0.0730,approved,,4,3250.0000,2026-12-04
+19,9,SV-APP-REJ-01,-35,external_sme,,Harborview Express Cafe,Hospitality,Subprime,562,85000.0000,24000.0000,0.96,84.00,0.1750,rejected,credit_score_cutoff,,0.0000,2026-12-04
+11,9,SV-APP-0011,-34,external_sme,,Cascade Roaster Drum Retrofit,Coffee Roastery,Standard,684,190000.0000,82000.0000,1.52,69.00,0.1040,approved,,11,2375.0000,2026-12-04
+5,9,SV-APP-0005,-30,external_sme,,Willamette Precision Millworks,Manufacturing,Prime,726,240000.0000,128000.0000,1.76,64.00,0.0760,approved,,5,3000.0000,2026-12-04
+20,9,SV-APP-REJ-02,-28,external_sme,,Klamath Salvage Freight,Logistics,Subprime,602,140000.0000,36000.0000,1.04,82.00,0.1680,rejected,low_dscr,,0.0000,2026-12-04
+12,9,SV-APP-0012,-24,external_sme,,Alderbrook Kiln Expansion,Ceramics,Standard,662,180000.0000,76000.0000,1.38,74.00,0.1110,approved,,12,2250.0000,2026-12-04
+6,9,SV-APP-0006,-22,external_sme,,Astoria Maritime Cold Storage,Cold Chain,Prime,731,250000.0000,132000.0000,1.81,63.00,0.0780,approved,,6,3125.0000,2026-12-04
+21,9,SV-APP-REJ-03,-21,external_sme,,Rainier Boutique Builders,Construction,Standard,645,210000.0000,68000.0000,1.28,92.00,0.1180,rejected,high_ltv,,0.0000,2026-12-04
+15,9,SV-APP-0015,-20,external_sme,,Eastside Bakery Seasonal Line,Foodservice,Subprime,612,125000.0000,48000.0000,1.24,79.00,0.1540,approved,,15,1562.5000,2026-12-04
+16,9,SV-APP-0016,-20,external_sme,,Metro Streetwear Pop-Up Bridge,Retail,Subprime,604,115000.0000,45000.0000,1.21,80.00,0.1590,approved,,16,1437.5000,2026-12-04
+13,9,SV-APP-0013,-15,external_sme,,Fremont Craft Linen Dyeing,Apparel,Standard,658,165000.0000,72000.0000,1.35,73.00,0.1120,approved,,13,2062.5000,2026-12-04
+7,9,SV-APP-0007,-14,external_sme,,Columbia Solar Rooftop REIT,Commercial RE,Prime,722,250000.0000,130000.0000,1.72,65.00,0.0790,approved,,7,3125.0000,2026-12-04
+22,9,SV-APP-REJ-04,-14,external_sme,,Bayside Vinyl Mastering,Media,Subprime,574,65000.0000,19000.0000,0.99,80.00,0.1720,rejected,credit_score_cutoff,,0.0000,2026-12-04
+23,9,SV-APP-REJ-05,-8,external_sme,,Glacier Ice Cream Fleet,Foodservice,Standard,652,130000.0000,34000.0000,1.08,77.00,0.1140,rejected,low_dscr,,0.0000,2026-12-04
+8,9,SV-APP-0008,-7,external_sme,,Bellingham Medical Labs,Healthcare,Prime,764,180000.0000,110000.0000,2.25,55.00,0.0740,approved,,8,2250.0000,2026-12-04
+14,9,SV-APP-0014,-6,external_sme,,Burnside Regional Bakeries,Hospitality,Standard,654,155000.0000,68000.0000,1.33,75.00,0.1140,approved,,14,1937.5000,2026-12-04
+24,9,SV-APP-REJ-06,-3,external_sme,,Monarch Event Staging,Events,Subprime,598,110000.0000,35000.0000,1.19,90.00,0.1650,rejected,high_ltv,,0.0000,2026-12-04
+25,9,SV-APP-D001-1,1,external_sme,,Multnomah Precision Tools D1,Manufacturing,Standard,670,88775.0000,39895.4850,1.21,67.35,0.1090,approved,,19,1331.6250,2026-12-04
+26,9,SV-APP-D001-2,1,external_sme,,Spokane Medical Supply D1,Healthcare,Subprime,618,58681.0000,27110.6220,1.30,74.51,0.1620,approved,,20,880.2150,2026-12-04
+27,9,SV-APP-D003-1,3,external_sme,,Eugene Solar Installers D3,CleanTech,Prime,728,91756.0000,49199.5672,1.83,53.22,0.0750,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+28,9,SV-APP-D005-1,5,external_sme,,Silverton Fresh Produce D5,Agri-Food,Prime,747,139215.0000,75231.7860,1.86,58.82,0.0750,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+29,9,SV-APP-D007-1,7,external_sme,,Tacoma Port Packaging D7,Packaging,Prime,742,85540.0000,42393.6240,1.54,60.37,0.0750,approved,,21,1283.1000,2026-12-04
+30,9,SV-APP-D007-2,7,external_sme,,Olympia Sound Studios D7,Media,Subprime,613,75673.0000,34325.2728,1.24,85.04,0.1620,rejected,high_ltv,,0.0000,2026-12-04
+31,9,SV-APP-D009-1,9,external_sme,,Chehalis Freight Brokerage D9,Logistics,Standard,655,108992.0000,48981.0048,1.21,69.18,0.1090,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+32,9,SV-APP-D011-1,11,external_sme,,Hawthorne Apparel Dyeing Co. D11,Apparel,Standard,671,108866.0000,52125.0408,1.42,63.12,0.1090,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+33,9,SV-APP-D013-1,13,external_sme,,Yakima Valley Hops Exchange D13,Agri-Food,Prime,749,94643.0000,51145.0772,1.86,53.64,0.0750,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+34,9,SV-APP-D013-2,13,external_sme,,Willamette Cold Logistics D13,Logistics,Standard,666,94123.0000,43221.2816,1.28,79.51,0.1090,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+35,9,SV-APP-D015-1,15,external_sme,,Multnomah Precision Tools D15,Manufacturing,Prime,755,133017.0000,72441.0582,1.89,59.55,0.0750,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+36,9,SV-APP-D017-1,17,external_sme,,Eugene Solar Installers D17,CleanTech,Prime,734,112377.0000,54592.7466,1.47,68.13,0.0750,approved,,22,1685.6550,2026-12-04
+37,9,SV-APP-D019-1,19,external_sme,,Silverton Fresh Produce D19,Agri-Food,Standard,658,81014.0000,37428.4680,1.30,67.64,0.1090,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+38,9,SV-APP-D019-2,19,external_sme,,Deschutes Grain Roasters D19,Beverage,Prime,706,111495.0000,63685.9440,2.08,62.13,0.0750,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+39,9,SV-APP-D021-1,21,external_sme,,Tacoma Port Packaging D21,Packaging,Subprime,567,78178.0000,33163.1076,1.03,80.67,0.1620,rejected,credit_score_cutoff,,0.0000,2026-12-04
+40,9,SV-APP-D023-1,23,external_sme,,Chehalis Freight Brokerage D23,Logistics,Prime,724,99492.0000,57526.2744,2.13,59.24,0.0750,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+41,9,SV-APP-D025-1,25,external_sme,,Hawthorne Apparel Dyeing Co. D25,Apparel,Subprime,589,72800.0000,33735.5200,1.31,73.92,0.1620,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+42,9,SV-APP-D025-2,25,external_sme,,Hood River Cidery D25,Beverage,Prime,758,115463.0000,60133.1304,1.72,57.18,0.0750,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+43,9,SV-APP-D027-1,27,external_sme,,Yakima Valley Hops Exchange D27,Agri-Food,Subprime,617,55967.0000,23427.7862,0.99,90.41,0.1620,rejected,low_dscr,,0.0000,2026-12-04
+44,9,SV-APP-D029-1,29,external_sme,,Multnomah Precision Tools D29,Manufacturing,Standard,669,85617.0000,39794.7816,1.32,63.28,0.1090,approved,,23,1284.2550,2026-12-04
+45,9,SV-APP-D031-1,31,external_sme,,Eugene Solar Installers D31,CleanTech,Subprime,582,68769.0000,30712.2354,1.19,83.38,0.1750,rejected,credit_score_cutoff,,0.0000,2026-12-04
+46,9,SV-APP-D031-2,31,external_sme,,Olympic Timber Craft LLC D31,Woodworking,Subprime,623,48722.0000,21895.6668,1.21,80.64,0.1750,rejected,low_dscr,,0.0000,2026-12-04
+47,9,SV-APP-D033-1,33,external_sme,,Silverton Fresh Produce D33,Agri-Food,Standard,648,90306.0000,39572.0892,1.13,79.08,0.1177,rejected,low_dscr,,0.0000,2026-12-04
+48,9,SV-APP-D035-1,35,external_sme,,Tacoma Port Packaging D35,Packaging,Standard,698,98506.0000,45509.7720,1.30,70.44,0.1177,approved,,24,1477.5900,2026-12-04
+49,9,SV-APP-D037-1,37,external_sme,,Chehalis Freight Brokerage D37,Logistics,Prime,713,95768.0000,46524.0944,1.47,52.43,0.0810,approved,,25,1436.5200,2026-12-04
+50,9,SV-APP-D037-2,37,external_sme,,St. Johns Specialty Bakehouse D37,Foodservice,Standard,648,90794.0000,43599.2788,1.43,75.78,0.1177,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+51,9,SV-APP-D039-1,39,external_sme,,Hawthorne Apparel Dyeing Co. D39,Apparel,Prime,737,90551.0000,49947.9316,1.94,68.52,0.0810,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+52,9,SV-APP-D041-1,41,external_sme,,Yakima Valley Hops Exchange D41,Agri-Food,Standard,648,91479.0000,42775.5804,1.34,73.00,0.1177,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+53,9,SV-APP-D043-1,43,external_sme,,Multnomah Precision Tools D43,Manufacturing,Prime,710,126214.0000,73153.6344,2.14,65.29,0.0810,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+54,9,SV-APP-D043-2,43,external_sme,,Spokane Medical Supply D43,Healthcare,Prime,713,131438.0000,76917.5176,2.18,54.27,0.0810,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+55,9,SV-APP-D045-1,45,external_sme,,Eugene Solar Installers D45,CleanTech,Standard,698,101545.0000,44639.1820,1.14,71.57,0.1177,rejected,low_dscr,,0.0000,2026-12-04
+56,9,SV-APP-D047-1,47,external_sme,,Silverton Fresh Produce D47,Agri-Food,Prime,712,109527.0000,57501.6750,1.75,62.32,0.0810,approved,,26,1642.9050,2026-12-04
+57,9,SV-APP-D049-1,49,external_sme,,Tacoma Port Packaging D49,Packaging,Subprime,589,75620.0000,31442.7960,0.97,84.11,0.1750,rejected,low_dscr,,0.0000,2026-12-04
+58,9,SV-APP-D049-2,49,external_sme,,Olympia Sound Studios D49,Media,Prime,749,95923.0000,55596.9708,2.14,54.43,0.0810,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+59,9,SV-APP-D051-1,51,external_sme,,Chehalis Freight Brokerage D51,Logistics,Prime,756,94508.0000,46441.2312,1.51,62.37,0.0810,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+60,9,SV-APP-D053-1,53,external_sme,,Hawthorne Apparel Dyeing Co. D53,Apparel,Standard,672,109202.0000,50145.5584,1.28,80.78,0.1177,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+61,9,SV-APP-D055-1,55,external_sme,,Yakima Valley Hops Exchange D55,Agri-Food,Subprime,586,59995.0000,24609.9490,0.93,77.82,0.1750,rejected,low_dscr,,0.0000,2026-12-04
+62,9,SV-APP-D055-2,55,external_sme,,Willamette Cold Logistics D55,Logistics,Prime,742,110835.0000,56326.3470,1.63,62.30,0.0810,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+63,9,SV-APP-D057-1,57,external_sme,,Multnomah Precision Tools D57,Manufacturing,Prime,768,97679.0000,53606.2352,1.92,67.11,0.0810,rejected,liquidity_ldr_cap,,0.0000,2026-12-04
+64,9,SV-APP-D059-1,59,external_sme,,Eugene Solar Installers D59,CleanTech,Prime,712,130185.0000,76002.0030,2.17,62.68,0.0810,rejected,liquidity_ldr_cap,,0.0000,2026-12-04

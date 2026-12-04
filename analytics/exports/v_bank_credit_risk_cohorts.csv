@@ -1,4 +1,4 @@
-loan_scope,risk_tier,loan_count,total_principal,total_outstanding,avg_apy_pct,npl_count,npl_ratio_pct
-external_sme,Prime,4,590000.00,548989.49,7.30,0,0.00
-external_sme,Standard,4,355000.00,330430.39,10.68,0,0.00
-external_sme,Subprime,4,205000.00,194427.44,16.43,2,54.51
+loan_scope,risk_tier,loan_count,total_principal,total_outstanding,avg_apy_pct,npl_count,npl_ratio_pct,active_count,delinquent_30_count,written_off_count,total_allowance,total_charged_off,total_recovered,recovery_rate_pct
+external_sme,Prime,12,2523212.00,2409128.17,7.61,0,0.00,11,1,0,23355.92,0.00,0.00,0.00
+external_sme,Standard,9,1392898.00,1328543.44,11.00,0,0.00,9,0,0,6964.49,0.00,0.00,0.00
+external_sme,Subprime,5,498681.00,388871.47,16.14,1,27.00,3,0,1,27743.41,95000.00,47500.00,50.00

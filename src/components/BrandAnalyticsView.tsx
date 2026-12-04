@@ -32,6 +32,8 @@ interface BrandAnalyticsViewProps {
     avg_apy_pct: number;
     npl_count: number;
     npl_ratio_pct: number;
+    written_off_count: number;
+    total_recovered: number;
   }>;
   logisticsBreakdown: Array<{
     sender_slug: string;
@@ -44,12 +46,18 @@ interface BrandAnalyticsViewProps {
 
 const BRAND_EXPORT_VIEWS = [
   { value: "fact_holding_daily_pnl", label: "fact_holding_daily_pnl (Brand P&L)" },
+  { value: "fact_orders_header", label: "fact_orders_header (Orders Microdata)" },
   { value: "dim_product", label: "dim_product (Brand Catalog)" },
   { value: "v_market_share_daily", label: "v_market_share_daily (Share)" },
   { value: "v_clothing_size_performance", label: "v_clothing_size_performance" },
+  { value: "v_fnb_inventory_waste", label: "v_fnb_inventory_waste (Spoilage)" },
   { value: "v_holding_accounting_reconciliation", label: "v_holding_accounting_reconciliation" },
   { value: "v_bank_credit_risk_cohorts", label: "v_bank_credit_risk_cohorts" },
+  { value: "v_bank_credit_lifecycle", label: "v_bank_credit_lifecycle (Loan Book)" },
+  { value: "fact_bank_underwriting", label: "fact_bank_underwriting (Apps Funnel)" },
+  { value: "fact_bank_transactions", label: "fact_bank_transactions (Bank Ledger)" },
   { value: "v_courier_sla_customer_impact", label: "v_courier_sla_customer_impact" },
+  { value: "fact_shipments_sla", label: "fact_shipments_sla (Parcels Microdata)" },
 ];
 
 function fmtUsd(val: number): string {
@@ -462,6 +470,8 @@ export function BrandAnalyticsView({
                     <th className="py-2 text-right">Outstanding</th>
                     <th className="py-2 text-right">Avg APY</th>
                     <th className="py-2 text-right">NPL Ratio</th>
+                    <th className="py-2 text-right">Written-Off</th>
+                    <th className="py-2 text-right">Recovered</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -473,6 +483,12 @@ export function BrandAnalyticsView({
                       <td className="py-2 text-right font-mono tabular-nums">{c.avg_apy_pct.toFixed(2)}%</td>
                       <td className="py-2 text-right font-mono tabular-nums text-[#B5382A]">
                         {c.npl_ratio_pct.toFixed(2)}%
+                      </td>
+                      <td className="py-2 text-right font-mono tabular-nums">
+                        {c.written_off_count}
+                      </td>
+                      <td className="py-2 text-right font-mono tabular-nums text-[#2B5B44]">
+                        {fmtUsd(c.total_recovered)}
                       </td>
                     </tr>
                   ))}

@@ -36,6 +36,7 @@ async function main() {
         inventory_lots,
         variant_inventory,
         bank_accounts,
+        bank_loan_applications,
         bank_loans
       RESTART IDENTITY CASCADE;
     `);

@@ -428,7 +428,7 @@ export function AppShell({
             <div className="font-mono">
               {activeMeta
                 ? `${activeMeta.brand_name.toUpperCase()} · PART OF HAWTHORNE & CO. HOLDINGS`
-                : "HAWTHORNE & CO. HOLDINGS · 9 SUBSIDIARIES · 4 SECTORS"}
+                : "HAWTHORNE & CO. HOLDINGS · 9 SUBSIDIARIES · 5 SECTORS"}
             </div>
             <div className="flex flex-wrap items-center gap-3 font-mono">
               {typeof consolidatedCash === "number" && (

@@ -1,0 +1,27 @@
+loan_code,application_code,loan_scope,borrower_name,risk_tier,credit_score,dscr,collateral_ltv_pct,originated_day,principal,outstanding_balance,apy_pct,cumulative_principal_repaid,cumulative_interest_paid,days_past_due,status,allowance_balance,defaulted_day,charged_off_principal,recovered_amount
+SV-LN-18,SV-APP-0018,external_sme,Oakridge Independent Press,Subprime,590,1.16,82.00,-102,95000.0000,0.0000,16.80,0.0000,174.9040,120,written_off,0.0000,34,95000.0000,47500.0000
+SV-LN-01,SV-APP-0001,external_sme,Harborview Dairy Fleet Expansion,Prime,758,2.15,58.00,-60,340000.0000,323087.7410,7.20,16912.2590,3924.8436,0,active,1700.0000,,0.0000,0.0000
+SV-LN-17,SV-APP-0017,external_sme,Dockside Seafood Cold Storage,Subprime,596,1.18,81.00,-54,105000.0000,105000.0000,16.40,0.0000,2264.5488,102,npl_90,26250.0000,,0.0000,0.0000
+SV-LN-02,SV-APP-0002,external_sme,Northbridge Timber Equipment Line,Prime,742,1.98,60.00,-52,310000.0000,294579.9993,7.50,15420.0007,3727.6397,0,active,1550.0000,,0.0000,0.0000
+SV-LN-09,SV-APP-0009,external_sme,Cedarhill Corrugated Press,Standard,678,1.48,70.00,-50,225000.0000,213808.0635,10.50,11191.9365,3787.7622,0,active,1125.0000,,0.0000,0.0000
+SV-LN-03,SV-APP-0003,external_sme,Loomcraft Dye House Upgrade,Prime,735,1.88,62.00,-45,290000.0000,275574.8377,7.40,14425.1623,3440.6510,0,active,1450.0000,,0.0000,0.0000
+SV-LN-10,SV-APP-0010,external_sme,Beacon Cold Chain Van Lease,Standard,669,1.42,72.00,-42,205000.0000,194802.9030,10.80,10197.0970,3549.6743,0,active,1025.0000,,0.0000,0.0000
+SV-LN-04,SV-APP-0004,external_sme,Pacific Grain Silo Working Cap,Prime,749,1.92,61.00,-38,260000.0000,247067.0961,7.30,12932.9039,3043.0358,0,active,1300.0000,,0.0000,0.0000
+SV-LN-11,SV-APP-0011,external_sme,Cascade Roaster Drum Retrofit,Standard,684,1.52,69.00,-34,190000.0000,180549.0319,10.40,9450.9681,3168.0926,0,active,950.0000,,0.0000,0.0000
+SV-LN-05,SV-APP-0005,external_sme,Willamette Precision Millworks,Prime,726,1.76,64.00,-30,240000.0000,228061.9348,7.60,11938.0652,2924.3932,0,active,1200.0000,,0.0000,0.0000
+SV-LN-12,SV-APP-0012,external_sme,Alderbrook Kiln Expansion,Standard,662,1.38,74.00,-24,180000.0000,171046.4508,11.10,8953.5492,3203.3645,0,active,900.0000,,0.0000,0.0000
+SV-LN-06,SV-APP-0006,external_sme,Astoria Maritime Cold Storage,Prime,731,1.81,63.00,-22,250000.0000,239797.1141,7.80,10202.8859,3128.7961,41,delinquent_30,11989.8557,,0.0000,0.0000
+SV-LN-15,SV-APP-0015,external_sme,Eastside Bakery Seasonal Line,Subprime,612,1.24,79.00,-20,125000.0000,118782.2576,15.40,6217.7424,3086.3248,0,active,625.0000,,0.0000,0.0000
+SV-LN-16,SV-APP-0016,external_sme,Metro Streetwear Pop-Up Bridge,Subprime,604,1.21,80.00,-20,115000.0000,109279.6769,15.90,5720.3231,2931.6079,0,active,575.0000,,0.0000,0.0000
+SV-LN-13,SV-APP-0013,external_sme,Fremont Craft Linen Dyeing,Standard,658,1.35,73.00,-15,165000.0000,156792.5804,11.20,8207.4196,2962.8718,0,active,825.0000,,0.0000,0.0000
+SV-LN-07,SV-APP-0007,external_sme,Columbia Solar Rooftop REIT,Prime,722,1.72,65.00,-14,250000.0000,237564.5158,7.90,12435.4842,3166.4894,0,active,1250.0000,,0.0000,0.0000
+SV-LN-08,SV-APP-0008,external_sme,Bellingham Medical Labs,Prime,764,2.25,55.00,-7,180000.0000,171046.4508,7.40,8953.5492,2135.5765,0,active,900.0000,,0.0000,0.0000
+SV-LN-14,SV-APP-0014,external_sme,Burnside Regional Bakeries,Standard,654,1.33,75.00,-6,155000.0000,147289.9998,11.40,7710.0002,2833.0058,0,active,775.0000,,0.0000,0.0000
+SV-LN-D001-1,SV-APP-D001-1,external_sme,Multnomah Precision Tools D1,Standard,670,1.21,67.35,1,88775.0000,84430.9255,10.90,4344.0745,1526.2017,0,active,443.8750,,0.0000,0.0000
+SV-LN-D001-2,SV-APP-D001-2,external_sme,Spokane Medical Supply D1,Subprime,618,1.30,74.51,1,58681.0000,55809.5311,16.20,2871.4689,1499.3646,0,active,293.4050,,0.0000,0.0000
+SV-LN-D007-1,SV-APP-D007-1,external_sme,Tacoma Port Packaging D7,Prime,742,1.54,60.37,7,85540.0000,81770.3694,7.50,3769.6306,911.2723,0,active,427.7000,,0.0000,0.0000
+SV-LN-D017-1,SV-APP-D017-1,external_sme,Eugene Solar Installers D17,Prime,734,1.47,68.13,17,112377.0000,108342.0929,7.50,4034.9071,975.4003,0,active,561.8850,,0.0000,0.0000
+SV-LN-D029-1,SV-APP-D029-1,external_sme,Multnomah Precision Tools D29,Standard,669,1.32,63.28,29,85617.0000,83389.5213,10.90,2227.4787,782.5791,0,active,428.0850,,0.0000,0.0000
+SV-LN-D035-1,SV-APP-D035-1,external_sme,Tacoma Port Packaging D35,Standard,698,1.30,70.44,35,98506.0000,96433.9602,11.77,2072.0398,786.0727,0,active,492.5300,,0.0000,0.0000
+SV-LN-D037-1,SV-APP-D037-1,external_sme,Chehalis Freight Brokerage D37,Prime,713,1.47,52.43,37,95768.0000,93913.1374,8.10,1854.8626,484.2673,0,active,478.8400,,0.0000,0.0000
+SV-LN-D047-1,SV-APP-D047-1,external_sme,Silverton Fresh Produce D47,Prime,712,1.75,62.32,47,109527.0000,108322.8796,8.10,1204.1204,314.3715,0,active,547.6350,,0.0000,0.0000

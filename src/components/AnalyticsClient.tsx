@@ -32,7 +32,7 @@ interface AnalyticsClientProps {
 
 const STAR_SCHEMA_EXPORTS = [
   { name: "dim_business", label: "dim_business (9 Entities)" },
-  { name: "dim_sector", label: "dim_sector (4 Sectors)" },
+  { name: "dim_sector", label: "dim_sector (5 Sectors)" },
   { name: "dim_date", label: "dim_date (Calendar)" },
   { name: "dim_customer", label: "dim_customer (300 Pool)" },
   { name: "dim_product", label: "dim_product (SKU Catalog)" },
@@ -51,6 +51,12 @@ const STAR_SCHEMA_EXPORTS = [
     name: "v_holding_accounting_reconciliation",
     label: "v_holding_accounting_reconciliation",
   },
+  { name: "v_bank_credit_lifecycle", label: "v_bank_credit_lifecycle (Loan Book)" },
+  { name: "fact_bank_underwriting", label: "fact_bank_underwriting (Apps Funnel)" },
+  { name: "fact_bank_transactions", label: "fact_bank_transactions (Bank Ledger)" },
+  { name: "fact_orders_header", label: "fact_orders_header (Orders Microdata)" },
+  { name: "fact_shipments_sla", label: "fact_shipments_sla (Parcels Microdata)" },
+  { name: "v_fnb_inventory_waste", label: "v_fnb_inventory_waste (Spoilage)" },
 ];
 
 function fmtUsd(val: number): string {

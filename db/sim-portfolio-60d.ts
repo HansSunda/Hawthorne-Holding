@@ -33,9 +33,13 @@ async function main() {
           WHEN 'bramble-bowl' THEN 4
           WHEN 'linen-loom' THEN 3
           WHEN 'wren-stitch' THEN 3
-          WHEN 'cairn-courier' THEN 12
+          WHEN 'cairn-courier' THEN 11
           WHEN 'sterling-vale' THEN 6
           ELSE 3
+        END,
+        daily_rent_overhead = CASE b.slug
+          WHEN 'sterling-vale' THEN 320.00
+          ELSE p.daily_rent_overhead
         END,
         daily_marketing_budget = CASE b.slug
           WHEN 'alder-roast' THEN 40.00
@@ -61,43 +65,51 @@ async function main() {
   const baselineRes = await advanceHoldingSimulation(30);
   console.log("Baseline summary:", JSON.stringify(baselineRes));
 
-  console.log("3/4 Applying 3 Cross-Sector Management Experiments at Day 30...");
-  const expClient = new Client({ connectionString });
-  await expClient.connect();
-  try {
-    await expClient.query("BEGIN");
+    console.log("3/4 Applying 4 Cross-Sector Management Experiments at Day 30...");
+    const expClient = new Client({ connectionString });
+    await expClient.connect();
+    try {
+      await expClient.query("BEGIN");
 
-    const bizRes = await expClient.query<{ id: number; slug: string }>(
-      `SELECT id, slug FROM businesses`
-    );
-    const idBySlug = new Map(bizRes.rows.map((r) => [r.slug, r.id]));
+      const bizRes = await expClient.query<{ id: number; slug: string }>(
+        `SELECT id, slug FROM businesses`
+      );
+      const idBySlug = new Map(bizRes.rows.map((r) => [r.slug, r.id]));
 
-    const experiments = [
-      {
-        slug: "birch-steam",
-        title: "Commuter Repricing (+15%), Morning Promo (10%) & Lean Shift",
-        description:
-          "Raise Birch & Steam price_multiplier to 1.15, launch 10% promo to test coffee cannibalization, and right-size staff_per_shift from 4 to 3.",
-        before: { price_multiplier: 1, promo_discount_pct: 0, staff_per_shift: 4, daily_marketing_budget: 35 },
-        after: { price_multiplier: 1.15, promo_discount_pct: 10, staff_per_shift: 3, daily_marketing_budget: 45 },
-      },
-      {
-        slug: "linen-loom",
-        title: "Apparel Store Lean Staffing & Targeted 10% Promo",
-        description:
-          "Reduce floor shift from 3 to 2 and activate 10% everyday essentials promo + $95/day marketing to improve turnover vs. Wren & Stitch.",
-        before: { price_multiplier: 1, promo_discount_pct: 0, staff_per_shift: 3, daily_marketing_budget: 65 },
-        after: { price_multiplier: 1, promo_discount_pct: 10, staff_per_shift: 2, daily_marketing_budget: 95 },
-      },
-      {
-        slug: "cairn-courier",
-        title: "Expand Urban Fleet (+3 Drivers) to Protect Inter-Company SLA",
-        description:
-          "Scale Cairn Courier active_drivers from 12 to 15 (330/day parcel capacity) to absorb weekend apparel drops and lunch peak.",
-        before: { price_multiplier: 1, promo_discount_pct: 0, staff_per_shift: 12, daily_marketing_budget: 30 },
-        after: { price_multiplier: 1, promo_discount_pct: 0, staff_per_shift: 15, daily_marketing_budget: 30 },
-      },
-    ];
+      const experiments = [
+        {
+          slug: "birch-steam",
+          title: "Commuter Repricing (+12%), Morning Promo (5%) & Lean Shift",
+          description:
+            "Raise Birch & Steam price_multiplier to 1.12, activate 5% commuter promo to measure coffee cross-shopping, and right-size staff_per_shift from 4 to 3.",
+          before: { price_multiplier: 1, promo_discount_pct: 0, staff_per_shift: 4, daily_marketing_budget: 35 },
+          after: { price_multiplier: 1.12, promo_discount_pct: 5, staff_per_shift: 3, daily_marketing_budget: 45 },
+        },
+        {
+          slug: "linen-loom",
+          title: "Boutique Lean Staffing & Targeted 5% Essentials Promo",
+          description:
+            "Optimize floor shift from 3 to 2 associates, activate a targeted 5% essentials promo, and set marketing to $80/day to improve apparel profitability.",
+          before: { price_multiplier: 1, promo_discount_pct: 0, staff_per_shift: 3, daily_marketing_budget: 65 },
+          after: { price_multiplier: 1, promo_discount_pct: 5, staff_per_shift: 2, daily_marketing_budget: 80 },
+        },
+        {
+          slug: "cairn-courier",
+          title: "Expand Urban Fleet (+4 Drivers) to Protect Inter-Company SLA",
+          description:
+            "Scale Cairn Courier active_drivers from 11 to 15 (360/day parcel capacity) to absorb weekend apparel drops, rainy delivery surges, and lunch peak.",
+          before: { price_multiplier: 1, promo_discount_pct: 0, staff_per_shift: 11, daily_marketing_budget: 30 },
+          after: { price_multiplier: 1, promo_discount_pct: 0, staff_per_shift: 15, daily_marketing_budget: 30 },
+        },
+        {
+          slug: "sterling-vale",
+          title: "Tighten SME Credit Policy (DSCR >= 1.25x & +8% Risk Spread)",
+          description:
+            "Raise Sterling & Vale underwriting spread_multiplier to 1.08, increasing minimum DSCR cutoff from 1.15x to 1.25x and lifting SME loan pricing by 8%.",
+          before: { price_multiplier: 1, promo_discount_pct: 0, staff_per_shift: 6, daily_marketing_budget: 60 },
+          after: { price_multiplier: 1.08, promo_discount_pct: 0, staff_per_shift: 6, daily_marketing_budget: 60 },
+        },
+      ];
 
     for (const exp of experiments) {
       const bizId = idBySlug.get(exp.slug)!;
@@ -193,7 +205,7 @@ async function main() {
 
     const cairnSla = await reportClient.query(`
       SELECT
-        CASE WHEN sim_day <= 30 THEN 'Days 01-30 (12 Drivers)' ELSE 'Days 31-60 (15 Drivers)' END AS period,
+        CASE WHEN sim_day <= 30 THEN 'Days 01-30 (11 Drivers)' ELSE 'Days 31-60 (15 Drivers)' END AS period,
         ROUND(AVG(on_time_rate_pct), 2)::float8 AS avg_on_time_pct,
         SUM(total_dispatched)::int AS parcels
       FROM fleet_daily_capacity

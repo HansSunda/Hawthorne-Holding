@@ -1,0 +1,16 @@
+slug,brand_name,sector,code,name,unit,unit_cost,shelf_life_days,total_received_qty,qty_on_hand,spoiled_qty,spoiled_cost,spoilage_rate_pct
+alder-roast,Alder & Roast Coffee Co.,coffee,AR-BEANS,Single-Origin Arabica Beans,kg,19.0000,30,336.3000,22.9750,0.0000,0.00,0.00
+alder-roast,Alder & Roast Coffee Co.,coffee,AR-OATMILK,Barista Oat Milk,L,3.2000,7,945.1800,90.0000,1.8000,5.76,0.19
+alder-roast,Alder & Roast Coffee Co.,coffee,AR-PASTRY,Morning Artisan Pastry Batch,pcs,1.6500,1,6085.0000,100.0000,0.0000,0.00,0.00
+birch-steam,Birch & Steam Coffee,coffee,BS-BAKE,Commuter Grab Pastry,pcs,1.1500,2,7310.0000,120.0000,0.0000,0.00,0.00
+birch-steam,Birch & Steam Coffee,coffee,BS-BEANS,Commuter Espresso Blend,kg,13.5000,30,313.1560,37.8990,0.0000,0.00,0.00
+birch-steam,Birch & Steam Coffee,coffee,BS-MILK,Whole & Skim Milk,L,1.9000,5,1530.8400,91.8200,430.3200,817.61,28.11
+bramble-bowl,Bramble & Bowl Kitchen,restaurant,BB-GRAINS,"Farro, Quinoa & Heritage Rice",kg,3.4000,30,2353.7000,64.0700,0.0000,0.00,0.00
+bramble-bowl,Bramble & Bowl Kitchen,restaurant,BB-GREENS,Harvest Greens & Sweet Roots,kg,4.8000,3,1697.2441,51.3562,163.7079,785.80,9.65
+bramble-bowl,Bramble & Bowl Kitchen,restaurant,BB-PROTEIN,Marinated Poultry & Salmon,kg,16.5000,3,1570.3461,75.0000,268.4861,4430.02,17.10
+hearth-sage,Hearth & Sage Bistro,restaurant,HS-PANTRY,"Artisan Pasta, Flour & Dairy",kg,5.2000,14,2197.3000,85.0000,0.0000,0.00,0.00
+hearth-sage,Hearth & Sage Bistro,restaurant,HS-PRODUCE,Seasonal Farm Produce,kg,6.5000,3,2109.2675,31.4688,44.3918,288.55,2.10
+hearth-sage,Hearth & Sage Bistro,restaurant,HS-PROTEIN,Prime Cuts & Sustainable Trout,kg,24.0000,3,1807.6122,26.0799,38.4375,922.50,2.13
+rowan-house,Rowan Espresso House,coffee,RH-CREAM,Organic Milk & Ceremonial Matcha Mix,L,4.1000,6,1883.7000,33.4500,0.0000,0.00,0.00
+rowan-house,Rowan Espresso House,coffee,RH-PATISSERIE,Boutique Patisserie Cuts,pcs,2.1000,2,3650.0000,60.0000,0.0000,0.00,0.00
+rowan-house,Rowan Espresso House,coffee,RH-RESERVE,Micro-Lot Reserve Beans,kg,28.0000,25,345.3940,11.9380,0.0000,0.00,0.00

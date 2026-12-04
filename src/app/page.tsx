@@ -178,7 +178,7 @@ export default async function HomePage() {
                 Hawthorne &amp; Co. Holdings
               </h1>
               <p className="text-sm sm:text-base text-[#5C4B3E] max-w-3xl leading-relaxed">
-                All 9 subsidiaries live across 4 sectors ({customerCount} shared
+                All 9 subsidiaries live across 5 sectors ({customerCount} shared
                 customers), inter-company dispatch via Cairn Courier Co. (
                 {latestFleet.on_time_rate_pct.toFixed(1)}% latest SLA), and
                 merchant/SME banking via Sterling &amp; Vale Bank.
