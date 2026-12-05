@@ -102,7 +102,10 @@ export function AppShell({
     return (
       <div className="flex flex-col h-full py-4 px-3 space-y-5 overflow-y-auto">
         <div>
-          <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#6E7887]">
+          <div
+            className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em]"
+            style={{ color: isHoldingDark ? "#6E7887" : theme.muted }}
+          >
             HOLDING GROUP
           </div>
           <div className="space-y-0.5">
@@ -113,8 +116,17 @@ export function AppShell({
               className={`flex items-center gap-2.5 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
                 !activeBrandSlug && !pathname.startsWith("/live-floor")
                   ? "bg-[#191F29] text-[#F2ECE1] border-l-2 border-[#C8A252]"
-                  : "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
+                  : isHoldingDark
+                  ? "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
+                  : "hover:bg-black/5"
               }`}
+              style={
+                !activeBrandSlug && !pathname.startsWith("/live-floor")
+                  ? undefined
+                  : isHoldingDark
+                  ? undefined
+                  : { color: theme.ink }
+              }
             >
               <BrandLogo slug="holding" size={22} className="shrink-0" />
               <span className="truncate">Hawthorne Command Center</span>
@@ -126,10 +138,22 @@ export function AppShell({
               className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors ${
                 !activeBrandSlug && pathname.startsWith("/live-floor")
                   ? "bg-[#191F29] text-[#F2ECE1] border-l-2 border-[#C8A252]"
-                  : "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
+                  : isHoldingDark
+                  ? "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
+                  : "hover:bg-black/5"
               }`}
+              style={
+                !activeBrandSlug && pathname.startsWith("/live-floor")
+                  ? undefined
+                  : isHoldingDark
+                  ? undefined
+                  : { color: theme.ink }
+              }
             >
-              <MonitorPlay className="w-4 h-4 shrink-0 ml-0.5 text-[#C8A252]" />
+              <MonitorPlay
+                className="w-4 h-4 shrink-0 ml-0.5"
+                style={{ color: isHoldingDark ? "#C8A252" : theme.accent }}
+              />
               <span className="truncate">Live Floor (9 Twins)</span>
             </Link>
           </div>
@@ -141,7 +165,10 @@ export function AppShell({
           );
           return (
             <div key={group.sector}>
-              <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#6E7887]">
+              <div
+                className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em]"
+                style={{ color: isHoldingDark ? "#6E7887" : theme.muted }}
+              >
                 {group.label}
               </div>
               <div className="space-y-0.5">
@@ -155,15 +182,22 @@ export function AppShell({
                       tabIndex={hidden ? -1 : undefined}
                       className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs rounded-sm transition-colors ${
                         isActive
-                          ? "font-semibold bg-[#191F29] text-[#F2ECE1]"
-                          : "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
+                          ? isHoldingDark
+                            ? "font-semibold bg-[#191F29] text-[#F2ECE1]"
+                            : "font-semibold bg-white shadow-xs"
+                          : isHoldingDark
+                          ? "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
+                          : "hover:bg-black/5"
                       }`}
                       style={
                         isActive
                           ? {
+                              color: isHoldingDark ? "#F2ECE1" : theme.ink,
                               borderLeft: `3px solid ${item.accent}`,
                             }
-                          : undefined
+                          : isHoldingDark
+                          ? undefined
+                          : { color: theme.ink }
                       }
                     >
                       <BrandLogo slug={item.slug} size={22} className="shrink-0" />
@@ -186,19 +220,19 @@ export function AppShell({
       }`}
       style={{ backgroundColor: theme.bg, color: theme.ink }}
     >
-      {/* Desktop Collapsible Left Sector Sidebar (Always Obsidian & Gold Institutional Chrome) */}
+      {/* Desktop Collapsible Left Sector Sidebar (Adapts to active Holding/Company theme) */}
       <aside
         aria-label="Subsidiary directory sidebar"
         aria-hidden={!desktopSidebarOpen}
-        className={`hidden lg:block shrink-0 sticky top-0 h-screen overflow-hidden transition-[width,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        className={`hidden lg:block shrink-0 sticky top-0 h-screen overflow-hidden transition-[width,border-color,background-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           desktopSidebarOpen
             ? "w-60 border-r"
             : "w-0 border-r-0 pointer-events-none select-none"
         }`}
         style={{
-          backgroundColor: "#101319",
-          color: "#F2ECE1",
-          borderColor: desktopSidebarOpen ? "#262D3B" : "transparent",
+          backgroundColor: theme.headerBg,
+          color: theme.ink,
+          borderColor: desktopSidebarOpen ? theme.border : "transparent",
         }}
       >
         <div
@@ -210,7 +244,7 @@ export function AppShell({
         >
           <div
             className="h-16 px-3.5 flex items-center justify-between border-b shrink-0"
-            style={{ borderColor: "#262D3B" }}
+            style={{ borderColor: theme.border }}
           >
             <Link
               href="/"
@@ -219,10 +253,16 @@ export function AppShell({
             >
               <BrandLogo slug="holding" size={28} className="shrink-0" />
               <div className="min-w-0 leading-tight">
-                <div className="font-serif text-xs font-semibold tracking-wider text-[#F2ECE1] truncate">
+                <div
+                  className="font-serif text-xs font-semibold tracking-wider truncate"
+                  style={{ color: theme.ink }}
+                >
                   HAWTHORNE &amp; CO.
                 </div>
-                <div className="text-[9px] font-mono uppercase tracking-[0.14em] text-[#C8A252] truncate">
+                <div
+                  className="text-[9px] font-mono uppercase tracking-[0.14em] truncate"
+                  style={{ color: isHoldingDark ? "#C8A252" : theme.accent }}
+                >
                   International Holdings
                 </div>
               </div>
@@ -233,7 +273,12 @@ export function AppShell({
               tabIndex={desktopSidebarOpen ? 0 : -1}
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
-              className="p-1 text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5 rounded-sm active:scale-95 transition-all duration-200 cursor-pointer"
+              className={`p-1 rounded-sm active:scale-95 transition-all duration-200 cursor-pointer ${
+                isHoldingDark
+                  ? "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
+                  : "hover:bg-black/5"
+              }`}
+              style={isHoldingDark ? undefined : { color: theme.muted }}
             >
               <PanelLeftClose className="w-4 h-4" />
             </button>
@@ -472,7 +517,7 @@ export function AppShell({
                   className="border-t pt-3 rounded-sm"
                   style={{
                     borderColor: isHoldingDark ? "#262D3B" : theme.border,
-                    backgroundColor: isHoldingDark ? "#101319" : "#101319",
+                    backgroundColor: isHoldingDark ? "#101319" : theme.headerBg,
                   }}
                 >
                   {renderSidebarContents(() => setMobileOpen(false), !mobileOpen)}
