@@ -373,11 +373,11 @@ export function AppShell({
                   size={26}
                   className="shrink-0"
                 />
-                <span className="font-serif text-xl sm:text-2xl tracking-tight font-medium truncate">
+                <span className="font-serif text-lg xl:text-2xl tracking-tight font-medium truncate">
                   {activeMeta ? activeMeta.short_name : "Hawthorne & Co."}
                 </span>
                 <span
-                  className="hidden xl:inline text-xs font-mono uppercase tracking-[0.14em]"
+                  className="hidden 2xl:inline text-xs font-mono uppercase tracking-[0.14em]"
                   style={{ color: isHoldingDark ? "#C8A252" : theme.muted }}
                 >
                   {activeMeta ? activeMeta.est_label : "HOLDINGS"}
@@ -388,7 +388,7 @@ export function AppShell({
             {/* Center: Desktop Underline Tabs */}
             <nav
               aria-label="Primary navigation"
-              className="hidden md:flex items-center justify-center gap-1 lg:gap-3"
+              className="hidden md:flex items-center justify-center gap-0 lg:gap-1 xl:gap-3"
             >
               {navItems.map((item) => {
                 const isRoot =
@@ -402,7 +402,7 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="px-2.5 py-2 text-sm font-medium whitespace-nowrap transition-colors border-b-2"
+                    className="px-2 xl:px-2.5 py-2 text-sm font-medium whitespace-nowrap transition-colors border-b-2"
                     style={{
                       borderColor: active ? theme.accent : "transparent",
                       color: active ? theme.ink : theme.muted,
