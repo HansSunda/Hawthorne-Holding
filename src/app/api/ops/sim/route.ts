@@ -5,6 +5,7 @@ import { advanceHoldingSimulation } from "@/lib/sim/runner";
 import { resetHoldingDataset } from "@/lib/sim/resetHolding";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET() {
   try {
@@ -181,7 +182,11 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === "advance") {
-      const days = Math.max(1, Math.min(14, Number(body.days ?? 1)));
+      const parsedDays = Number(body.days ?? 1);
+      const days = Math.max(
+        1,
+        Math.min(14, Number.isFinite(parsedDays) ? Math.floor(parsedDays) : 1)
+      );
       let activeSlugs: string[] | undefined =
         Array.isArray(body.targetSlugs) && body.targetSlugs.length > 0
           ? body.targetSlugs.filter((s) => typeof s === "string" && s.length > 0)

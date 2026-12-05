@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Play, Pause, Save, ShieldAlert, CheckCircle2, RotateCcw } from "lucide-react";
+import { AdvanceDaysControl } from "@/components/AdvanceDaysControl";
 import { BrandLogo } from "@/components/BrandLogo";
 import type {
   AuthUser,
@@ -71,6 +72,7 @@ export function OpsClient({
     businesses[0]?.slug ?? "alder-roast"
   );
   const [advancing, setAdvancing] = useState(false);
+  const [advanceProgress, setAdvanceProgress] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -275,44 +277,92 @@ export function OpsClient({
     }
   }
 
-  async function handleAdvance(days: number) {
+  async function handleAdvance(requestedDays: number) {
+    const totalDays = Math.max(
+      1,
+      Math.min(365, Math.floor(Number(requestedDays) || 1))
+    );
+    const CHUNK_SIZE = 7;
+
     setAdvancing(true);
+    setAdvanceProgress(totalDays > CHUNK_SIZE ? `0/${totalDays}D` : null);
     setFeedback(null);
     setError(null);
+
+    let remaining = totalDays;
+    let completed = 0;
+    let firstFromDay: number | null = null;
+    let lastToDay = 0;
+    let lastBrandsSimulated = 0;
+    let sumOrders = 0;
+    let sumShipments = 0;
+    let sumConsolidatedRev = 0;
+    let lastOnTimeRatePct = 100;
+    let maxDrift = 0;
+
     try {
-      const res = await fetch("/api/ops/sim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "advance",
-          days,
-          respectAutoToggles: true,
-        }),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        result?: {
-          fromDay: number;
-          toDay: number;
-          brandsSimulated: number;
-          totalOrders: number;
-          totalShipments: number;
-          consolidatedNetRevenue: number;
-          onTimeRatePct: number;
-          maxAbsDrift: number;
+      while (remaining > 0) {
+        const chunk = Math.min(CHUNK_SIZE, remaining);
+        if (totalDays > CHUNK_SIZE) {
+          setAdvanceProgress(`${completed}/${totalDays}D`);
+        }
+        const res = await fetch("/api/ops/sim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "advance",
+            days: chunk,
+            respectAutoToggles: true,
+          }),
+        });
+        const data = (await res.json()) as {
+          error?: string;
+          result?: {
+            fromDay: number;
+            toDay: number;
+            brandsSimulated: number;
+            totalOrders: number;
+            totalShipments: number;
+            consolidatedNetRevenue: number;
+            onTimeRatePct: number;
+            maxAbsDrift: number;
+          };
         };
-      };
-      if (!res.ok) {
-        setError(data.error ?? "Simulation run failed.");
-        return;
+        if (!res.ok || !data.result) {
+          setError(data.error ?? "Simulation run failed.");
+          if (completed > 0) {
+            router.refresh();
+          }
+          return;
+        }
+        if (firstFromDay === null) {
+          firstFromDay = data.result.fromDay;
+        }
+        lastToDay = data.result.toDay;
+        lastBrandsSimulated = data.result.brandsSimulated;
+        sumOrders += data.result.totalOrders;
+        sumShipments += data.result.totalShipments;
+        sumConsolidatedRev += data.result.consolidatedNetRevenue;
+        lastOnTimeRatePct = data.result.onTimeRatePct;
+        maxDrift = Math.max(maxDrift, data.result.maxAbsDrift);
+        completed += chunk;
+        remaining -= chunk;
+        if (totalDays > CHUNK_SIZE) {
+          setAdvanceProgress(`${completed}/${totalDays}D`);
+        }
       }
+
       setFeedback(
-        `Simulated Day ${data.result?.fromDay}–${data.result?.toDay} across ${data.result?.brandsSimulated} entities: ${data.result?.totalOrders} commerce orders, ${data.result?.totalShipments} courier shipments (${data.result?.onTimeRatePct.toFixed(1)}% SLA), ${fmtUsd(data.result?.consolidatedNetRevenue ?? 0)} consolidated revenue, max drift ${data.result?.maxAbsDrift.toFixed(4)}.`
+        `Simulated Day ${firstFromDay ?? lastToDay}–${lastToDay} across ${lastBrandsSimulated} entities: ${sumOrders} commerce orders, ${sumShipments} courier shipments (${lastOnTimeRatePct.toFixed(1)}% SLA), ${fmtUsd(sumConsolidatedRev)} consolidated revenue, max drift ${maxDrift.toFixed(4)}.`
       );
       router.refresh();
     } catch {
       setError("Network error while advancing simulation.");
+      if (completed > 0) {
+        router.refresh();
+      }
     } finally {
+      setAdvanceProgress(null);
       setAdvancing(false);
     }
   }
@@ -404,24 +454,12 @@ export function OpsClient({
             <option value="12">12× (25s/day)</option>
           </select>
           <div className="h-6 w-px bg-[#E2DACD] mx-1 hidden sm:block" />
-          <button
-            type="button"
-            disabled={!canManage || advancing}
-            onClick={() => void handleAdvance(1)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-wider hover:bg-[#332A24] disabled:opacity-50 cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5" />
-            {advancing ? "Simulating..." : "Advance +1 Day"}
-          </button>
-          <button
-            type="button"
-            disabled={!canManage || advancing || resetting}
-            onClick={() => void handleAdvance(7)}
-            className="inline-flex items-center gap-2 px-4 py-2 border border-[#1C1714] text-[#1C1714] text-xs font-mono uppercase tracking-wider hover:bg-[#EFECE4] disabled:opacity-50 cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5" />
-            Advance +7 Days
-          </button>
+          <AdvanceDaysControl
+            disabled={!canManage || resetting || togglingSlug !== null}
+            advancing={advancing}
+            progressLabel={advanceProgress}
+            onAdvance={handleAdvance}
+          />
 
           {isAdmin && (
             <div className="flex items-center border border-[#E2DACD] bg-white">

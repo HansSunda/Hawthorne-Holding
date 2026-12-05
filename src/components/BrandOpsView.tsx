@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   Play,
   Pause,
-  FastForward,
   CheckCircle2,
   AlertTriangle,
   Lock,
@@ -16,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { AdvanceDaysControl } from "@/components/AdvanceDaysControl";
 import type { BrandTheme } from "@/lib/brandThemes";
 import type { BrandOpsExtras } from "@/lib/brandQueries";
 import type {
@@ -139,6 +139,8 @@ export function BrandOpsView({
   const router = useRouter();
   const [tab, setTab] = useState<OpsTabKey>("transactions");
   const [busy, setBusy] = useState(false);
+  const [advancing, setAdvancing] = useState(false);
+  const [advanceProgress, setAdvanceProgress] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [users, setUsers] = useState(extras.teamUsers);
@@ -330,34 +332,68 @@ export function BrandOpsView({
     }
   }
 
-  async function advanceDays(days: number) {
+  async function advanceDays(requestedDays: number) {
+    const totalDays = Math.max(
+      1,
+      Math.min(365, Math.floor(Number(requestedDays) || 1))
+    );
+    const CHUNK_SIZE = 7;
+
     setBusy(true);
+    setAdvancing(true);
+    setAdvanceProgress(totalDays > CHUNK_SIZE ? `0/${totalDays}D` : null);
     setMsg(null);
     setErr(null);
+
+    let remaining = totalDays;
+    let completed = 0;
+    let lastToDay = 0;
+
     try {
-      const res = await fetch("/api/ops/sim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "advance",
-          days,
-          targetSlugs: isAutoRunning ? undefined : [brand.slug],
-          respectAutoToggles: isAutoRunning,
-        }),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        result?: { toDay: number };
-      };
-      if (!res.ok) {
-        setErr(data.error ?? "Failed to advance simulation.");
-        return;
+      while (remaining > 0) {
+        const chunk = Math.min(CHUNK_SIZE, remaining);
+        if (totalDays > CHUNK_SIZE) {
+          setAdvanceProgress(`${completed}/${totalDays}D`);
+        }
+        const res = await fetch("/api/ops/sim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "advance",
+            days: chunk,
+            targetSlugs: isAutoRunning ? undefined : [brand.slug],
+            respectAutoToggles: isAutoRunning,
+          }),
+        });
+        const data = (await res.json()) as {
+          error?: string;
+          result?: { toDay: number };
+        };
+        if (!res.ok || !data.result) {
+          setErr(data.error ?? "Failed to advance simulation.");
+          if (completed > 0) {
+            router.refresh();
+          }
+          return;
+        }
+        lastToDay = data.result.toDay;
+        completed += chunk;
+        remaining -= chunk;
+        if (totalDays > CHUNK_SIZE) {
+          setAdvanceProgress(`${completed}/${totalDays}D`);
+        }
       }
-      setMsg(`Simulated ecosystem through Day ${data.result?.toDay}.`);
+
+      setMsg(`Simulated ${totalDays} day(s) through Day ${lastToDay}.`);
       router.refresh();
     } catch {
       setErr("Network error.");
+      if (completed > 0) {
+        router.refresh();
+      }
     } finally {
+      setAdvanceProgress(null);
+      setAdvancing(false);
       setBusy(false);
     }
   }
@@ -459,34 +495,15 @@ export function BrandOpsView({
               <option value="12">12× (25s/day)</option>
             </select>
             <div className="h-6 w-px mx-0.5 hidden sm:block" style={{ backgroundColor: theme.border }} />
-            <button
-              type="button"
+            <AdvanceDaysControl
               disabled={!canManage || busy}
-              onClick={() => void advanceDays(1)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 border bg-white hover:border-black disabled:opacity-50 cursor-pointer"
-              style={{ borderColor: theme.border }}
-            >
-              <FastForward className="w-3.5 h-3.5" />
-              +1 DAY
-            </button>
-            <button
-              type="button"
-              disabled={!canManage || busy}
-              onClick={() => void advanceDays(7)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 border bg-white hover:border-black disabled:opacity-50 cursor-pointer"
-              style={{ borderColor: theme.border }}
-            >
-              +7 DAYS
-            </button>
-            <button
-              type="button"
-              disabled={!canManage || busy}
-              onClick={() => void advanceDays(14)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 border text-white disabled:opacity-50 cursor-pointer"
-              style={{ backgroundColor: theme.ink, borderColor: theme.ink }}
-            >
-              +14 DAYS
-            </button>
+              advancing={advancing}
+              progressLabel={advanceProgress}
+              onAdvance={advanceDays}
+              inkColor={theme.ink}
+              borderColor={theme.border}
+              mutedColor={theme.muted}
+            />
             {isAdmin && (
               <div
                 className="flex items-center border bg-white"

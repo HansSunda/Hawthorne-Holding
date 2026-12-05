@@ -85,7 +85,7 @@ export function AppShell({
     }
   }
 
-  function renderSidebarContents(onNavigate?: () => void) {
+  function renderSidebarContents(onNavigate?: () => void, hidden = false) {
     return (
       <div className="flex flex-col h-full py-4 px-3 space-y-5 overflow-y-auto">
         <div>
@@ -95,6 +95,7 @@ export function AppShell({
           <Link
             href="/"
             onClick={onNavigate}
+            tabIndex={hidden ? -1 : undefined}
             className={`flex items-center gap-2.5 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
               !activeBrandSlug
                 ? "bg-[#1C1714] text-[#F7F4EE]"
@@ -123,6 +124,7 @@ export function AppShell({
                       key={item.slug}
                       href={`/brands/${item.slug}`}
                       onClick={onNavigate}
+                      tabIndex={hidden ? -1 : undefined}
                       className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs rounded-sm transition-colors ${
                         isActive
                           ? "font-semibold bg-white shadow-xs"
@@ -155,21 +157,36 @@ export function AppShell({
       className="min-h-screen flex overflow-x-clip transition-colors duration-200"
       style={{ backgroundColor: theme.bg, color: theme.ink }}
     >
-      {/* Desktop Collapsible Left Sector Sidebar */}
-      {desktopSidebarOpen && (
-        <aside
-          aria-label="Subsidiary directory sidebar"
-          className="hidden lg:flex lg:flex-col w-60 shrink-0 border-r sticky top-0 h-screen"
-          style={{
-            backgroundColor: theme.headerBg,
-            borderColor: theme.border,
-          }}
+      {/* Desktop Collapsible Left Sector Sidebar (Animated) */}
+      <aside
+        aria-label="Subsidiary directory sidebar"
+        aria-hidden={!desktopSidebarOpen}
+        className={`hidden lg:block shrink-0 sticky top-0 h-screen overflow-hidden transition-[width,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          desktopSidebarOpen
+            ? "w-60 border-r"
+            : "w-0 border-r-0 pointer-events-none select-none"
+        }`}
+        style={{
+          backgroundColor: theme.headerBg,
+          borderColor: desktopSidebarOpen ? theme.border : "transparent",
+        }}
+      >
+        <div
+          className={`w-60 h-full flex flex-col transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            desktopSidebarOpen
+              ? "translate-x-0 opacity-100"
+              : "-translate-x-5 opacity-0"
+          }`}
         >
           <div
             className="h-16 px-3.5 flex items-center justify-between border-b shrink-0"
             style={{ borderColor: theme.border }}
           >
-            <Link href="/" className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/"
+              tabIndex={desktopSidebarOpen ? 0 : -1}
+              className="flex items-center gap-2.5 min-w-0"
+            >
               <BrandLogo slug="holding" size={28} className="shrink-0" />
               <div className="min-w-0 leading-tight">
                 <div className="font-serif text-xs font-semibold tracking-wider text-[#1C1714] truncate">
@@ -183,15 +200,17 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setDesktopSidebarOpen(false)}
+              tabIndex={desktopSidebarOpen ? 0 : -1}
               title="Collapse sidebar"
-              className="p-1 hover:bg-black/5 rounded-sm cursor-pointer"
+              aria-label="Collapse sidebar"
+              className="p-1 hover:bg-black/5 rounded-sm active:scale-95 transition-all duration-200 cursor-pointer"
             >
               <PanelLeftClose className="w-4 h-4" />
             </button>
           </div>
-          {renderSidebarContents()}
-        </aside>
-      )}
+          {renderSidebarContents(undefined, !desktopSidebarOpen)}
+        </div>
+      </aside>
 
       {/* Right Main Column */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
@@ -206,17 +225,25 @@ export function AppShell({
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4">
             {/* Left: Sidebar toggle + Active Brand Title */}
             <div className="flex items-center justify-start gap-2.5 min-w-0">
-              {!desktopSidebarOpen && (
+              <div
+                className={`hidden lg:flex items-center overflow-hidden transition-[max-width,opacity,transform,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  desktopSidebarOpen
+                    ? "max-w-0 opacity-0 -translate-x-2 pointer-events-none -mr-2.5"
+                    : "max-w-10 opacity-100 translate-x-0 mr-0"
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => setDesktopSidebarOpen(true)}
+                  tabIndex={desktopSidebarOpen ? -1 : 0}
                   title="Open subsidiary directory"
-                  className="hidden lg:inline-flex p-1.5 border bg-white/80 hover:bg-white cursor-pointer"
+                  aria-label="Open subsidiary directory"
+                  className="p-1.5 border bg-white/80 hover:bg-white active:scale-95 transition-all duration-200 cursor-pointer shrink-0"
                   style={{ borderColor: theme.border }}
                 >
                   <PanelLeftOpen className="w-4 h-4" />
                 </button>
-              )}
+              </div>
 
               <Link
                 href={activeBrandSlug ? `/brands/${activeBrandSlug}` : "/"}
@@ -327,99 +354,110 @@ export function AppShell({
             </div>
           </div>
 
-          {/* Mobile Drawer (Sub-tabs + Full 9-Brand Sector Directory) */}
-          {mobileOpen && (
-            <div
-              className="lg:hidden border-t max-h-[80vh] overflow-y-auto px-4 py-4 space-y-4"
-              style={{
-                backgroundColor: theme.bg,
-                borderColor: theme.border,
-              }}
-            >
-              <div className="flex flex-col gap-1">
-                {navItems.map((item) => {
-                  const isRoot =
-                    item.href === "/" ||
-                    (activeBrandSlug &&
-                      item.href === `/brands/${activeBrandSlug}`);
-                  const active = isRoot
-                    ? pathname === item.href
-                    : pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="px-3 py-2 text-sm font-medium border-l-2"
-                      style={{
-                        borderColor: active ? theme.accent : "transparent",
-                        backgroundColor: active ? "#FFFFFF" : "transparent",
-                      }}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
-
-              <div
-                className="border-t pt-3"
-                style={{ borderColor: theme.border }}
-              >
-                {renderSidebarContents(() => setMobileOpen(false))}
-              </div>
-
-              {typeof consolidatedCash === "number" && (
-                <div
-                  className="px-3 py-2 border bg-white flex items-center justify-between text-xs font-mono"
-                  style={{ borderColor: theme.border }}
-                >
-                  <span style={{ color: theme.muted }}>GROUP CASH</span>
-                  <span className="font-semibold tabular-nums">
-                    {formatUsd(consolidatedCash)}
-                  </span>
+          {/* Mobile Drawer (Sub-tabs + Full 9-Brand Sector Directory, Animated) */}
+          <div
+            aria-hidden={!mobileOpen}
+            className={`lg:hidden grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              mobileOpen
+                ? "grid-rows-[1fr] opacity-100 border-t"
+                : "grid-rows-[0fr] opacity-0 pointer-events-none"
+            }`}
+            style={{
+              backgroundColor: theme.bg,
+              borderColor: mobileOpen ? theme.border : "transparent",
+            }}
+          >
+            <div className="overflow-hidden">
+              <div className="max-h-[80vh] overflow-y-auto px-4 py-4 space-y-4">
+                <div className="flex flex-col gap-1">
+                  {navItems.map((item) => {
+                    const isRoot =
+                      item.href === "/" ||
+                      (activeBrandSlug &&
+                        item.href === `/brands/${activeBrandSlug}`);
+                    const active = isRoot
+                      ? pathname === item.href
+                      : pathname.startsWith(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        tabIndex={mobileOpen ? undefined : -1}
+                        onClick={() => setMobileOpen(false)}
+                        className="px-3 py-2 text-sm font-medium border-l-2"
+                        style={{
+                          borderColor: active ? theme.accent : "transparent",
+                          backgroundColor: active ? "#FFFFFF" : "transparent",
+                        }}
+                      >
+                        {item.label}
+                      </Link>
+                    );
+                  })}
                 </div>
-              )}
 
-              {user ? (
                 <div
-                  className="pt-2 border-t flex items-center justify-between text-xs"
+                  className="border-t pt-3"
                   style={{ borderColor: theme.border }}
                 >
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    <div className="font-medium">{user.display_name}</div>
-                    <div
-                      className="font-mono uppercase"
-                      style={{ color: theme.muted }}
-                    >
-                      {user.role} · Account
-                    </div>
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    disabled={signingOut}
-                    className="px-2.5 py-1 border bg-white"
+                  {renderSidebarContents(() => setMobileOpen(false), !mobileOpen)}
+                </div>
+
+                {typeof consolidatedCash === "number" && (
+                  <div
+                    className="px-3 py-2 border bg-white flex items-center justify-between text-xs font-mono"
                     style={{ borderColor: theme.border }}
                   >
-                    Sign Out
-                  </button>
-                </div>
-              ) : (
-                <Link
-                  href="/login"
-                  onClick={() => setMobileOpen(false)}
-                  className="block w-full text-center px-3 py-2 text-xs font-mono uppercase tracking-wider text-white"
-                  style={{ backgroundColor: theme.ink }}
-                >
-                  Sign In / Register
-                </Link>
-              )}
+                    <span style={{ color: theme.muted }}>GROUP CASH</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatUsd(consolidatedCash)}
+                    </span>
+                  </div>
+                )}
+
+                {user ? (
+                  <div
+                    className="pt-2 border-t flex items-center justify-between text-xs"
+                    style={{ borderColor: theme.border }}
+                  >
+                    <Link
+                      href="/login"
+                      tabIndex={mobileOpen ? undefined : -1}
+                      onClick={() => setMobileOpen(false)}
+                    >
+                      <div className="font-medium">{user.display_name}</div>
+                      <div
+                        className="font-mono uppercase"
+                        style={{ color: theme.muted }}
+                      >
+                        {user.role} · Account
+                      </div>
+                    </Link>
+                    <button
+                      type="button"
+                      tabIndex={mobileOpen ? undefined : -1}
+                      onClick={handleSignOut}
+                      disabled={signingOut}
+                      className="px-2.5 py-1 border bg-white"
+                      style={{ borderColor: theme.border }}
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                ) : (
+                  <Link
+                    href="/login"
+                    tabIndex={mobileOpen ? undefined : -1}
+                    onClick={() => setMobileOpen(false)}
+                    className="block w-full text-center px-3 py-2 text-xs font-mono uppercase tracking-wider text-white"
+                    style={{ backgroundColor: theme.ink }}
+                  >
+                    Sign In / Register
+                  </Link>
+                )}
+              </div>
             </div>
-          )}
+          </div>
         </header>
 
         <main className="flex-1 w-full">{children}</main>
