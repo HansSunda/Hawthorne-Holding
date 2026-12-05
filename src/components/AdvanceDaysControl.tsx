@@ -13,6 +13,7 @@ interface AdvanceDaysControlProps {
   mutedColor?: string;
   maxDays?: number;
   defaultDays?: number;
+  dark?: boolean;
 }
 
 export function AdvanceDaysControl({
@@ -25,6 +26,7 @@ export function AdvanceDaysControl({
   mutedColor = "#5C4B3E",
   maxDays = 365,
   defaultDays = 7,
+  dark = false,
 }: AdvanceDaysControlProps) {
   const [rawDays, setRawDays] = useState<string>(String(defaultDays));
 
@@ -47,30 +49,44 @@ export function AdvanceDaysControl({
 
   const isDisabled = disabled || advancing;
 
+  const effInk = dark ? "#F2ECE1" : inkColor;
+  const effBorder = dark ? "#262D3B" : borderColor;
+  const effMuted = dark ? "#9AA4B2" : mutedColor;
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         disabled={isDisabled}
         onClick={() => void onAdvance(1)}
-        className="inline-flex items-center gap-1.5 px-3 py-2 border bg-white text-xs font-mono uppercase tracking-wider hover:bg-[#EFECE4] active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
-        style={{ borderColor, color: inkColor }}
+        className={`inline-flex items-center gap-1.5 px-3 py-2 border text-xs font-mono uppercase tracking-wider active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer ${
+          dark
+            ? "border-[#3A4354] bg-[#191F29] text-[#F2ECE1] hover:border-[#C8A252] hover:text-[#E5C57B]"
+            : "bg-white hover:bg-[#EFECE4]"
+        }`}
+        style={dark ? undefined : { borderColor: effBorder, color: effInk }}
       >
         <Play className="w-3 h-3" />
         +1 Day
       </button>
 
       <div
-        className="inline-flex items-stretch border bg-white transition-colors focus-within:border-[#1C1714]"
-        style={{ borderColor }}
+        className={`inline-flex items-stretch border transition-colors ${
+          dark
+            ? "bg-[#191F29] border-[#262D3B] focus-within:border-[#C8A252]"
+            : "bg-white focus-within:border-[#1C1714]"
+        }`}
+        style={dark ? undefined : { borderColor: effBorder }}
       >
         <button
           type="button"
           disabled={isDisabled || clampDays(rawDays) <= 1}
           onClick={() => step(-1)}
           aria-label="Decrease days"
-          className="px-2 py-2 hover:bg-black/5 transition-colors disabled:opacity-40 cursor-pointer"
-          style={{ color: mutedColor }}
+          className={`px-2 py-2 transition-colors disabled:opacity-40 cursor-pointer ${
+            dark ? "hover:bg-white/10 hover:text-[#F2ECE1]" : "hover:bg-black/5"
+          }`}
+          style={{ color: effMuted }}
         >
           <Minus className="w-3 h-3" />
         </button>
@@ -100,7 +116,7 @@ export function AdvanceDaysControl({
             }
           }}
           className="w-11 py-2 text-center text-xs font-mono tabular-nums bg-transparent focus:outline-none disabled:opacity-50"
-          style={{ color: inkColor }}
+          style={{ color: effInk }}
         />
 
         <button
@@ -108,15 +124,17 @@ export function AdvanceDaysControl({
           disabled={isDisabled || clampDays(rawDays) >= maxDays}
           onClick={() => step(1)}
           aria-label="Increase days"
-          className="px-2 py-2 hover:bg-black/5 transition-colors disabled:opacity-40 cursor-pointer"
-          style={{ color: mutedColor }}
+          className={`px-2 py-2 transition-colors disabled:opacity-40 cursor-pointer ${
+            dark ? "hover:bg-white/10 hover:text-[#F2ECE1]" : "hover:bg-black/5"
+          }`}
+          style={{ color: effMuted }}
         >
           <Plus className="w-3 h-3" />
         </button>
 
         <span
           className="self-center pr-2 text-[10px] font-mono uppercase tracking-wider select-none"
-          style={{ color: mutedColor }}
+          style={{ color: effMuted }}
         >
           DAYS
         </span>
@@ -125,8 +143,12 @@ export function AdvanceDaysControl({
           type="button"
           disabled={isDisabled}
           onClick={submitCustom}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono uppercase tracking-wider text-[#F7F4EE] hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
-          style={{ backgroundColor: inkColor }}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono uppercase tracking-wider active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer ${
+            dark
+              ? "bg-[#C8A252] text-[#0B0D11] font-semibold hover:bg-[#D8B464]"
+              : "text-[#F7F4EE] hover:opacity-90"
+          }`}
+          style={dark ? undefined : { backgroundColor: effInk }}
         >
           {advancing ? (
             <>

@@ -407,15 +407,15 @@ export function OpsClient({
   return (
     <div className="space-y-8">
       {/* Header + Clock Controls */}
-      <section className="border border-[#E2DACD] bg-white p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="border border-[#262D3B] bg-[#141820] p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#B45F24]">
+          <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#C8A252]">
             All-Sector Holding Simulation Engine (9 Entities · 5 Sectors)
           </div>
-          <h1 className="font-serif text-3xl tracking-tight text-[#1C1714]">
+          <h1 className="font-serif text-3xl tracking-tight text-[#F2ECE1]">
             Holding Operations Control
           </h1>
-          <p className="text-sm text-[#5C4B3E]">
+          <p className="text-sm text-[#9AA4B2]">
             Day {clock?.current_sim_day ?? 0} ({clock?.sim_date ?? "2026-01-01"}) ·
             Adjust any subsidiary&apos;s levers and advance the full ecosystem.
           </p>
@@ -428,8 +428,8 @@ export function OpsClient({
             onClick={() => void handleToggleAllAuto(runningCount === 0)}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono uppercase tracking-wider border transition-colors disabled:opacity-50 cursor-pointer ${
               runningCount > 0
-                ? "bg-[#235E45] text-white border-[#235E45]"
-                : "bg-white text-[#1C1714] border-[#1C1714] hover:bg-[#EFECE4]"
+                ? "bg-[#1B5E42] text-emerald-50 border-[#277A57]"
+                : "bg-[#191F29] text-[#F2ECE1] border-[#3A4354] hover:border-[#C8A252]"
             }`}
           >
             {runningCount > 0 ? (
@@ -447,35 +447,36 @@ export function OpsClient({
             disabled={!canManage}
             value={String(speed)}
             onChange={(e) => void handleSpeedChange(Number(e.target.value))}
-            className="px-2.5 py-2 text-xs font-mono bg-white border border-[#E2DACD] text-[#1C1714] disabled:opacity-50"
+            className="px-2.5 py-2 text-xs font-mono bg-[#191F29] border border-[#262D3B] text-[#F2ECE1] focus:outline-none focus:border-[#C8A252] disabled:opacity-50"
           >
             <option value="1">1× (5m/day)</option>
             <option value="4">4× (75s/day)</option>
             <option value="12">12× (25s/day)</option>
           </select>
-          <div className="h-6 w-px bg-[#E2DACD] mx-1 hidden sm:block" />
+          <div className="h-6 w-px bg-[#262D3B] mx-1 hidden sm:block" />
           <AdvanceDaysControl
             disabled={!canManage || resetting || togglingSlug !== null}
             advancing={advancing}
             progressLabel={advanceProgress}
             onAdvance={handleAdvance}
+            dark
           />
 
           {isAdmin && (
-            <div className="flex items-center border border-[#E2DACD] bg-white">
+            <div className="flex items-center border border-[#262D3B] bg-[#191F29]">
               <input
                 type="number"
                 aria-label="Deterministic simulation seed"
                 value={seedInput}
                 onChange={(e) => setSeedInput(e.target.value)}
                 disabled={resetting}
-                className="w-24 px-2.5 py-2 text-xs font-mono focus:outline-none disabled:opacity-50"
+                className="w-24 px-2.5 py-2 text-xs font-mono bg-transparent text-[#F2ECE1] focus:outline-none disabled:opacity-50"
               />
               <button
                 type="button"
                 disabled={resetting || advancing}
                 onClick={() => void handleResetDataset()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono uppercase text-[#B5382A] border-l border-[#E2DACD] hover:bg-[#B5382A]/10 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono uppercase text-rose-400 border-l border-[#262D3B] hover:bg-rose-950/50 disabled:opacity-50 cursor-pointer"
                 title="Reset Holding dataset back to Day 0 (Admin only)"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -487,13 +488,13 @@ export function OpsClient({
       </section>
 
       {/* 9-Company Auto-Run Matrix */}
-      <section className="border border-[#E2DACD] bg-white p-5 space-y-4">
+      <section className="border border-[#262D3B] bg-[#141820] p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="font-serif text-xl text-[#1C1714]">
+            <h2 className="font-serif text-xl text-[#F2ECE1]">
               Subsidiary Auto-Run Toggles ({runningCount}/9 Active)
             </h2>
-            <p className="text-xs text-[#5C4B3E]">
+            <p className="text-xs text-[#9AA4B2]">
               Alder-style tick-on-visit engine: active entities advance together every{" "}
               {speed === 12 ? "25s" : speed === 4 ? "75s" : "5m"} while any portal page is open.
               Pausing Cairn Courier or Sterling &amp; Vale safely switches stores to walk-in / direct settlement (0.0000 drift).
@@ -504,7 +505,7 @@ export function OpsClient({
               type="button"
               disabled={!canManage || togglingSlug !== null}
               onClick={() => void handleToggleAllAuto(true)}
-              className="px-2.5 py-1 border border-[#235E45] text-[#235E45] hover:bg-[#235E45]/10 disabled:opacity-50 cursor-pointer"
+              className="px-2.5 py-1 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/60 disabled:opacity-50 cursor-pointer"
             >
               ENABLE ALL 9
             </button>
@@ -512,7 +513,7 @@ export function OpsClient({
               type="button"
               disabled={!canManage || togglingSlug !== null}
               onClick={() => void handleToggleAllAuto(false)}
-              className="px-2.5 py-1 border border-[#E2DACD] text-[#5C4B3E] hover:border-[#1C1714] disabled:opacity-50 cursor-pointer"
+              className="px-2.5 py-1 border border-[#262D3B] text-[#9AA4B2] hover:border-[#C8A252] hover:text-[#F2ECE1] disabled:opacity-50 cursor-pointer"
             >
               PAUSE ALL
             </button>
@@ -526,23 +527,23 @@ export function OpsClient({
             return (
               <div
                 key={b.id}
-                className="border border-[#E2DACD] bg-[#F7F4EE]/60 p-3.5 flex items-center justify-between gap-3"
+                className="border border-[#262D3B] bg-[#191F29] p-3.5 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5">
                     <BrandLogo slug={b.slug} size={24} className="shrink-0" />
-                    <span className="font-medium text-sm text-[#1C1714] truncate">
+                    <span className="font-medium text-sm text-[#F2ECE1] truncate">
                       {b.brand_name}
                     </span>
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[11px] font-mono text-[#5C4B3E]">
+                  <div className="mt-1 flex items-center gap-2 text-[11px] font-mono text-[#9AA4B2]">
                     <span className="uppercase">{b.sector}</span>
                     <span>·</span>
                     <span>D{String(b.current_sim_day).padStart(3, "0")}</span>
                     <span>·</span>
                     <Link
                       href={`/brands/${b.slug}/ops`}
-                      className="underline hover:text-[#1C1714]"
+                      className="underline hover:text-[#E5C57B]"
                     >
                       Ops →
                     </Link>
@@ -558,8 +559,8 @@ export function OpsClient({
                   onClick={() => void handleToggleCompanyAuto(b, !on)}
                   className={`shrink-0 px-3 py-1.5 text-[11px] font-mono uppercase tracking-wider border transition-colors disabled:opacity-50 cursor-pointer ${
                     on
-                      ? "bg-[#235E45] text-white border-[#235E45]"
-                      : "bg-white text-[#5C4B3E] border-[#E2DACD] hover:border-[#1C1714]"
+                      ? "bg-[#1B5E42] text-emerald-50 border-[#277A57]"
+                      : "bg-[#101319] text-[#9AA4B2] border-[#262D3B] hover:border-[#C8A252] hover:text-[#F2ECE1]"
                   }`}
                 >
                   {on ? "AUTO ON" : "PAUSED"}
@@ -572,15 +573,15 @@ export function OpsClient({
 
       {/* Logistics SLA + Commercial Banking Health Strip */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="border border-[#E2DACD] bg-white p-5 flex items-center justify-between gap-4">
+        <div className="border border-[#262D3B] bg-[#141820] p-5 flex items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="text-xs font-mono uppercase tracking-wider text-[#B45F24]">
+            <div className="text-xs font-mono uppercase tracking-wider text-[#C8A252]">
               Cairn Courier Co. · Inter-Company + 3PL SLA
             </div>
-            <div className="font-serif text-2xl text-[#1C1714] tabular-nums">
+            <div className="font-serif text-2xl text-[#F2ECE1] tabular-nums">
               {latestFleet ? `${latestFleet.on_time_rate_pct.toFixed(1)}% On-Time` : "—"}
             </div>
-            <div className="text-xs font-mono text-[#5C4B3E] tabular-nums">
+            <div className="text-xs font-mono text-[#9AA4B2] tabular-nums">
               {latestFleet
                 ? `${latestFleet.total_dispatched} shipments · ${latestFleet.active_drivers} drivers (cap ${latestFleet.max_deliveries_per_day}/day)`
                 : "No shipments dispatched yet"}
@@ -588,17 +589,17 @@ export function OpsClient({
           </div>
         </div>
 
-        <div className="border border-[#E2DACD] bg-white p-5 flex items-center justify-between gap-4">
+        <div className="border border-[#262D3B] bg-[#141820] p-5 flex items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="text-xs font-mono uppercase tracking-wider text-[#B45F24]">
+            <div className="text-xs font-mono uppercase tracking-wider text-[#C8A252]">
               Sterling &amp; Vale Bank · Treasury &amp; SME Book
             </div>
-            <div className="font-serif text-2xl text-[#1C1714] tabular-nums">
+            <div className="font-serif text-2xl text-[#F2ECE1] tabular-nums">
               {latestBankRatios
                 ? `NIM ${latestBankRatios.nim_pct.toFixed(2)}% · LDR ${latestBankRatios.ldr_pct.toFixed(1)}%`
                 : "—"}
             </div>
-            <div className="text-xs font-mono text-[#5C4B3E] tabular-nums">
+            <div className="text-xs font-mono text-[#9AA4B2] tabular-nums">
               {latestBankRatios
                 ? `NPL Ratio ${latestBankRatios.npl_ratio_pct.toFixed(2)}% · Fee Income Share ${latestBankRatios.fee_income_share_pct.toFixed(1)}%`
                 : "Baseline portfolio ready"}
@@ -608,19 +609,19 @@ export function OpsClient({
       </section>
 
       {!canManage && (
-        <div className="border border-[#B45F24]/40 bg-[#FAF5F0] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-[#1C1714]">
-            <ShieldAlert className="w-4 h-4 text-[#B45F24] shrink-0" />
+        <div className="border border-[#C8A252]/40 bg-[#C8A252]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-[#F2ECE1]">
+            <ShieldAlert className="w-4 h-4 text-[#C8A252] shrink-0" />
             <span>
               Public viewers can inspect live P&amp;L and market share. Signing in
-              with <span className="font-mono font-semibold">manager</span> or{" "}
-              <span className="font-mono font-semibold">admin</span> role is
+              with <span className="font-mono font-semibold text-[#E5C57B]">manager</span> or{" "}
+              <span className="font-mono font-semibold text-[#E5C57B]">admin</span> role is
               required to advance days or edit subsidiary levers.
             </span>
           </div>
           <Link
             href="/login"
-            className="px-3 py-1.5 bg-[#1C1714] text-[#F7F4EE] font-mono uppercase tracking-wider whitespace-nowrap self-start sm:self-auto"
+            className="px-3 py-1.5 bg-[#C8A252] text-[#0B0D11] font-semibold font-mono uppercase tracking-wider whitespace-nowrap self-start sm:self-auto"
           >
             Sign In
           </Link>
@@ -628,27 +629,27 @@ export function OpsClient({
       )}
 
       {feedback && (
-        <div className="p-3 border border-emerald-300 bg-emerald-50 text-xs font-mono text-emerald-900">
+        <div className="p-3 border border-emerald-700/60 bg-emerald-950/60 text-xs font-mono text-emerald-200">
           {feedback}
         </div>
       )}
       {error && (
-        <div className="p-3 border border-red-300 bg-red-50 text-xs font-mono text-red-800">
+        <div className="p-3 border border-rose-700/60 bg-rose-950/60 text-xs font-mono text-rose-200">
           {error}
         </div>
       )}
 
       {/* Brand Switcher + Operating Levers */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 border border-[#E2DACD] bg-white p-5 space-y-4">
+        <div className="lg:col-span-5 border border-[#262D3B] bg-[#141820] p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-serif text-xl text-[#1C1714]">
+            <h2 className="font-serif text-xl text-[#F2ECE1]">
               Subsidiary Levers (9 Entities)
             </h2>
             <select
               value={selectedSlug}
               onChange={(e) => handleSelectBrand(e.target.value)}
-              className="px-2.5 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] text-xs font-mono max-w-[210px]"
+              className="px-2.5 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] text-xs font-mono max-w-[210px] focus:outline-none focus:border-[#C8A252]"
             >
               {businesses.map((b) => (
                 <option key={b.id} value={b.slug}>
@@ -661,7 +662,7 @@ export function OpsClient({
           <form onSubmit={handleSaveLevers} className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+                <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
                   Price Multiplier
                 </label>
                 <input
@@ -672,12 +673,12 @@ export function OpsClient({
                   value={priceMult}
                   onChange={(e) => setPriceMult(Number(e.target.value))}
                   disabled={!canManage}
-                  className="w-full px-2.5 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] font-mono"
+                  className="w-full px-2.5 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
                 />
               </div>
 
               <div>
-                <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+                <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
                   Promo Discount (%)
                 </label>
                 <input
@@ -688,12 +689,12 @@ export function OpsClient({
                   value={promoPct}
                   onChange={(e) => setPromoPct(Number(e.target.value))}
                   disabled={!canManage}
-                  className="w-full px-2.5 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] font-mono"
+                  className="w-full px-2.5 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
                 />
               </div>
 
               <div>
-                <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+                <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
                   Staff / Drivers
                 </label>
                 <input
@@ -704,12 +705,12 @@ export function OpsClient({
                   value={staffCount}
                   onChange={(e) => setStaffCount(Number(e.target.value))}
                   disabled={!canManage}
-                  className="w-full px-2.5 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] font-mono"
+                  className="w-full px-2.5 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
                 />
               </div>
 
               <div>
-                <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+                <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
                   Daily Marketing ($)
                 </label>
                 <input
@@ -720,13 +721,13 @@ export function OpsClient({
                   value={marketingBudget}
                   onChange={(e) => setMarketingBudget(Number(e.target.value))}
                   disabled={!canManage}
-                  className="w-full px-2.5 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] font-mono"
+                  className="w-full px-2.5 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+              <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
                 Decision Log Note (Optional)
               </label>
               <input
@@ -735,14 +736,14 @@ export function OpsClient({
                 onChange={(e) => setDecisionNote(e.target.value)}
                 disabled={!canManage}
                 placeholder="e.g. Add 3 drivers to Cairn Courier to protect SLA"
-                className="w-full px-2.5 py-1.5 border border-[#E2DACD] bg-[#F7F4EE]"
+                className="w-full px-2.5 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] placeholder:text-[#6E7887] focus:outline-none focus:border-[#C8A252]"
               />
             </div>
 
             <button
               type="submit"
               disabled={!canManage || saving}
-              className="w-full inline-flex items-center justify-center gap-2 py-2 bg-[#1C1714] text-[#F7F4EE] font-mono uppercase tracking-wider hover:bg-[#332A24] disabled:opacity-50 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-2 bg-[#C8A252] text-[#0B0D11] font-semibold font-mono uppercase tracking-wider hover:bg-[#D8B464] disabled:opacity-50 cursor-pointer transition-colors"
             >
               <Save className="w-3.5 h-3.5" />
               {saving ? "Saving..." : "Save Levers & Log Decision"}
@@ -751,25 +752,25 @@ export function OpsClient({
         </div>
 
         {/* Market Share Battle */}
-        <div className="lg:col-span-7 border border-[#E2DACD] bg-white p-5 space-y-4">
+        <div className="lg:col-span-7 border border-[#262D3B] bg-[#141820] p-5 space-y-4">
           <div className="flex items-baseline justify-between">
-            <h2 className="font-serif text-xl text-[#1C1714]">
+            <h2 className="font-serif text-xl text-[#F2ECE1]">
               Latest Day Market Share Battle (Coffee, Dining &amp; Apparel)
             </h2>
-            <span className="text-xs font-mono text-[#5C4B3E]">
+            <span className="text-xs font-mono text-[#9AA4B2]">
               Shared Pools
             </span>
           </div>
 
           {marketShare.length === 0 ? (
-            <p className="text-xs font-mono text-[#5C4B3E]">
+            <p className="text-xs font-mono text-[#9AA4B2]">
               No simulated days yet. Run Advance +1 Day to generate market share metrics.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E2DACD] font-mono uppercase text-[#5C4B3E]">
+                  <tr className="border-b border-[#262D3B] font-mono uppercase text-[#9AA4B2]">
                     <th className="py-2 pr-3">Day</th>
                     <th className="py-2 pr-3">Sector</th>
                     <th className="py-2 pr-3">Brand</th>
@@ -782,12 +783,12 @@ export function OpsClient({
                   {marketShare.map((row) => (
                     <tr
                       key={`${row.sim_day}-${row.slug}`}
-                      className="border-b border-[#EFECE4]"
+                      className="border-b border-[#1E2430] text-[#F2ECE1]"
                     >
-                      <td className="py-2 pr-3 font-mono">
+                      <td className="py-2 pr-3 font-mono text-[#9AA4B2]">
                         D{String(row.sim_day).padStart(3, "0")}
                       </td>
-                      <td className="py-2 pr-3 font-mono uppercase text-[#B45F24]">
+                      <td className="py-2 pr-3 font-mono uppercase text-[#C8A252]">
                         {row.sector}
                       </td>
                       <td className="py-2 pr-3 font-medium">{row.brand_name}</td>
@@ -797,7 +798,7 @@ export function OpsClient({
                       <td className="py-2 pr-3 text-right font-mono tabular-nums">
                         {fmtUsd(row.net_revenue)}
                       </td>
-                      <td className="py-2 text-right font-mono font-semibold tabular-nums">
+                      <td className="py-2 text-right font-mono font-semibold tabular-nums text-[#E5C57B]">
                         {row.sector_revenue_share_pct.toFixed(2)}%
                       </td>
                     </tr>
@@ -811,17 +812,17 @@ export function OpsClient({
 
       {/* Latest Daily P&L + Reconciliation */}
       <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <div className="border border-[#E2DACD] bg-white p-5 space-y-3">
-          <h2 className="font-serif text-xl text-[#1C1714]">
+        <div className="border border-[#262D3B] bg-[#141820] p-5 space-y-3">
+          <h2 className="font-serif text-xl text-[#F2ECE1]">
             Recent Daily Subsidiary P&amp;L (All 9 Entities)
           </h2>
           {latestPnl.length === 0 ? (
-            <p className="text-xs font-mono text-[#5C4B3E]">No P&amp;L rows yet.</p>
+            <p className="text-xs font-mono text-[#9AA4B2]">No P&amp;L rows yet.</p>
           ) : (
             <div className="overflow-x-auto max-h-[380px]">
               <table className="w-full text-left text-xs border-collapse">
-                <thead className="sticky top-0 bg-[#EFECE4] border-b border-[#E2DACD]">
-                  <tr className="font-mono uppercase text-[#5C4B3E]">
+                <thead className="sticky top-0 bg-[#191F29] border-b border-[#262D3B]">
+                  <tr className="font-mono uppercase text-[#9AA4B2]">
                     <th className="p-2">Day</th>
                     <th className="p-2">Entity</th>
                     <th className="p-2 text-right">Net Rev</th>
@@ -833,9 +834,9 @@ export function OpsClient({
                   {latestPnl.map((p) => (
                     <tr
                       key={`${p.business_id}-${p.sim_day}`}
-                      className="border-b border-[#EFECE4]"
+                      className="border-b border-[#1E2430] text-[#F2ECE1]"
                     >
-                      <td className="p-2 font-mono">
+                      <td className="p-2 font-mono text-[#9AA4B2]">
                         D{String(p.sim_day).padStart(3, "0")}
                       </td>
                       <td className="p-2 font-medium whitespace-nowrap">
@@ -844,12 +845,12 @@ export function OpsClient({
                       <td className="p-2 text-right font-mono tabular-nums">
                         {fmtUsd(p.net_revenue)}
                       </td>
-                      <td className="p-2 text-right font-mono tabular-nums text-[#8A4314]">
+                      <td className="p-2 text-right font-mono tabular-nums text-[#E5C57B]">
                         {fmtUsd(p.waste_and_returns_cost)}
                       </td>
                       <td
                         className={`p-2 text-right font-mono font-semibold tabular-nums ${
-                          p.net_profit >= 0 ? "text-emerald-800" : "text-red-700"
+                          p.net_profit >= 0 ? "text-emerald-400" : "text-rose-400"
                         }`}
                       >
                         {fmtUsd(p.net_profit)}
@@ -862,23 +863,23 @@ export function OpsClient({
           )}
         </div>
 
-        <div className="border border-[#E2DACD] bg-white p-5 space-y-3">
+        <div className="border border-[#262D3B] bg-[#141820] p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-serif text-xl text-[#1C1714]">
+            <h2 className="font-serif text-xl text-[#F2ECE1]">
               Double-Entry Reconciliation Audit
             </h2>
-            <span className="inline-flex items-center gap-1 text-xs font-mono text-emerald-800">
+            <span className="inline-flex items-center gap-1 text-xs font-mono text-emerald-400">
               <CheckCircle2 className="w-3.5 h-3.5" />
               Target 0.0000 Drift
             </span>
           </div>
           {reconciliation.length === 0 ? (
-            <p className="text-xs font-mono text-[#5C4B3E]">No audit rows yet.</p>
+            <p className="text-xs font-mono text-[#9AA4B2]">No audit rows yet.</p>
           ) : (
             <div className="overflow-x-auto max-h-[380px]">
               <table className="w-full text-left text-xs border-collapse">
-                <thead className="sticky top-0 bg-[#EFECE4] border-b border-[#E2DACD]">
-                  <tr className="font-mono uppercase text-[#5C4B3E]">
+                <thead className="sticky top-0 bg-[#191F29] border-b border-[#262D3B]">
+                  <tr className="font-mono uppercase text-[#9AA4B2]">
                     <th className="p-2">Day</th>
                     <th className="p-2">Entity</th>
                     <th className="p-2 text-right">Cash Drift</th>
@@ -890,9 +891,9 @@ export function OpsClient({
                   {reconciliation.map((r) => (
                     <tr
                       key={`${r.slug}-${r.sim_day}`}
-                      className="border-b border-[#EFECE4]"
+                      className="border-b border-[#1E2430] text-[#F2ECE1]"
                     >
-                      <td className="p-2 font-mono">
+                      <td className="p-2 font-mono text-[#9AA4B2]">
                         D{String(r.sim_day).padStart(3, "0")}
                       </td>
                       <td className="p-2 font-mono">{r.slug}</td>
@@ -906,8 +907,8 @@ export function OpsClient({
                         <span
                           className={`px-1.5 py-0.5 border text-[10px] ${
                             r.audit_status === "RECONCILED"
-                              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                              : "border-red-300 bg-red-50 text-red-800"
+                              ? "border-emerald-700/60 bg-emerald-950/60 text-emerald-300"
+                              : "border-rose-700/60 bg-rose-950/60 text-rose-300"
                           }`}
                         >
                           {r.audit_status}

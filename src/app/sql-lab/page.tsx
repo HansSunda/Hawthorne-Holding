@@ -63,7 +63,7 @@ export default async function SqlLabPage() {
 
   return (
     <AppShell user={user} clock={clock} consolidatedCash={consolidatedCash}>
-      <SqlLabPanel initialTables={Array.from(grouped.values())} />
+      <SqlLabPanel initialTables={Array.from(grouped.values())} dark />
     </AppShell>
   );
 }

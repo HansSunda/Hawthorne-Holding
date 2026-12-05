@@ -18,6 +18,7 @@ interface SqlLabPanelProps {
   initialTables: SqlTableMeta[];
   defaultQuery?: string;
   brandTitle?: string;
+  dark?: boolean;
 }
 
 const DEFAULT_HOLDING_QUERY = `-- Write a SELECT or WITH query, or click Preview on any table/view on the left
@@ -58,6 +59,7 @@ export function SqlLabPanel({
   initialTables,
   defaultQuery = DEFAULT_HOLDING_QUERY,
   brandTitle,
+  dark = false,
 }: SqlLabPanelProps) {
   const [query, setQuery] = useState(defaultQuery);
   const [running, setRunning] = useState(false);
@@ -158,37 +160,73 @@ export function SqlLabPanel({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2DACD] pb-5">
+      <div
+        className={`flex flex-col md:flex-row md:items-end justify-between gap-4 border-b pb-5 ${
+          dark ? "border-[#262D3B]" : "border-[#E2DACD]"
+        }`}
+      >
         <div className="space-y-1">
-          <h1 className="font-serif text-3xl tracking-tight text-[#1C1714]">
+          <h1
+            className={`font-serif text-3xl tracking-tight ${
+              dark ? "text-[#F2ECE1]" : "text-[#1C1714]"
+            }`}
+          >
             {brandTitle ? `${brandTitle} — SQL Lab` : "SQL Lab"}
           </h1>
-          <p className="text-sm text-[#5C4B3E]">
+          <p className={`text-sm ${dark ? "text-[#9AA4B2]" : "text-[#5C4B3E]"}`}>
             Live PostgreSQL query box &amp; database explorer for Star Schema
             views and operational tables.
           </p>
         </div>
-        <div className="px-3 py-1.5 border border-[#E2DACD] bg-white text-xs font-mono text-[#5C4B3E] whitespace-nowrap">
+        <div
+          className={`px-3 py-1.5 border text-xs font-mono whitespace-nowrap ${
+            dark
+              ? "border-[#262D3B] bg-[#141820] text-[#9AA4B2]"
+              : "border-[#E2DACD] bg-white text-[#5C4B3E]"
+          }`}
+        >
           Read-Only · Max 200 rows · 4s timeout
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Alder-style Tables & Views Explorer */}
-        <aside className="lg:col-span-4 border border-[#E2DACD] bg-white p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#1C1714]">
-            <Database className="w-3.5 h-3.5 text-[#B45F24]" />
+        {/* Left: Tables & Views Explorer */}
+        <aside
+          className={`lg:col-span-4 border p-4 space-y-3 ${
+            dark
+              ? "border-[#262D3B] bg-[#141820]"
+              : "border-[#E2DACD] bg-white"
+          }`}
+        >
+          <div
+            className={`flex items-center gap-2 text-xs font-mono uppercase tracking-wider ${
+              dark ? "text-[#F2ECE1]" : "text-[#1C1714]"
+            }`}
+          >
+            <Database
+              className={`w-3.5 h-3.5 ${
+                dark ? "text-[#C8A252]" : "text-[#B45F24]"
+              }`}
+            />
             <span>TABLES &amp; VIEWS ({initialTables.length})</span>
           </div>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#8C7A6B] absolute left-2.5 top-2.5" />
+            <Search
+              className={`w-3.5 h-3.5 absolute left-2.5 top-2.5 ${
+                dark ? "text-[#6E7887]" : "text-[#8C7A6B]"
+              }`}
+            />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter tables or columns..."
-              className="w-full pl-8 pr-2.5 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] text-xs font-mono focus:outline-none focus:border-[#1C1714]"
+              className={`w-full pl-8 pr-2.5 py-1.5 border text-xs font-mono focus:outline-none ${
+                dark
+                  ? "border-[#262D3B] bg-[#191F29] text-[#F2ECE1] placeholder:text-[#6E7887] focus:border-[#C8A252]"
+                  : "border-[#E2DACD] bg-[#F7F4EE] focus:border-[#1C1714]"
+              }`}
             />
           </div>
 
@@ -204,9 +242,13 @@ export function SqlLabPanel({
                 key={k}
                 type="button"
                 onClick={() => setFilterKind(k)}
-                className={`py-1.5 border text-center cursor-pointer ${
+                className={`py-1.5 border text-center cursor-pointer transition-colors ${
                   filterKind === k
-                    ? "bg-[#1C1714] text-[#F7F4EE] border-[#1C1714]"
+                    ? dark
+                      ? "bg-[#C8A252] text-[#0B0D11] border-[#C8A252] font-semibold"
+                      : "bg-[#1C1714] text-[#F7F4EE] border-[#1C1714]"
+                    : dark
+                    ? "bg-[#191F29] text-[#9AA4B2] border-[#262D3B] hover:border-[#C8A252]"
                     : "bg-[#F7F4EE] text-[#5C4B3E] border-[#E2DACD]"
                 }`}
               >
@@ -215,12 +257,21 @@ export function SqlLabPanel({
             ))}
           </div>
 
-          <div className="max-h-[460px] overflow-y-auto divide-y divide-[#EFECE4] border border-[#EFECE4]">
+          <div
+            className={`max-h-[460px] overflow-y-auto divide-y border ${
+              dark
+                ? "divide-[#1E2430] border-[#262D3B]"
+                : "divide-[#EFECE4] border-[#EFECE4]"
+            }`}
+          >
             {filteredTables.map((tbl) => {
               const isExpanded = expandedTable === tbl.table_name;
               const isView = tbl.table_type === "VIEW";
               return (
-                <div key={tbl.table_name} className="bg-white">
+                <div
+                  key={tbl.table_name}
+                  className={dark ? "bg-[#141820]" : "bg-white"}
+                >
                   <div className="px-2 py-2 flex items-center justify-between gap-1.5 text-xs">
                     <button
                       type="button"
@@ -230,23 +281,45 @@ export function SqlLabPanel({
                       className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
                     >
                       {isExpanded ? (
-                        <ChevronDown className="w-3.5 h-3.5 text-[#5C4B3E] shrink-0" />
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            dark ? "text-[#9AA4B2]" : "text-[#5C4B3E]"
+                          }`}
+                        />
                       ) : (
-                        <ChevronRight className="w-3.5 h-3.5 text-[#5C4B3E] shrink-0" />
+                        <ChevronRight
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            dark ? "text-[#9AA4B2]" : "text-[#5C4B3E]"
+                          }`}
+                        />
                       )}
                       <Table2
                         className={`w-3.5 h-3.5 shrink-0 ${
-                          isView ? "text-[#B45F24]" : "text-[#5C4B3E]"
+                          isView
+                            ? dark
+                              ? "text-[#C8A252]"
+                              : "text-[#B45F24]"
+                            : dark
+                            ? "text-[#9AA4B2]"
+                            : "text-[#5C4B3E]"
                         }`}
                       />
-                      <span className="font-mono truncate text-[#1C1714]">
+                      <span
+                        className={`font-mono truncate ${
+                          dark ? "text-[#F2ECE1]" : "text-[#1C1714]"
+                        }`}
+                      >
                         {tbl.table_name}
                       </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handlePreviewTable(tbl.table_name)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#E2DACD] bg-[#F7F4EE] text-[11px] font-mono text-[#5C4B3E] hover:text-[#1C1714] hover:border-[#1C1714] shrink-0 cursor-pointer"
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 border text-[11px] font-mono shrink-0 cursor-pointer transition-colors ${
+                        dark
+                          ? "border-[#262D3B] bg-[#191F29] text-[#9AA4B2] hover:text-[#E5C57B] hover:border-[#C8A252]"
+                          : "border-[#E2DACD] bg-[#F7F4EE] text-[#5C4B3E] hover:text-[#1C1714] hover:border-[#1C1714]"
+                      }`}
                     >
                       <Eye className="w-3 h-3" />
                       Preview
@@ -254,7 +327,13 @@ export function SqlLabPanel({
                   </div>
 
                   {isExpanded && (
-                    <div className="px-6 pb-2.5 space-y-1 bg-[#FAF7F2] border-t border-[#EFECE4]">
+                    <div
+                      className={`px-6 pb-2.5 space-y-1 border-t ${
+                        dark
+                          ? "bg-[#101319] border-[#1E2430]"
+                          : "bg-[#FAF7F2] border-[#EFECE4]"
+                      }`}
+                    >
                       {tbl.columns.map((c) => (
                         <button
                           key={c.name}
@@ -262,8 +341,20 @@ export function SqlLabPanel({
                           onClick={() => handleInsertText(c.name)}
                           className="w-full flex items-center justify-between text-[11px] font-mono py-0.5 text-left hover:underline cursor-pointer"
                         >
-                          <span className="text-[#1C1714] truncate">{c.name}</span>
-                          <span className="text-[#8C7A6B] shrink-0">{c.type}</span>
+                          <span
+                            className={`truncate ${
+                              dark ? "text-[#F2ECE1]" : "text-[#1C1714]"
+                            }`}
+                          >
+                            {c.name}
+                          </span>
+                          <span
+                            className={`shrink-0 ${
+                              dark ? "text-[#6E7887]" : "text-[#8C7A6B]"
+                            }`}
+                          >
+                            {c.type}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -274,18 +365,32 @@ export function SqlLabPanel({
           </div>
         </aside>
 
-        {/* Right: Alder-style SQL Editor + Results */}
+        {/* Right: SQL Editor + Results */}
         <div className="lg:col-span-8 space-y-5 min-w-0">
-          <div className="border border-[#E2DACD] bg-white p-4 space-y-3">
+          <div
+            className={`border p-4 space-y-3 ${
+              dark
+                ? "border-[#262D3B] bg-[#141820]"
+                : "border-[#E2DACD] bg-white"
+            }`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-mono uppercase tracking-wider text-[#5C4B3E]">
+              <span
+                className={`text-xs font-mono uppercase tracking-wider ${
+                  dark ? "text-[#9AA4B2]" : "text-[#5C4B3E]"
+                }`}
+              >
                 SQL QUERY (CTRL+ENTER / CMD+ENTER TO RUN)
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#E2DACD] bg-white text-xs font-mono text-[#5C4B3E] hover:text-[#1C1714] cursor-pointer"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 border text-xs font-mono cursor-pointer transition-colors ${
+                    dark
+                      ? "border-[#262D3B] bg-[#191F29] text-[#9AA4B2] hover:text-[#F2ECE1] hover:border-[#C8A252]"
+                      : "border-[#E2DACD] bg-white text-[#5C4B3E] hover:text-[#1C1714]"
+                  }`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Clear
@@ -294,7 +399,11 @@ export function SqlLabPanel({
                   type="button"
                   onClick={() => void executeQuery(query)}
                   disabled={running}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-wider hover:bg-[#332A24] disabled:opacity-60 cursor-pointer"
+                  className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-mono uppercase tracking-wider disabled:opacity-60 cursor-pointer transition-colors ${
+                    dark
+                      ? "bg-[#C8A252] text-[#0B0D11] font-semibold hover:bg-[#D8B464]"
+                      : "bg-[#1C1714] text-[#F7F4EE] hover:bg-[#332A24]"
+                  }`}
                 >
                   <Play className="w-3.5 h-3.5" />
                   {running ? "Running..." : "Run Query"}
@@ -314,19 +423,41 @@ export function SqlLabPanel({
               }}
               rows={8}
               spellCheck={false}
-              className="w-full p-3 border border-[#E2DACD] bg-[#FAF7F2] font-mono text-xs sm:text-sm text-[#1C1714] focus:outline-none focus:border-[#1C1714]"
+              className={`w-full p-3 border font-mono text-xs sm:text-sm focus:outline-none ${
+                dark
+                  ? "border-[#262D3B] bg-[#0B0D11] text-[#F2ECE1] placeholder:text-[#6E7887] focus:border-[#C8A252]"
+                  : "border-[#E2DACD] bg-[#FAF7F2] text-[#1C1714] focus:border-[#1C1714]"
+              }`}
               placeholder="-- Write SELECT or WITH query here..."
             />
 
             {error && (
-              <div className="p-3 border border-red-300 bg-red-50 text-xs font-mono text-red-800">
+              <div
+                className={`p-3 border text-xs font-mono ${
+                  dark
+                    ? "border-rose-700/60 bg-rose-950/60 text-rose-200"
+                    : "border-red-300 bg-red-50 text-red-800"
+                }`}
+              >
                 {error}
               </div>
             )}
           </div>
 
-          <div className="border border-[#E2DACD] bg-white">
-            <div className="px-4 py-3 border-b border-[#E2DACD] bg-[#FAF7F2] flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#5C4B3E]">
+          <div
+            className={`border ${
+              dark
+                ? "border-[#262D3B] bg-[#141820]"
+                : "border-[#E2DACD] bg-white"
+            }`}
+          >
+            <div
+              className={`px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2 text-xs font-mono ${
+                dark
+                  ? "border-[#262D3B] bg-[#191F29] text-[#9AA4B2]"
+                  : "border-[#E2DACD] bg-[#FAF7F2] text-[#5C4B3E]"
+              }`}
+            >
               <span>
                 {result
                   ? `${result.row_count} row${
@@ -340,7 +471,11 @@ export function SqlLabPanel({
                 type="button"
                 disabled={!result || result.rows.length === 0}
                 onClick={handleDownloadCsv}
-                className="inline-flex items-center gap-1.5 px-3 py-1 border border-[#E2DACD] bg-white text-[11px] font-mono uppercase text-[#1C1714] disabled:opacity-40 cursor-pointer"
+                className={`inline-flex items-center gap-1.5 px-3 py-1 border text-[11px] font-mono uppercase disabled:opacity-40 cursor-pointer ${
+                  dark
+                    ? "border-[#3A4354] bg-[#141820] text-[#F2ECE1] hover:border-[#C8A252]"
+                    : "border-[#E2DACD] bg-white text-[#1C1714]"
+                }`}
               >
                 <Download className="w-3.5 h-3.5" />
                 Export CSV
@@ -348,22 +483,38 @@ export function SqlLabPanel({
             </div>
 
             {!result ? (
-              <div className="py-12 text-center text-xs font-mono text-[#8C7A6B]">
+              <div
+                className={`py-12 text-center text-xs font-mono ${
+                  dark ? "text-[#6E7887]" : "text-[#8C7A6B]"
+                }`}
+              >
                 No query executed yet.
               </div>
             ) : result.rows.length === 0 ? (
-              <div className="py-10 text-center text-xs font-mono text-[#5C4B3E]">
+              <div
+                className={`py-10 text-center text-xs font-mono ${
+                  dark ? "text-[#9AA4B2]" : "text-[#5C4B3E]"
+                }`}
+              >
                 Query returned 0 rows.
               </div>
             ) : (
               <div className="overflow-x-auto max-h-[460px]">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="sticky top-0 bg-[#EFECE4] border-b border-[#E2DACD]">
+                  <thead
+                    className={`sticky top-0 border-b ${
+                      dark
+                        ? "bg-[#191F29] border-[#262D3B]"
+                        : "bg-[#EFECE4] border-[#E2DACD]"
+                    }`}
+                  >
                     <tr>
                       {result.columns.map((col) => (
                         <th
                           key={col}
-                          className="px-3 py-2 font-mono font-semibold text-[#1C1714] whitespace-nowrap"
+                          className={`px-3 py-2 font-mono font-semibold whitespace-nowrap ${
+                            dark ? "text-[#F2ECE1]" : "text-[#1C1714]"
+                          }`}
                         >
                           {col}
                         </th>
@@ -374,7 +525,11 @@ export function SqlLabPanel({
                     {result.rows.map((row, idx) => (
                       <tr
                         key={idx}
-                        className="border-b border-[#EFECE4] hover:bg-[#FAF7F2]"
+                        className={`border-b ${
+                          dark
+                            ? "border-[#1E2430] text-[#F2ECE1] hover:bg-[#191F29]"
+                            : "border-[#EFECE4] hover:bg-[#FAF7F2]"
+                        }`}
                       >
                         {result.columns.map((col) => {
                           const cell = formatCellValue(row[col]);

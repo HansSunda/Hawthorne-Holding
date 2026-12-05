@@ -162,26 +162,26 @@ export function AnalyticsClient({
   return (
     <div className="space-y-8">
       {/* Header + Filter */}
-      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2DACD] pb-5">
+      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#262D3B] pb-5">
         <div className="space-y-1">
-          <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#B45F24]">
+          <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#C8A252]">
             Holding Intelligence &amp; Star Schema BI Warehouse
           </div>
-          <h1 className="font-serif text-3xl tracking-tight text-[#1C1714]">
+          <h1 className="font-serif text-3xl tracking-tight text-[#F2ECE1]">
             Holding &amp; Sector Analytics
           </h1>
-          <p className="text-sm text-[#5C4B3E]">
+          <p className="text-sm text-[#9AA4B2]">
             Slice financial performance across consolidated Holding, sectors, or
             individual subsidiaries and download Power BI / Google Sheets CSVs.
           </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="font-mono uppercase text-[#5C4B3E]">Scope:</span>
+          <span className="font-mono uppercase text-[#9AA4B2]">Scope:</span>
           <select
             value={scope}
             onChange={(e) => setScope(e.target.value)}
-            className="px-3 py-2 border border-[#E2DACD] bg-white font-mono"
+            className="px-3 py-2 border border-[#262D3B] bg-[#141820] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
           >
             <option value="all">All Holding (Consolidated)</option>
             <option value="sector:coffee">Sector: Coffee (3)</option>
@@ -200,48 +200,48 @@ export function AnalyticsClient({
 
       {/* Summary KPIs */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="border border-[#E2DACD] bg-white p-4">
-          <div className="text-[11px] font-mono uppercase text-[#5C4B3E]">
+        <div className="border border-[#262D3B] bg-[#141820] p-4">
+          <div className="text-[11px] font-mono uppercase text-[#9AA4B2]">
             {scope === "all" ? "Consolidated Revenue" : "Filtered Net Revenue"}
           </div>
-          <div className="mt-1 font-serif text-2xl tabular-nums text-[#1C1714]">
+          <div className="mt-1 font-serif text-2xl tabular-nums text-[#F2ECE1]">
             {fmtUsd(totals.rev)}
           </div>
         </div>
-        <div className="border border-[#E2DACD] bg-white p-4">
-          <div className="text-[11px] font-mono uppercase text-[#5C4B3E]">
+        <div className="border border-[#262D3B] bg-[#141820] p-4">
+          <div className="text-[11px] font-mono uppercase text-[#9AA4B2]">
             Net Profit
           </div>
           <div
             className={`mt-1 font-serif text-2xl tabular-nums ${
-              totals.prof >= 0 ? "text-emerald-800" : "text-red-700"
+              totals.prof >= 0 ? "text-emerald-400" : "text-rose-400"
             }`}
           >
             {fmtUsd(totals.prof)}
           </div>
         </div>
-        <div className="border border-[#E2DACD] bg-white p-4">
-          <div className="text-[11px] font-mono uppercase text-[#5C4B3E]">
+        <div className="border border-[#262D3B] bg-[#141820] p-4">
+          <div className="text-[11px] font-mono uppercase text-[#9AA4B2]">
             Operating Margin
           </div>
-          <div className="mt-1 font-serif text-2xl tabular-nums text-[#1C1714]">
+          <div className="mt-1 font-serif text-2xl tabular-nums text-[#F2ECE1]">
             {totals.margin.toFixed(1)}%
           </div>
         </div>
-        <div className="border border-[#E2DACD] bg-white p-4">
-          <div className="text-[11px] font-mono uppercase text-[#5C4B3E]">
+        <div className="border border-[#262D3B] bg-[#141820] p-4">
+          <div className="text-[11px] font-mono uppercase text-[#9AA4B2]">
             Inter-Company Eliminated
           </div>
-          <div className="mt-1 font-serif text-2xl tabular-nums text-[#1C1714]">
+          <div className="mt-1 font-serif text-2xl tabular-nums text-[#E5C57B]">
             {fmtUsd(totals.ic)}
           </div>
         </div>
       </section>
 
       {/* Revenue vs Profit Trend */}
-      <section className="border border-[#E2DACD] bg-white p-5 space-y-4">
-        <div className="flex items-center gap-2 font-serif text-xl text-[#1C1714]">
-          <BarChart3 className="w-5 h-5 text-[#B45F24]" />
+      <section className="border border-[#262D3B] bg-[#141820] p-5 space-y-4">
+        <div className="flex items-center gap-2 font-serif text-xl text-[#F2ECE1]">
+          <BarChart3 className="w-5 h-5 text-[#C8A252]" />
           <span>Daily Revenue &amp; Profit Trajectory ({dailyTrend.length} Days)</span>
         </div>
 
@@ -253,21 +253,21 @@ export function AnalyticsClient({
                 key={d.sim_day}
                 className="grid grid-cols-[52px_1fr_92px_92px] items-center gap-3 text-xs font-mono"
               >
-                <span className="text-[#5C4B3E]">
+                <span className="text-[#9AA4B2]">
                   D{String(d.sim_day).padStart(3, "0")}
                 </span>
-                <div className="h-4 bg-[#FAF7F2] border border-[#EFECE4] overflow-hidden">
+                <div className="h-4 bg-[#191F29] border border-[#262D3B] overflow-hidden">
                   <div
-                    className="h-full bg-[#B45F24]"
+                    className="h-full bg-[#C8A252]"
                     style={{ width: `${widthPct}%` }}
                   />
                 </div>
-                <span className="text-right tabular-nums text-[#1C1714]">
+                <span className="text-right tabular-nums text-[#F2ECE1]">
                   {fmtUsd(d.revenue)}
                 </span>
                 <span
                   className={`text-right tabular-nums font-semibold ${
-                    d.profit >= 0 ? "text-emerald-800" : "text-red-700"
+                    d.profit >= 0 ? "text-emerald-400" : "text-rose-400"
                   }`}
                 >
                   {fmtUsd(d.profit)}
@@ -280,14 +280,14 @@ export function AnalyticsClient({
 
       {/* Leaderboard + Cannibalization */}
       <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <div className="border border-[#E2DACD] bg-white p-5 space-y-3">
-          <h2 className="font-serif text-xl text-[#1C1714]">
+        <div className="border border-[#262D3B] bg-[#141820] p-5 space-y-3">
+          <h2 className="font-serif text-xl text-[#F2ECE1]">
             Subsidiary Leaderboard (Cumulative)
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#E2DACD] font-mono uppercase text-[#5C4B3E]">
+                <tr className="border-b border-[#262D3B] font-mono uppercase text-[#9AA4B2]">
                   <th className="py-2 pr-3">Entity</th>
                   <th className="py-2 pr-3">Sector</th>
                   <th className="py-2 pr-3 text-right">Net Rev</th>
@@ -302,9 +302,9 @@ export function AnalyticsClient({
                       ? (row.net_profit / row.net_revenue) * 100
                       : 0;
                   return (
-                    <tr key={row.slug} className="border-b border-[#EFECE4]">
+                    <tr key={row.slug} className="border-b border-[#1E2430] text-[#F2ECE1]">
                       <td className="py-2 pr-3 font-medium">{row.brand_name}</td>
-                      <td className="py-2 pr-3 font-mono uppercase text-[#B45F24]">
+                      <td className="py-2 pr-3 font-mono uppercase text-[#C8A252]">
                         {row.sector}
                       </td>
                       <td className="py-2 pr-3 text-right font-mono tabular-nums">
@@ -312,12 +312,12 @@ export function AnalyticsClient({
                       </td>
                       <td
                         className={`py-2 pr-3 text-right font-mono font-semibold tabular-nums ${
-                          row.net_profit >= 0 ? "text-emerald-800" : "text-red-700"
+                          row.net_profit >= 0 ? "text-emerald-400" : "text-rose-400"
                         }`}
                       >
                         {fmtUsd(row.net_profit)}
                       </td>
-                      <td className="py-2 text-right font-mono tabular-nums">
+                      <td className="py-2 text-right font-mono tabular-nums text-[#9AA4B2]">
                         {m.toFixed(1)}%
                       </td>
                     </tr>
@@ -328,14 +328,14 @@ export function AnalyticsClient({
           </div>
         </div>
 
-        <div className="border border-[#E2DACD] bg-white p-5 space-y-3">
-          <h2 className="font-serif text-xl text-[#1C1714]">
+        <div className="border border-[#262D3B] bg-[#141820] p-5 space-y-3">
+          <h2 className="font-serif text-xl text-[#F2ECE1]">
             Shared Customer Pool &amp; Cross-Shopping Matrix
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#E2DACD] font-mono uppercase text-[#5C4B3E]">
+                <tr className="border-b border-[#262D3B] font-mono uppercase text-[#9AA4B2]">
                   <th className="py-2 pr-3">Sector</th>
                   <th className="py-2 pr-3">Brand</th>
                   <th className="py-2 pr-3 text-right">Active Cust</th>
@@ -347,9 +347,9 @@ export function AnalyticsClient({
                 {cannibalization.map((c) => (
                   <tr
                     key={`${c.sector}-${c.slug}`}
-                    className="border-b border-[#EFECE4]"
+                    className="border-b border-[#1E2430] text-[#F2ECE1]"
                   >
-                    <td className="py-2 pr-3 font-mono uppercase text-[#B45F24]">
+                    <td className="py-2 pr-3 font-mono uppercase text-[#C8A252]">
                       {c.sector}
                     </td>
                     <td className="py-2 pr-3 font-mono">{c.slug}</td>
@@ -359,7 +359,7 @@ export function AnalyticsClient({
                     <td className="py-2 pr-3 text-right font-mono tabular-nums">
                       {c.multi_brand_switchers}
                     </td>
-                    <td className="py-2 text-right font-mono font-semibold tabular-nums">
+                    <td className="py-2 text-right font-mono font-semibold tabular-nums text-[#E5C57B]">
                       {c.cross_shop_rate_pct.toFixed(1)}%
                     </td>
                   </tr>
@@ -371,20 +371,22 @@ export function AnalyticsClient({
       </section>
 
       {/* Star Schema CSV Export Deck */}
-      <section className="border border-[#E2DACD] bg-white p-6 space-y-4">
-        <div className="flex items-center gap-2 font-serif text-xl text-[#1C1714]">
-          <Layers className="w-5 h-5 text-[#B45F24]" />
-          <span>Power BI &amp; Google Sheets CSV Export Deck (14 Tables &amp; Views)</span>
+      <section className="border border-[#262D3B] bg-[#141820] p-6 space-y-4">
+        <div className="flex items-center gap-2 font-serif text-xl text-[#F2ECE1]">
+          <Layers className="w-5 h-5 text-[#C8A252]" />
+          <span>
+            Power BI &amp; Google Sheets CSV Export Deck ({STAR_SCHEMA_EXPORTS.length} Tables &amp; Views)
+          </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {STAR_SCHEMA_EXPORTS.map((exp) => (
             <a
               key={exp.name}
               href={`/api/analytics/export?table=${exp.name}`}
-              className="flex items-center justify-between gap-2 px-3 py-2 border border-[#E2DACD] bg-[#FAF7F2] hover:border-[#1C1714] text-xs font-mono text-[#1C1714]"
+              className="flex items-center justify-between gap-2 px-3 py-2 border border-[#262D3B] bg-[#191F29] hover:border-[#C8A252] text-xs font-mono text-[#F2ECE1] transition-colors"
             >
               <span className="truncate">{exp.label}</span>
-              <Download className="w-3.5 h-3.5 text-[#B45F24] shrink-0" />
+              <Download className="w-3.5 h-3.5 text-[#C8A252] shrink-0" />
             </a>
           ))}
         </div>

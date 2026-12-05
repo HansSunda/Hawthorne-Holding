@@ -36,11 +36,18 @@ function formatUsd(val: number): string {
   }).format(val);
 }
 
-const ROLE_BADGE_STYLES: Record<string, string> = {
+const ROLE_BADGE_STYLES_LIGHT: Record<string, string> = {
   admin: "bg-[#1C1714] text-[#F7F4EE] border-[#1C1714]",
   manager: "bg-[#B45F24]/15 text-[#8A4314] border-[#B45F24]/30",
   analyst: "bg-[#2E473B]/15 text-[#2E473B] border-[#2E473B]/30",
   customer: "bg-[#EFECE4] text-[#5C4B3E] border-[#E2DACD]",
+};
+
+const ROLE_BADGE_STYLES_DARK: Record<string, string> = {
+  admin: "bg-[#C8A252] text-[#0B0D11] border-[#C8A252] font-semibold",
+  manager: "bg-[#C8A252]/15 text-[#E5C57B] border-[#C8A252]/35",
+  analyst: "bg-emerald-950/80 text-emerald-300 border-emerald-700/50",
+  customer: "bg-[#191F29] text-[#9AA4B2] border-[#262D3B]",
 };
 
 export function AppShell({
@@ -58,6 +65,10 @@ export function AppShell({
 
   const theme = getBrandTheme(activeBrandSlug);
   const activeMeta = activeBrandSlug ? getBrandMeta(activeBrandSlug) : null;
+  const isHoldingDark = !activeBrandSlug;
+  const roleBadgeMap = isHoldingDark
+    ? ROLE_BADGE_STYLES_DARK
+    : ROLE_BADGE_STYLES_LIGHT;
 
   const navItems = activeBrandSlug
     ? [
@@ -91,7 +102,7 @@ export function AppShell({
     return (
       <div className="flex flex-col h-full py-4 px-3 space-y-5 overflow-y-auto">
         <div>
-          <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#7D6C5D]">
+          <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#6E7887]">
             HOLDING GROUP
           </div>
           <div className="space-y-0.5">
@@ -101,8 +112,8 @@ export function AppShell({
               tabIndex={hidden ? -1 : undefined}
               className={`flex items-center gap-2.5 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
                 !activeBrandSlug && !pathname.startsWith("/live-floor")
-                  ? "bg-[#1C1714] text-[#F7F4EE]"
-                  : "text-[#3D3128] hover:bg-black/5"
+                  ? "bg-[#191F29] text-[#F2ECE1] border-l-2 border-[#C8A252]"
+                  : "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
               }`}
             >
               <BrandLogo slug="holding" size={22} className="shrink-0" />
@@ -114,11 +125,11 @@ export function AppShell({
               tabIndex={hidden ? -1 : undefined}
               className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors ${
                 !activeBrandSlug && pathname.startsWith("/live-floor")
-                  ? "bg-[#1C1714] text-[#F7F4EE]"
-                  : "text-[#3D3128] hover:bg-black/5"
+                  ? "bg-[#191F29] text-[#F2ECE1] border-l-2 border-[#C8A252]"
+                  : "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
               }`}
             >
-              <MonitorPlay className="w-4 h-4 shrink-0 ml-0.5" />
+              <MonitorPlay className="w-4 h-4 shrink-0 ml-0.5 text-[#C8A252]" />
               <span className="truncate">Live Floor (9 Twins)</span>
             </Link>
           </div>
@@ -130,7 +141,7 @@ export function AppShell({
           );
           return (
             <div key={group.sector}>
-              <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#7D6C5D]">
+              <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#6E7887]">
                 {group.label}
               </div>
               <div className="space-y-0.5">
@@ -144,13 +155,12 @@ export function AppShell({
                       tabIndex={hidden ? -1 : undefined}
                       className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs rounded-sm transition-colors ${
                         isActive
-                          ? "font-semibold bg-white shadow-xs"
-                          : "text-[#493B30] hover:bg-black/5"
+                          ? "font-semibold bg-[#191F29] text-[#F2ECE1]"
+                          : "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
                       }`}
                       style={
                         isActive
                           ? {
-                              color: theme.ink,
                               borderLeft: `3px solid ${item.accent}`,
                             }
                           : undefined
@@ -171,10 +181,12 @@ export function AppShell({
 
   return (
     <div
-      className="min-h-screen flex overflow-x-clip transition-colors duration-200"
+      className={`min-h-screen flex overflow-x-clip transition-colors duration-200 ${
+        isHoldingDark ? "[color-scheme:dark]" : ""
+      }`}
       style={{ backgroundColor: theme.bg, color: theme.ink }}
     >
-      {/* Desktop Collapsible Left Sector Sidebar (Animated) */}
+      {/* Desktop Collapsible Left Sector Sidebar (Always Obsidian & Gold Institutional Chrome) */}
       <aside
         aria-label="Subsidiary directory sidebar"
         aria-hidden={!desktopSidebarOpen}
@@ -184,8 +196,9 @@ export function AppShell({
             : "w-0 border-r-0 pointer-events-none select-none"
         }`}
         style={{
-          backgroundColor: theme.headerBg,
-          borderColor: desktopSidebarOpen ? theme.border : "transparent",
+          backgroundColor: "#101319",
+          color: "#F2ECE1",
+          borderColor: desktopSidebarOpen ? "#262D3B" : "transparent",
         }}
       >
         <div
@@ -197,7 +210,7 @@ export function AppShell({
         >
           <div
             className="h-16 px-3.5 flex items-center justify-between border-b shrink-0"
-            style={{ borderColor: theme.border }}
+            style={{ borderColor: "#262D3B" }}
           >
             <Link
               href="/"
@@ -206,10 +219,10 @@ export function AppShell({
             >
               <BrandLogo slug="holding" size={28} className="shrink-0" />
               <div className="min-w-0 leading-tight">
-                <div className="font-serif text-xs font-semibold tracking-wider text-[#1C1714] truncate">
+                <div className="font-serif text-xs font-semibold tracking-wider text-[#F2ECE1] truncate">
                   HAWTHORNE &amp; CO.
                 </div>
-                <div className="text-[9px] font-mono uppercase tracking-[0.14em] text-[#7D6C5D] truncate">
+                <div className="text-[9px] font-mono uppercase tracking-[0.14em] text-[#C8A252] truncate">
                   International Holdings
                 </div>
               </div>
@@ -220,7 +233,7 @@ export function AppShell({
               tabIndex={desktopSidebarOpen ? 0 : -1}
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
-              className="p-1 hover:bg-black/5 rounded-sm active:scale-95 transition-all duration-200 cursor-pointer"
+              className="p-1 text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5 rounded-sm active:scale-95 transition-all duration-200 cursor-pointer"
             >
               <PanelLeftClose className="w-4 h-4" />
             </button>
@@ -235,7 +248,9 @@ export function AppShell({
         <header
           className="sticky top-0 z-30 border-b backdrop-blur-sm"
           style={{
-            backgroundColor: `${theme.bg}F2`,
+            backgroundColor: isHoldingDark
+              ? "rgba(16, 19, 25, 0.92)"
+              : `${theme.bg}F2`,
             borderColor: theme.border,
           }}
         >
@@ -255,8 +270,12 @@ export function AppShell({
                   tabIndex={desktopSidebarOpen ? -1 : 0}
                   title="Open subsidiary directory"
                   aria-label="Open subsidiary directory"
-                  className="p-1.5 border bg-white/80 hover:bg-white active:scale-95 transition-all duration-200 cursor-pointer shrink-0"
-                  style={{ borderColor: theme.border }}
+                  className={`p-1.5 border active:scale-95 transition-all duration-200 cursor-pointer shrink-0 ${
+                    isHoldingDark
+                      ? "bg-[#141820] border-[#262D3B] text-[#F2ECE1] hover:border-[#C8A252]"
+                      : "bg-white/80 hover:bg-white"
+                  }`}
+                  style={isHoldingDark ? undefined : { borderColor: theme.border }}
                 >
                   <PanelLeftOpen className="w-4 h-4" />
                 </button>
@@ -277,14 +296,14 @@ export function AppShell({
                 </span>
                 <span
                   className="hidden xl:inline text-xs font-mono uppercase tracking-[0.14em]"
-                  style={{ color: theme.muted }}
+                  style={{ color: isHoldingDark ? "#C8A252" : theme.muted }}
                 >
                   {activeMeta ? activeMeta.est_label : "HOLDINGS"}
                 </span>
               </Link>
             </div>
 
-            {/* Center: Desktop Underline Tabs (identical to Alder & Roast) */}
+            {/* Center: Desktop Underline Tabs */}
             <nav
               aria-label="Primary navigation"
               className="hidden md:flex items-center justify-center gap-1 lg:gap-3"
@@ -319,16 +338,19 @@ export function AppShell({
                 <div className="hidden sm:flex items-center gap-1.5 min-w-0">
                   <Link
                     href="/login"
-                    className="inline-flex items-center gap-2 px-2.5 py-1 border bg-white text-xs max-w-[205px] hover:border-black"
-                    style={{ borderColor: theme.border }}
+                    className={`inline-flex items-center gap-2 px-2.5 py-1 border text-xs max-w-[205px] transition-colors ${
+                      isHoldingDark
+                        ? "bg-[#141820] border-[#262D3B] text-[#F2ECE1] hover:border-[#C8A252]"
+                        : "bg-white hover:border-black"
+                    }`}
+                    style={isHoldingDark ? undefined : { borderColor: theme.border }}
                   >
                     <span className="font-medium truncate">
                       {user.display_name}
                     </span>
                     <span
                       className={`px-1.5 py-0.5 text-[10px] font-mono uppercase border ${
-                        ROLE_BADGE_STYLES[user.role] ??
-                        ROLE_BADGE_STYLES.customer
+                        roleBadgeMap[user.role] ?? roleBadgeMap.customer
                       }`}
                     >
                       {user.role}
@@ -339,8 +361,16 @@ export function AppShell({
                     onClick={handleSignOut}
                     disabled={signingOut}
                     title="Sign out"
-                    className="p-1.5 border bg-white hover:border-black cursor-pointer"
-                    style={{ borderColor: theme.border, color: theme.muted }}
+                    className={`p-1.5 border cursor-pointer transition-colors ${
+                      isHoldingDark
+                        ? "bg-[#141820] border-[#262D3B] text-[#9AA4B2] hover:border-[#C8A252] hover:text-[#F2ECE1]"
+                        : "bg-white hover:border-black"
+                    }`}
+                    style={
+                      isHoldingDark
+                        ? undefined
+                        : { borderColor: theme.border, color: theme.muted }
+                    }
                   >
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
@@ -348,8 +378,16 @@ export function AppShell({
               ) : (
                 <Link
                   href="/login"
-                  className="hidden md:inline-flex items-center px-3 py-1.5 border text-xs font-mono uppercase tracking-wider hover:bg-black hover:text-white transition-colors whitespace-nowrap"
-                  style={{ borderColor: theme.ink, color: theme.ink }}
+                  className={`hidden md:inline-flex items-center px-3 py-1.5 border text-xs font-mono uppercase tracking-wider transition-colors whitespace-nowrap ${
+                    isHoldingDark
+                      ? "border-[#C8A252] text-[#E5C57B] hover:bg-[#C8A252] hover:text-[#0B0D11]"
+                      : "hover:bg-black hover:text-white"
+                  }`}
+                  style={
+                    isHoldingDark
+                      ? undefined
+                      : { borderColor: theme.ink, color: theme.ink }
+                  }
                 >
                   Sign In
                 </Link>
@@ -359,8 +397,16 @@ export function AppShell({
                 type="button"
                 onClick={() => setMobileOpen((prev) => !prev)}
                 aria-label="Toggle navigation & subsidiaries"
-                className="lg:hidden p-2 border bg-white"
-                style={{ borderColor: theme.border, color: theme.ink }}
+                className={`lg:hidden p-2 border ${
+                  isHoldingDark
+                    ? "bg-[#141820] border-[#262D3B] text-[#F2ECE1]"
+                    : "bg-white"
+                }`}
+                style={
+                  isHoldingDark
+                    ? undefined
+                    : { borderColor: theme.border, color: theme.ink }
+                }
               >
                 {mobileOpen ? (
                   <X className="w-5 h-5" />
@@ -380,8 +426,12 @@ export function AppShell({
                 : "grid-rows-[0fr] opacity-0 pointer-events-none"
             }`}
             style={{
-              backgroundColor: theme.bg,
-              borderColor: mobileOpen ? theme.border : "transparent",
+              backgroundColor: isHoldingDark ? "#101319" : theme.bg,
+              borderColor: mobileOpen
+                ? isHoldingDark
+                  ? "#262D3B"
+                  : theme.border
+                : "transparent",
             }}
           >
             <div className="overflow-hidden">
@@ -404,7 +454,12 @@ export function AppShell({
                         className="px-3 py-2 text-sm font-medium border-l-2"
                         style={{
                           borderColor: active ? theme.accent : "transparent",
-                          backgroundColor: active ? "#FFFFFF" : "transparent",
+                          backgroundColor: active
+                            ? isHoldingDark
+                              ? "#191F29"
+                              : "#FFFFFF"
+                            : "transparent",
+                          color: active ? theme.ink : theme.muted,
                         }}
                       >
                         {item.label}
@@ -414,16 +469,23 @@ export function AppShell({
                 </div>
 
                 <div
-                  className="border-t pt-3"
-                  style={{ borderColor: theme.border }}
+                  className="border-t pt-3 rounded-sm"
+                  style={{
+                    borderColor: isHoldingDark ? "#262D3B" : theme.border,
+                    backgroundColor: isHoldingDark ? "#101319" : "#101319",
+                  }}
                 >
                   {renderSidebarContents(() => setMobileOpen(false), !mobileOpen)}
                 </div>
 
                 {typeof consolidatedCash === "number" && (
                   <div
-                    className="px-3 py-2 border bg-white flex items-center justify-between text-xs font-mono"
-                    style={{ borderColor: theme.border }}
+                    className={`px-3 py-2 border flex items-center justify-between text-xs font-mono ${
+                      isHoldingDark
+                        ? "bg-[#141820] border-[#262D3B] text-[#F2ECE1]"
+                        : "bg-white"
+                    }`}
+                    style={isHoldingDark ? undefined : { borderColor: theme.border }}
                   >
                     <span style={{ color: theme.muted }}>GROUP CASH</span>
                     <span className="font-semibold tabular-nums">
@@ -455,8 +517,12 @@ export function AppShell({
                       tabIndex={mobileOpen ? undefined : -1}
                       onClick={handleSignOut}
                       disabled={signingOut}
-                      className="px-2.5 py-1 border bg-white"
-                      style={{ borderColor: theme.border }}
+                      className={`px-2.5 py-1 border ${
+                        isHoldingDark
+                          ? "bg-[#141820] border-[#262D3B] text-[#F2ECE1]"
+                          : "bg-white"
+                      }`}
+                      style={isHoldingDark ? undefined : { borderColor: theme.border }}
                     >
                       Sign Out
                     </button>
@@ -466,8 +532,11 @@ export function AppShell({
                     href="/login"
                     tabIndex={mobileOpen ? undefined : -1}
                     onClick={() => setMobileOpen(false)}
-                    className="block w-full text-center px-3 py-2 text-xs font-mono uppercase tracking-wider text-white"
-                    style={{ backgroundColor: theme.ink }}
+                    className="block w-full text-center px-3 py-2 text-xs font-mono uppercase tracking-wider font-semibold"
+                    style={{
+                      backgroundColor: isHoldingDark ? "#C8A252" : theme.ink,
+                      color: isHoldingDark ? "#0B0D11" : "#FFFFFF",
+                    }}
                   >
                     Sign In / Register
                   </Link>
@@ -498,7 +567,9 @@ export function AppShell({
             <div className="flex flex-wrap items-center gap-3 font-mono">
               {typeof consolidatedCash === "number" && (
                 <div
-                  className="inline-flex items-center gap-2 px-2.5 py-1 border bg-white tabular-nums"
+                  className={`inline-flex items-center gap-2 px-2.5 py-1 border tabular-nums ${
+                    isHoldingDark ? "bg-[#141820]" : "bg-white"
+                  }`}
                   style={{ borderColor: theme.border, color: theme.ink }}
                 >
                   <span style={{ color: theme.muted }}>GROUP CASH</span>
@@ -508,14 +579,18 @@ export function AppShell({
                 </div>
               )}
               <div
-                className="inline-flex items-center gap-2 px-2.5 py-1 border bg-white tabular-nums"
+                className={`inline-flex items-center gap-2 px-2.5 py-1 border tabular-nums ${
+                  isHoldingDark ? "bg-[#141820]" : "bg-white"
+                }`}
                 style={{ borderColor: theme.border, color: theme.ink }}
               >
                 <span
                   className="h-2 w-2 rounded-full"
                   style={{
                     backgroundColor: clock?.is_running
-                      ? "#235E45"
+                      ? isHoldingDark
+                        ? "#34D399"
+                        : "#235E45"
                       : theme.accent,
                   }}
                 />

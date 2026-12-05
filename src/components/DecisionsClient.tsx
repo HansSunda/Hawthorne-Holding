@@ -102,14 +102,14 @@ export function DecisionsClient({
 
   return (
     <div className="space-y-8">
-      <section className="border-b border-[#E2DACD] pb-5 space-y-1">
-        <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#B45F24]">
+      <section className="border-b border-[#262D3B] pb-5 space-y-1">
+        <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#C8A252]">
           Controlled Causal Experiments · 5-Day Pre vs. Post Windows
         </div>
-        <h1 className="font-serif text-3xl tracking-tight text-[#1C1714]">
+        <h1 className="font-serif text-3xl tracking-tight text-[#F2ECE1]">
           Management Decisions &amp; Spillover Analysis
         </h1>
-        <p className="text-sm text-[#5C4B3E] max-w-3xl">
+        <p className="text-sm text-[#9AA4B2] max-w-3xl">
           Record strategic changes on any subsidiary and evaluate both the
           entity&apos;s own Before/After KPIs and cross-brand cannibalization on
           competing sister entities.
@@ -117,9 +117,9 @@ export function DecisionsClient({
       </section>
 
       {!canManage && (
-        <div className="border border-[#B45F24]/40 bg-[#FAF5F0] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-[#1C1714]">
-            <ShieldAlert className="w-4 h-4 text-[#B45F24] shrink-0" />
+        <div className="border border-[#C8A252]/40 bg-[#C8A252]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-[#F2ECE1]">
+            <ShieldAlert className="w-4 h-4 text-[#C8A252] shrink-0" />
             <span>
               Public viewers can inspect all Before/After results. Manager or
               Admin authentication is required to record new decisions.
@@ -127,7 +127,7 @@ export function DecisionsClient({
           </div>
           <Link
             href="/login"
-            className="px-3 py-1.5 bg-[#1C1714] text-[#F7F4EE] font-mono uppercase whitespace-nowrap self-start sm:self-auto"
+            className="px-3 py-1.5 bg-[#C8A252] text-[#0B0D11] font-semibold font-mono uppercase whitespace-nowrap self-start sm:self-auto"
           >
             Sign In
           </Link>
@@ -135,22 +135,22 @@ export function DecisionsClient({
       )}
 
       {/* New Decision Form */}
-      <section className="border border-[#E2DACD] bg-white p-6 space-y-4">
-        <div className="flex items-center gap-2 font-serif text-xl text-[#1C1714]">
-          <PlusCircle className="w-5 h-5 text-[#B45F24]" />
+      <section className="border border-[#262D3B] bg-[#141820] p-6 space-y-4">
+        <div className="flex items-center gap-2 font-serif text-xl text-[#F2ECE1]">
+          <PlusCircle className="w-5 h-5 text-[#C8A252]" />
           <span>Record New Management Decision</span>
         </div>
 
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
           <div className="md:col-span-4">
-            <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+            <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
               Target Subsidiary
             </label>
             <select
               value={businessId}
               onChange={(e) => handleBizChange(Number(e.target.value))}
               disabled={!canManage}
-              className="w-full px-2.5 py-2 border border-[#E2DACD] bg-[#F7F4EE]"
+              className="w-full px-2.5 py-2 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] focus:outline-none focus:border-[#C8A252]"
             >
               {businesses.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -161,7 +161,7 @@ export function DecisionsClient({
           </div>
 
           <div className="md:col-span-8">
-            <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+            <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
               Decision Title
             </label>
             <input
@@ -171,12 +171,12 @@ export function DecisionsClient({
               onChange={(e) => setTitle(e.target.value)}
               disabled={!canManage}
               placeholder="e.g. Introduce 15% commuter promo at Birch & Steam and expand Cairn fleet"
-              className="w-full px-3 py-2 border border-[#E2DACD] bg-[#F7F4EE]"
+              className="w-full px-3 py-2 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] placeholder:text-[#6E7887] focus:outline-none focus:border-[#C8A252]"
             />
           </div>
 
           <div className="md:col-span-6">
-            <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+            <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
               Hypothesis / Notes
             </label>
             <input
@@ -185,13 +185,13 @@ export function DecisionsClient({
               onChange={(e) => setDescription(e.target.value)}
               disabled={!canManage}
               placeholder="Expected revenue lift vs cannibalization on Alder & Roast"
-              className="w-full px-3 py-2 border border-[#E2DACD] bg-[#F7F4EE]"
+              className="w-full px-3 py-2 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] placeholder:text-[#6E7887] focus:outline-none focus:border-[#C8A252]"
             />
           </div>
 
           <div className="md:col-span-6 grid grid-cols-4 gap-2">
             <div>
-              <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+              <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
                 Price ×
               </label>
               <input
@@ -202,11 +202,11 @@ export function DecisionsClient({
                 value={priceMult}
                 onChange={(e) => setPriceMult(Number(e.target.value))}
                 disabled={!canManage}
-                className="w-full px-2 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] font-mono"
+                className="w-full px-2 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
               />
             </div>
             <div>
-              <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+              <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
                 Promo %
               </label>
               <input
@@ -217,11 +217,11 @@ export function DecisionsClient({
                 value={promoPct}
                 onChange={(e) => setPromoPct(Number(e.target.value))}
                 disabled={!canManage}
-                className="w-full px-2 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] font-mono"
+                className="w-full px-2 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
               />
             </div>
             <div>
-              <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+              <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
                 Staff
               </label>
               <input
@@ -232,11 +232,11 @@ export function DecisionsClient({
                 value={staffCount}
                 onChange={(e) => setStaffCount(Number(e.target.value))}
                 disabled={!canManage}
-                className="w-full px-2 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] font-mono"
+                className="w-full px-2 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
               />
             </div>
             <div>
-              <label className="block font-mono uppercase text-[#5C4B3E] mb-1">
+              <label className="block font-mono uppercase text-[#9AA4B2] mb-1">
                 Mkt $
               </label>
               <input
@@ -247,20 +247,20 @@ export function DecisionsClient({
                 value={mktBudget}
                 onChange={(e) => setMktBudget(Number(e.target.value))}
                 disabled={!canManage}
-                className="w-full px-2 py-1.5 border border-[#E2DACD] bg-[#F7F4EE] font-mono"
+                className="w-full px-2 py-1.5 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
               />
             </div>
           </div>
 
           <div className="md:col-span-12 flex flex-wrap items-center justify-between gap-3">
             {msg && (
-              <span className="font-mono text-emerald-800">{msg}</span>
+              <span className="font-mono text-emerald-400">{msg}</span>
             )}
-            {err && <span className="font-mono text-red-700">{err}</span>}
+            {err && <span className="font-mono text-rose-400">{err}</span>}
             <button
               type="submit"
               disabled={!canManage || saving}
-              className="ml-auto px-5 py-2 bg-[#1C1714] text-[#F7F4EE] font-mono uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+              className="ml-auto px-5 py-2 bg-[#C8A252] text-[#0B0D11] font-semibold font-mono uppercase tracking-wider hover:bg-[#D8B464] disabled:opacity-50 cursor-pointer transition-colors"
             >
               {saving ? "Recording..." : "Apply & Record Decision"}
             </button>
@@ -270,13 +270,13 @@ export function DecisionsClient({
 
       {/* Decision Evaluation Timeline */}
       <section className="space-y-4">
-        <div className="flex items-center gap-2 font-serif text-2xl text-[#1C1714]">
-          <GitCompare className="w-5 h-5 text-[#B45F24]" />
+        <div className="flex items-center gap-2 font-serif text-2xl text-[#F2ECE1]">
+          <GitCompare className="w-5 h-5 text-[#C8A252]" />
           <span>Logged Decisions ({decisions.length})</span>
         </div>
 
         {decisions.length === 0 ? (
-          <div className="border border-[#E2DACD] bg-white p-6 text-xs font-mono text-[#5C4B3E]">
+          <div className="border border-[#262D3B] bg-[#141820] p-6 text-xs font-mono text-[#9AA4B2]">
             No decisions logged yet. Record one above or adjust levers in Operations.
           </div>
         ) : (
@@ -287,35 +287,35 @@ export function DecisionsClient({
               return (
                 <div
                   key={d.id}
-                  className="border border-[#E2DACD] bg-white p-5 space-y-4"
+                  className="border border-[#262D3B] bg-[#141820] p-5 space-y-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <div className="text-xs font-mono uppercase text-[#B45F24]">
+                      <div className="text-xs font-mono uppercase text-[#C8A252]">
                         DAY {String(d.sim_day).padStart(3, "0")} · {d.brand_name} ({d.sector})
                       </div>
-                      <h3 className="font-serif text-xl text-[#1C1714] mt-0.5">
+                      <h3 className="font-serif text-xl text-[#F2ECE1] mt-0.5">
                         {d.title}
                       </h3>
                       {d.description && (
-                        <p className="text-xs text-[#5C4B3E] mt-1">{d.description}</p>
+                        <p className="text-xs text-[#9AA4B2] mt-1">{d.description}</p>
                       )}
                     </div>
-                    <div className="text-[11px] font-mono text-[#5C4B3E]">
+                    <div className="text-[11px] font-mono text-[#9AA4B2]">
                       Actor: {d.actor_email ?? "system"}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
-                    <div className="border border-[#EFECE4] bg-[#FAF7F2] p-3">
-                      <div className="text-[#5C4B3E]">AVG DAILY REVENUE</div>
-                      <div className="mt-1 text-[#1C1714] tabular-nums">
+                    <div className="border border-[#262D3B] bg-[#191F29] p-3">
+                      <div className="text-[#9AA4B2]">AVG DAILY REVENUE</div>
+                      <div className="mt-1 text-[#F2ECE1] tabular-nums">
                         Before ({d.before_days}d): {fmtUsd(d.before_avg_rev)} → After (
                         {d.after_days}d): {fmtUsd(d.after_avg_rev)}
                       </div>
                       <div
                         className={`mt-1 font-semibold ${
-                          revDelta >= 0 ? "text-emerald-800" : "text-red-700"
+                          revDelta >= 0 ? "text-emerald-400" : "text-rose-400"
                         }`}
                       >
                         Delta: {revDelta >= 0 ? "+" : ""}
@@ -323,15 +323,15 @@ export function DecisionsClient({
                       </div>
                     </div>
 
-                    <div className="border border-[#EFECE4] bg-[#FAF7F2] p-3">
-                      <div className="text-[#5C4B3E]">AVG DAILY PROFIT</div>
-                      <div className="mt-1 text-[#1C1714] tabular-nums">
+                    <div className="border border-[#262D3B] bg-[#191F29] p-3">
+                      <div className="text-[#9AA4B2]">AVG DAILY PROFIT</div>
+                      <div className="mt-1 text-[#F2ECE1] tabular-nums">
                         Before: {fmtUsd(d.before_avg_profit)} → After:{" "}
                         {fmtUsd(d.after_avg_profit)}
                       </div>
                       <div
                         className={`mt-1 font-semibold ${
-                          profitDelta >= 0 ? "text-emerald-800" : "text-red-700"
+                          profitDelta >= 0 ? "text-emerald-400" : "text-rose-400"
                         }`}
                       >
                         Delta: {profitDelta >= 0 ? "+" : ""}
@@ -339,20 +339,20 @@ export function DecisionsClient({
                       </div>
                     </div>
 
-                    <div className="border border-[#EFECE4] bg-[#FAF7F2] p-3">
-                      <div className="text-[#5C4B3E]">SISTER-BRAND SPILLOVER</div>
+                    <div className="border border-[#262D3B] bg-[#191F29] p-3">
+                      <div className="text-[#9AA4B2]">SISTER-BRAND SPILLOVER</div>
                       {d.spillovers.length === 0 ? (
-                        <div className="mt-1 text-[#5C4B3E]">Single-entity sector</div>
+                        <div className="mt-1 text-[#9AA4B2]">Single-entity sector</div>
                       ) : (
-                        <div className="mt-1 space-y-0.5">
+                        <div className="mt-1 space-y-0.5 text-[#F2ECE1]">
                           {d.spillovers.map((sp) => (
                             <div key={sp.slug} className="flex justify-between">
                               <span>{sp.slug}:</span>
                               <span
                                 className={
                                   sp.delta_pct >= 0
-                                    ? "text-emerald-800"
-                                    : "text-red-700"
+                                    ? "text-emerald-400"
+                                    : "text-rose-400"
                                 }
                               >
                                 {sp.delta_pct >= 0 ? "+" : ""}
