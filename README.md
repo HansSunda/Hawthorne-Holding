@@ -135,7 +135,40 @@ Baik di level Holding (`/`) maupun masing-masing anak perusahaan (`/brands/[slug
 
 ---
 
-## 6. Panduan Data Warehouse & 20 Star Schema CSV Exports
+## 6. Jangan Lakukan Ini (Agar Backend Tidak Bermasalah)
+
+> [!CAUTION]
+> Backend berjalan di atas **Vercel Serverless (`maxDuration = 60` detik)** dan **Neon PostgreSQL** dengan transaksi terkunci (`SELECT ... FOR UPDATE` pada `sim_global_clock`). Hindari hal-hal berikut agar tidak memicu *lock contention*, timeout, atau kerusakan integritas data:
+
+### A. Simulasi & Concurrency
+1. **Jangan menjalankan `Reset Dataset` saat `Auto-Run` aktif atau ada proses `Advance Days` berjalan.**
+   `resetHoldingDataset` melakukan `TRUNCATE TABLE ... RESTART IDENTITY CASCADE` pada 18 tabel operasional sekaligus. Selalu klik **`PAUSE ALL`** terlebih dahulu dan tunggu proses simulasi selesai agar tidak bentrok dengan lock `sim_global_clock`.
+2. **Jangan menjalankan `Advance Days` bersamaan dari banyak tab/browser atau men-spam `/api/ops/sim` dengan request paralel.**
+   Setiap simulasi mengunci `sim_global_clock (id = 1) FOR UPDATE` dengan connection pool terbatas (`max: 3` per instance serverless). Request paralel berisiko menyebabkan antrean lock, timeout 60 detik, atau kehabisan slot koneksi Neon.
+3. **Jangan menutup tab atau melakukan refresh paksa saat Custom `Advance Days` jangka panjang (`> 7` hari, misalnya `30` atau `60` hari) sedang berjalan.**
+   Frontend membagi eksekusi menjadi batch berurutan per 7 hari agar aman dari timeout. Menutup tab di tengah jalan menghentikan sisa batch (meski batch yang sudah selesai tetap tersimpan aman secara atomik).
+4. **Jangan membiarkan `Auto-Run` (terutama kecepatan `12×` / 25 detik per hari) menyala terus-menerus tanpa pengawasan.**
+   Selama halaman portal terbuka, `/api/ops/tick` terus menulis ratusan baris transaksi & jurnal setiap 25 detik sehingga cepat menghabiskan kuota compute/storage Neon. Selalu klik **`PAUSE ALL`** saat tidak sedang memantau.
+
+### B. Integritas Database & Akuntansi
+5. **Jangan mengedit angka tabel operasional (`daily_business_pnl`, `ledger_entries`, `businesses.cash_balance`, `bank_accounts`) atau mengubah definisi SQL view secara manual di Neon Console.**
+   Perubahan manual merusak invarian **`0.0000` accounting drift**, mengacaukan eliminasi inter-company `1:1`, dan berpotensi memicu error di halaman `/analytics` maupun `/ops`.
+6. **Jangan menekan tombol `RESET` sebelum mengunduh dataset CSV yang dibutuhkan.**
+   Aksi reset menghapus seluruh histori transaksi, P&L, pinjaman, dan log keputusan dari ke-9 perusahaan kembali ke **Day 0** secara permanen (hanya data akun `users` dan katalog statis yang dipertahankan).
+7. **Jangan menjalankan kueri *Cartesian join* atau full-table scan berat tanpa `LIMIT` di `/sql-lab`.**
+   Fungsi `exec_readonly_sql` membatasi eksekusi maksimal **4 detik** dan **200 baris**; kueri yang terlalu berat akan dihentikan karena timeout dan membebani CPU Neon.
+
+### C. Akses, Role & Environment
+8. **Jangan menurunkan `role` akun `admin` terakhir menjadi `manager` / `analyst` / `customer`.**
+   Tab `TEAM & ROLES` dan tombol `Reset Dataset` hanya terbuka untuk `admin`. Menurunkan satu-satunya akun `admin` akan mengunci akses pengelolaan peran dari UI.
+9. **Jangan pernah meng-commit atau membagikan `.env.local`, `.neon`, `.vercel`, atau menukar `DATABASE_URL` dengan proyek *Alder & Roast* (`coffee-shop-sim` di Supabase).**
+   Proyek ini wajib terhubung ke database **Neon PostgreSQL** miliknya sendiri agar migrasi `001..009` dan seluruh view konsolidasi tetap selaras.
+10. **Jangan mengirim parameter ekstrem di luar batas wajar langsung lewat API mentah.**
+    Gunakan batas yang sudah dikalibrasi oleh engine & UI (`price_multiplier` `0.5–2.0`, `promo` `0–50%`, `staff` `1–25`, `marketing` `0–500`, serta `days` maksimal `14` per HTTP call—atau gunakan UI stepper hingga `365` hari yang otomatis dipecah per 7 hari).
+
+---
+
+## 7. Panduan Data Warehouse & 20 Star Schema CSV Exports
 
 Seluruh dataset siap pakai untuk **Power BI, Tableau, Looker Studio, Python (pandas), atau Google Sheets** dapat diunduh langsung dari halaman `/analytics` atau melalui endpoint `/api/analytics/export?table=<nama_tabel>` (opsional tambah `&slug=<slug_brand>`):
 
@@ -148,7 +181,7 @@ Seluruh dataset siap pakai untuk **Power BI, Tableau, Looker Studio, Python (pan
 
 ---
 
-## 7. Contoh Query SQL untuk Dicoba di `/sql-lab`
+## 8. Contoh Query SQL untuk Dicoba di `/sql-lab`
 
 Salin salah satu query PostgreSQL berikut ke https://hawthorne-holding-sim.vercel.app/sql-lab:
 
@@ -216,7 +249,7 @@ ORDER BY loan_scope, risk_tier;
 
 ---
 
-## 8. Tech Stack & Pengembangan Lokal
+## 9. Tech Stack & Pengembangan Lokal
 
 - **Frontend & Serverless API:** Next.js 16 (App Router, Turbopack), React 19, TypeScript 5, Tailwind CSS v4, Lucide Icons, di-host di **Vercel**.
 - **Database & Simulation Engine:** **Neon PostgreSQL 18** (`@neondatabase/serverless` + `pg`) dengan skema migrasi `001` sampai `009`.
