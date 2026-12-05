@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Play,
+  Pause,
   FastForward,
   CheckCircle2,
   AlertTriangle,
@@ -139,7 +141,44 @@ export function BrandOpsView({
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [users, setUsers] = useState(extras.teamUsers);
+  const [isAutoRunning, setIsAutoRunning] = useState(
+    Boolean(brand.is_auto_running)
+  );
+  const [speed, setSpeed] = useState<number>(clock?.speed_multiplier ?? 1);
   const tabRailRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setIsAutoRunning(Boolean(brand.is_auto_running));
+  }, [brand.is_auto_running]);
+
+  useEffect(() => {
+    if (typeof clock?.speed_multiplier === "number") {
+      setSpeed(clock.speed_multiplier);
+    }
+  }, [clock?.speed_multiplier]);
+
+  useEffect(() => {
+    if (!isAutoRunning) return;
+    const id = setInterval(async () => {
+      try {
+        const res = await fetch("/api/ops/tick", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          ticked?: boolean;
+          result?: { toDay: number };
+        };
+        if (data.ticked) {
+          setMsg(
+            `Auto-Run simulated Day ${data.result?.toDay} for ${brand.brand_name}.`
+          );
+          router.refresh();
+        }
+      } catch {
+        // ignore polling error
+      }
+    }, 15000);
+    return () => clearInterval(id);
+  }, [isAutoRunning, brand.brand_name, router]);
 
   const canManage = user?.role === "manager" || user?.role === "admin";
   const isAdmin = user?.role === "admin";
@@ -197,6 +236,62 @@ export function BrandOpsView({
     return buckets.reverse();
   }, [pnlHistory]);
 
+  async function toggleBrandAuto() {
+    setBusy(true);
+    setMsg(null);
+    setErr(null);
+    const nextEnabled = !isAutoRunning;
+    try {
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_company_auto",
+          businessId: brand.id,
+          enabled: nextEnabled,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setErr(data.error ?? "Failed to update Auto-Run toggle.");
+        return;
+      }
+      setIsAutoRunning(nextEnabled);
+      setMsg(
+        `${brand.brand_name} Auto-Run ${nextEnabled ? "STARTED" : "PAUSED"}.`
+      );
+      router.refresh();
+    } catch {
+      setErr("Network error.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateSpeed(nextSpeed: number) {
+    setSpeed(nextSpeed);
+    setErr(null);
+    try {
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_speed",
+          speed_multiplier: nextSpeed,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setErr(data.error ?? "Failed to update speed.");
+        return;
+      }
+      setMsg(`Auto-Run cadence updated to ${nextSpeed}×.`);
+      router.refresh();
+    } catch {
+      setErr("Network error.");
+    }
+  }
+
   async function advanceDays(days: number) {
     setBusy(true);
     setMsg(null);
@@ -205,7 +300,12 @@ export function BrandOpsView({
       const res = await fetch("/api/ops/sim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "advance", days }),
+        body: JSON.stringify({
+          action: "advance",
+          days,
+          targetSlugs: isAutoRunning ? undefined : [brand.slug],
+          respectAutoToggles: isAutoRunning,
+        }),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -287,6 +387,40 @@ export function BrandOpsView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+            <button
+              type="button"
+              disabled={!canManage || busy}
+              onClick={() => void toggleBrandAuto()}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 border transition-colors disabled:opacity-50 cursor-pointer ${
+                isAutoRunning
+                  ? "bg-[#235E45] text-white border-[#235E45]"
+                  : "bg-white hover:border-black"
+              }`}
+              style={isAutoRunning ? undefined : { borderColor: theme.ink, color: theme.ink }}
+            >
+              {isAutoRunning ? (
+                <>
+                  <Pause className="w-3.5 h-3.5" /> PAUSE
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5" /> START AUTO
+                </>
+              )}
+            </button>
+            <select
+              aria-label="Simulation speed"
+              disabled={!canManage || busy}
+              value={String(speed)}
+              onChange={(e) => void updateSpeed(Number(e.target.value))}
+              className="px-2.5 py-2 bg-white border disabled:opacity-50"
+              style={{ borderColor: theme.border, color: theme.ink }}
+            >
+              <option value="1">1× (5m/day)</option>
+              <option value="4">4× (75s/day)</option>
+              <option value="12">12× (25s/day)</option>
+            </select>
+            <div className="h-6 w-px mx-0.5 hidden sm:block" style={{ backgroundColor: theme.border }} />
             <button
               type="button"
               disabled={!canManage || busy}

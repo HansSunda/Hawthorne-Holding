@@ -38,12 +38,20 @@ export interface SimulationRunResult {
 }
 
 export async function advanceHoldingSimulation(
-  requestedDays: number
+  requestedDays: number,
+  options?: { activeSlugs?: string[] }
 ): Promise<SimulationRunResult> {
   const days = Math.max(1, Math.min(30, Math.floor(requestedDays)));
   const started = Date.now();
   const pool = getPool();
   const client = await pool.connect();
+
+  const activeSet =
+    options?.activeSlugs && options.activeSlugs.length > 0
+      ? new Set(options.activeSlugs)
+      : undefined;
+  const cairnActive = !activeSet || activeSet.has("cairn-courier");
+  const bankActive = !activeSet || activeSet.has("sterling-vale");
 
   try {
     await client.query("BEGIN");
@@ -81,38 +89,80 @@ export async function advanceHoldingSimulation(
       currentDateObj = new Date(currentDateObj.getTime() + 86400000);
       const simDateStr = currentDateObj.toISOString().slice(0, 10);
 
-      // 1. F&B Sector (3 Coffee + 2 Restaurant)
-      const fnbRes = await simulateFnbDay(client, currentDay, simDateStr);
+      // 1. F&B Sector (up to 3 Coffee + 2 Restaurant)
+      const fnbRes = await simulateFnbDay(client, currentDay, simDateStr, {
+        activeSlugs: activeSet,
+        cairnActive,
+        bankActive,
+      });
 
-      // 2. Clothing Sector (2 Apparel Brands)
-      const clothRes = await simulateClothingDay(client, currentDay, simDateStr);
+      // 2. Clothing Sector (up to 2 Apparel Brands)
+      const clothRes = await simulateClothingDay(client, currentDay, simDateStr, {
+        activeSlugs: activeSet,
+        cairnActive,
+        bankActive,
+      });
 
-      // 3. Logistics Sector (Cairn Courier Co. — intercompany deliveries + 3PL + SLA impact)
+      // 3. Logistics Sector (Cairn Courier Co.)
       const allInternalDeliveries = [
         ...fnbRes.deliveries,
         ...clothRes.deliveries,
       ];
-      const logRes = await simulateLogisticsDay(
-        client,
-        currentDay,
-        simDateStr,
-        allInternalDeliveries
-      );
+      const logRes = cairnActive
+        ? await simulateLogisticsDay(
+            client,
+            currentDay,
+            simDateStr,
+            allInternalDeliveries,
+            { bankActive }
+          )
+        : {
+            totalShipments: 0,
+            internalShipments: 0,
+            externalShipments: 0,
+            lateShipments: 0,
+            onTimeRatePct: 100,
+            intercompanyRevenue: 0,
+            externalRevenue: 0,
+            netProfit: 0,
+            maxAbsDrift: 0,
+            cairnMdrLink: null,
+          };
 
-      // 4. Commercial Banking Sector (Sterling & Vale — internal MDR/treasury + external DPK/loans)
+      // 4. Commercial Banking Sector (Sterling & Vale)
       const allSubsidiaryLinks = [
         ...fnbRes.mdrLinks,
         ...clothRes.mdrLinks,
-        logRes.cairnMdrLink,
+        ...(logRes.cairnMdrLink ? [logRes.cairnMdrLink] : []),
       ];
-      const bankRes = await simulateBankingDay(
-        client,
-        currentDay,
-        simDateStr,
-        allSubsidiaryLinks
-      );
+      const bankRes = bankActive
+        ? await simulateBankingDay(
+            client,
+            currentDay,
+            simDateStr,
+            allSubsidiaryLinks
+          )
+        : {
+            mdrIncome: 0,
+            loanInterestIncome: 0,
+            originationFeeIncome: 0,
+            recoveryIncome: 0,
+            netRevenue: 0,
+            depositInterestExpense: 0,
+            loanLossProvision: 0,
+            netProfit: 0,
+            nimPct: 0,
+            ldrPct: 0,
+            nplRatioPct: 0,
+            feeIncomeSharePct: 0,
+            maxAbsDrift: 0,
+          };
 
-      brandsSimulated = fnbRes.brandsSimulated + clothRes.brandsSimulated + 2;
+      brandsSimulated =
+        fnbRes.brandsSimulated +
+        clothRes.brandsSimulated +
+        (cairnActive ? 1 : 0) +
+        (bankActive ? 1 : 0);
       totalOrders += fnbRes.totalOrders + clothRes.totalOrders;
       totalShipments += logRes.totalShipments;
       lastOnTimeRatePct = logRes.onTimeRatePct;
@@ -157,6 +207,7 @@ export async function advanceHoldingSimulation(
       SET
         current_sim_day = $1,
         sim_date = $2::date,
+        last_real_tick_at = now(),
         updated_at = now()
       WHERE id = 1
       `,

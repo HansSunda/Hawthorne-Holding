@@ -5,6 +5,7 @@ import {
   round2,
   round4,
   type DeliveryOrderLink,
+  type EngineSelectOptions,
   type SubsidiaryMdrLink,
 } from "@/lib/sim/fnbEngine";
 
@@ -54,7 +55,8 @@ const CLOTHING_INTERNAL_SHIPPING_COST = 6.5;
 export async function simulateClothingDay(
   client: PoolClient,
   simDay: number,
-  simDate: string
+  simDate: string,
+  options?: EngineSelectOptions
 ): Promise<ClothingDaySummary> {
   const rand = createPrng(20261200, simDay);
 
@@ -90,8 +92,15 @@ export async function simulateClothingDay(
   const cairnId = bizRes.rows.find((b) => b.slug === "cairn-courier")?.id ?? null;
   const bankId = bizRes.rows.find((b) => b.slug === "sterling-vale")?.id ?? null;
 
+  const cairnActive = options?.cairnActive ?? true;
+  const bankActive = options?.bankActive ?? true;
+
   const clothingBrands: ClothingBiz[] = bizRes.rows
-    .filter((b) => b.sector === "clothing")
+    .filter(
+      (b) =>
+        b.sector === "clothing" &&
+        (!options?.activeSlugs || options.activeSlugs.has(b.slug))
+    )
     .map((b) => ({
       id: b.id,
       slug: b.slug,
@@ -108,6 +117,19 @@ export async function simulateClothingDay(
       delivery_fee_charged: Number(b.delivery_fee_charged ?? 6.5),
       mdr_rate: Number(b.mdr_rate ?? 0.018),
     }));
+
+  if (clothingBrands.length === 0) {
+    return {
+      brandsSimulated: 0,
+      totalOrders: 0,
+      totalReturns: 0,
+      totalNetRevenue: 0,
+      totalNetProfit: 0,
+      maxAbsDrift: 0,
+      deliveries: [],
+      mdrLinks: [],
+    };
+  }
 
   const brandIds = clothingBrands.map((b) => b.id);
 
@@ -374,13 +396,15 @@ export async function simulateClothingDay(
       const unitPrice = round4(chosenVar.base_price * biz.price_multiplier);
       const unitCost = round4(chosenVar.unit_cost);
       const discount = round4(unitPrice * (biz.promo_discount_pct / 100));
-      const isDelivery = rand() < (macro.weather === "rainy" ? 0.84 : 0.7);
+      const isDelivery = cairnActive
+        ? rand() < (macro.weather === "rainy" ? 0.84 : 0.7)
+        : false;
       const channel = isDelivery ? "delivery" : "in_store";
       const paymentMethod = rand() < 0.72 ? "card" : "digital_wallet";
       const shippingFee = isDelivery ? round4(biz.delivery_fee_charged) : 0;
       const grossLine = round4(unitPrice + shippingFee);
       const totalPaid = round4(grossLine - discount);
-      const mdrFee = round4(totalPaid * biz.mdr_rate);
+      const mdrFee = bankActive ? round4(totalPaid * biz.mdr_rate) : 0;
 
       if (isDelivery) deliveryCount++;
 

@@ -25,7 +25,8 @@ export async function simulateLogisticsDay(
   client: PoolClient,
   simDay: number,
   simDate: string,
-  internalDeliveries: DeliveryOrderLink[]
+  internalDeliveries: DeliveryOrderLink[],
+  options?: { bankActive?: boolean }
 ): Promise<LogisticsDaySummary> {
   const rand = createPrng(20261500, simDay);
 
@@ -262,7 +263,8 @@ export async function simulateLogisticsDay(
   );
 
   // External card settlement MDR (~90% of external 3PL revenue)
-  const bankFees = round4(externalRevenue * 0.9 * mdrRate);
+  const bankActive = options?.bankActive ?? true;
+  const bankFees = bankActive ? round4(externalRevenue * 0.9 * mdrRate) : 0;
   const netRevenue = round4(intercompanyRevenue + externalRevenue);
   const baseDispatchLabor = round4(2 * 8 * hourlyWage);
   const laborCost = round4(totalDriverCost + baseDispatchLabor);

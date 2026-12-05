@@ -27,6 +27,7 @@ export interface BusinessSummary {
   opening_cash: number;
   cash_balance: number;
   credit_limit: number;
+  is_auto_running?: boolean;
 }
 
 export interface BusinessOperatingParams {
@@ -45,6 +46,9 @@ export interface HoldingClock {
   current_sim_day: number;
   sim_date: string;
   is_running: boolean;
+  speed_multiplier?: number;
+  tick_interval_minutes?: number;
+  last_real_tick_at?: string | null;
 }
 
 export interface DailyPnlRow {

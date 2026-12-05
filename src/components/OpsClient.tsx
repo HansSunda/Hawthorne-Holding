@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Play, Save, ShieldAlert, CheckCircle2 } from "lucide-react";
+import { Play, Pause, Save, ShieldAlert, CheckCircle2 } from "lucide-react";
+import { getBrandMeta } from "@/lib/brandThemes";
 import type {
   AuthUser,
   BusinessOperatingParams,
@@ -71,8 +72,51 @@ export function OpsClient({
   );
   const [advancing, setAdvancing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [autoMap, setAutoMap] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(businesses.map((b) => [b.slug, Boolean(b.is_auto_running)]))
+  );
+  const [speed, setSpeed] = useState<number>(clock?.speed_multiplier ?? 1);
+
+  useEffect(() => {
+    setAutoMap(
+      Object.fromEntries(businesses.map((b) => [b.slug, Boolean(b.is_auto_running)]))
+    );
+  }, [businesses]);
+
+  useEffect(() => {
+    if (typeof clock?.speed_multiplier === "number") {
+      setSpeed(clock.speed_multiplier);
+    }
+  }, [clock?.speed_multiplier]);
+
+  const runningCount = Object.values(autoMap).filter(Boolean).length;
+
+  useEffect(() => {
+    if (runningCount === 0) return;
+    const id = setInterval(async () => {
+      try {
+        const res = await fetch("/api/ops/tick", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          ticked?: boolean;
+          result?: { toDay: number; brandsSimulated: number };
+        };
+        if (data.ticked) {
+          setFeedback(
+            `Auto-ticked Day ${data.result?.toDay} across ${data.result?.brandsSimulated} active entities.`
+          );
+          router.refresh();
+        }
+      } catch {
+        // ignore transient polling error
+      }
+    }, 15000);
+    return () => clearInterval(id);
+  }, [runningCount, router]);
 
   const selectedBiz =
     businesses.find((b) => b.slug === selectedSlug) ?? businesses[0];
@@ -108,6 +152,90 @@ export function OpsClient({
     setError(null);
   }
 
+  async function handleToggleCompanyAuto(biz: BusinessSummary, nextEnabled: boolean) {
+    setTogglingSlug(biz.slug);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_company_auto",
+          businessId: biz.id,
+          enabled: nextEnabled,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        runningSlugs?: string[];
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to update company auto-run toggle.");
+        return;
+      }
+      setAutoMap((prev) => ({ ...prev, [biz.slug]: nextEnabled }));
+      setFeedback(
+        `${biz.brand_name} Auto-Run ${nextEnabled ? "ENABLED" : "PAUSED"} (${data.runningSlugs?.length ?? 0}/9 running).`
+      );
+      router.refresh();
+    } catch {
+      setError("Network error while toggling auto-run.");
+    } finally {
+      setTogglingSlug(null);
+    }
+  }
+
+  async function handleToggleAllAuto(nextEnabled: boolean) {
+    setTogglingSlug("ALL");
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_all_auto", enabled: nextEnabled }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to toggle all subsidiaries.");
+        return;
+      }
+      setAutoMap(Object.fromEntries(businesses.map((b) => [b.slug, nextEnabled])));
+      setFeedback(
+        nextEnabled
+          ? "All 9 subsidiaries Auto-Run ENABLED."
+          : "All 9 subsidiaries PAUSED."
+      );
+      router.refresh();
+    } catch {
+      setError("Network error while toggling all auto-run switches.");
+    } finally {
+      setTogglingSlug(null);
+    }
+  }
+
+  async function handleSpeedChange(nextSpeed: number) {
+    setSpeed(nextSpeed);
+    setError(null);
+    try {
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_speed", speed_multiplier: nextSpeed }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to update simulation speed.");
+        return;
+      }
+      setFeedback(`Auto-Run cadence set to ${nextSpeed}×.`);
+      router.refresh();
+    } catch {
+      setError("Network error while updating speed.");
+    }
+  }
+
   async function handleAdvance(days: number) {
     setAdvancing(true);
     setFeedback(null);
@@ -116,7 +244,11 @@ export function OpsClient({
       const res = await fetch("/api/ops/sim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "advance", days }),
+        body: JSON.stringify({
+          action: "advance",
+          days,
+          respectAutoToggles: true,
+        }),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -203,6 +335,38 @@ export function OpsClient({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={!canManage || togglingSlug !== null}
+            onClick={() => void handleToggleAllAuto(runningCount === 0)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono uppercase tracking-wider border transition-colors disabled:opacity-50 cursor-pointer ${
+              runningCount > 0
+                ? "bg-[#235E45] text-white border-[#235E45]"
+                : "bg-white text-[#1C1714] border-[#1C1714] hover:bg-[#EFECE4]"
+            }`}
+          >
+            {runningCount > 0 ? (
+              <>
+                <Pause className="w-3.5 h-3.5" /> Pause All ({runningCount}/9)
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5" /> Start Auto All
+              </>
+            )}
+          </button>
+          <select
+            aria-label="Holding auto-run speed"
+            disabled={!canManage}
+            value={String(speed)}
+            onChange={(e) => void handleSpeedChange(Number(e.target.value))}
+            className="px-2.5 py-2 text-xs font-mono bg-white border border-[#E2DACD] text-[#1C1714] disabled:opacity-50"
+          >
+            <option value="1">1× (5m/day)</option>
+            <option value="4">4× (75s/day)</option>
+            <option value="12">12× (25s/day)</option>
+          </select>
+          <div className="h-6 w-px bg-[#E2DACD] mx-1 hidden sm:block" />
+          <button
+            type="button"
             disabled={!canManage || advancing}
             onClick={() => void handleAdvance(1)}
             className="inline-flex items-center gap-2 px-4 py-2 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-wider hover:bg-[#332A24] disabled:opacity-50 cursor-pointer"
@@ -219,6 +383,94 @@ export function OpsClient({
             <Play className="w-3.5 h-3.5" />
             Advance +7 Days
           </button>
+        </div>
+      </section>
+
+      {/* 9-Company Auto-Run Matrix */}
+      <section className="border border-[#E2DACD] bg-white p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-serif text-xl text-[#1C1714]">
+              Subsidiary Auto-Run Toggles ({runningCount}/9 Active)
+            </h2>
+            <p className="text-xs text-[#5C4B3E]">
+              Alder-style tick-on-visit engine: active entities advance together every{" "}
+              {speed === 12 ? "25s" : speed === 4 ? "75s" : "5m"} while any portal page is open.
+              Pausing Cairn Courier or Sterling &amp; Vale safely switches stores to walk-in / direct settlement (0.0000 drift).
+            </p>
+          </div>
+          <div className="flex items-center gap-2 font-mono text-[11px]">
+            <button
+              type="button"
+              disabled={!canManage || togglingSlug !== null}
+              onClick={() => void handleToggleAllAuto(true)}
+              className="px-2.5 py-1 border border-[#235E45] text-[#235E45] hover:bg-[#235E45]/10 disabled:opacity-50 cursor-pointer"
+            >
+              ENABLE ALL 9
+            </button>
+            <button
+              type="button"
+              disabled={!canManage || togglingSlug !== null}
+              onClick={() => void handleToggleAllAuto(false)}
+              className="px-2.5 py-1 border border-[#E2DACD] text-[#5C4B3E] hover:border-[#1C1714] disabled:opacity-50 cursor-pointer"
+            >
+              PAUSE ALL
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {businesses.map((b) => {
+            const meta = getBrandMeta(b.slug);
+            const on = Boolean(autoMap[b.slug]);
+            const isBusy = togglingSlug === b.slug || togglingSlug === "ALL";
+            return (
+              <div
+                key={b.id}
+                className="border border-[#E2DACD] bg-[#F7F4EE]/60 p-3.5 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: meta?.accent ?? "#B45F24" }}
+                    />
+                    <span className="font-medium text-sm text-[#1C1714] truncate">
+                      {b.brand_name}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2 text-[11px] font-mono text-[#5C4B3E]">
+                    <span className="uppercase">{b.sector}</span>
+                    <span>·</span>
+                    <span>D{String(b.current_sim_day).padStart(3, "0")}</span>
+                    <span>·</span>
+                    <Link
+                      href={`/brands/${b.slug}/ops`}
+                      className="underline hover:text-[#1C1714]"
+                    >
+                      Ops →
+                    </Link>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={`Toggle auto-run for ${b.brand_name}`}
+                  disabled={!canManage || isBusy}
+                  onClick={() => void handleToggleCompanyAuto(b, !on)}
+                  className={`shrink-0 px-3 py-1.5 text-[11px] font-mono uppercase tracking-wider border transition-colors disabled:opacity-50 cursor-pointer ${
+                    on
+                      ? "bg-[#235E45] text-white border-[#235E45]"
+                      : "bg-white text-[#5C4B3E] border-[#E2DACD] hover:border-[#1C1714]"
+                  }`}
+                >
+                  {on ? "AUTO ON" : "PAUSED"}
+                </button>
+              </div>
+            );
+          })}
         </div>
       </section>
 

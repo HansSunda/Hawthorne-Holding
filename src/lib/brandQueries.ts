@@ -27,12 +27,13 @@ export async function loadBrandBaseContext(
 ): Promise<BrandBaseContext> {
   const sql = getSql();
   const [clockRows, allBizRows] = await Promise.all([
-    sql`SELECT current_sim_day, sim_date::text AS sim_date, is_running FROM sim_global_clock WHERE id = 1 LIMIT 1`,
+    sql`SELECT current_sim_day, sim_date::text AS sim_date, is_running, speed_multiplier::float8 AS speed_multiplier, tick_interval_minutes::float8 AS tick_interval_minutes, last_real_tick_at::text AS last_real_tick_at FROM sim_global_clock WHERE id = 1 LIMIT 1`,
     sql`
       SELECT
         id, slug, brand_name, sector, sub_sector, tagline, status,
         current_sim_day, opening_cash::float8 AS opening_cash,
-        cash_balance::float8 AS cash_balance, credit_limit::float8 AS credit_limit
+        cash_balance::float8 AS cash_balance, credit_limit::float8 AS credit_limit,
+        is_auto_running
       FROM businesses
       ORDER BY id ASC
     `,

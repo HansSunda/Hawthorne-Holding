@@ -151,10 +151,17 @@ const DELIVERY_SHARE_BY_SLUG: Record<string, number> = {
 
 const DELIVERY_INTERNAL_COST = 3.85;
 
+export interface EngineSelectOptions {
+  activeSlugs?: Set<string>;
+  cairnActive?: boolean;
+  bankActive?: boolean;
+}
+
 export async function simulateFnbDay(
   client: PoolClient,
   simDay: number,
-  simDate: string
+  simDate: string,
+  options?: EngineSelectOptions
 ): Promise<FnbDaySummary> {
   const rand = createPrng(20260900, simDay);
 
@@ -208,8 +215,15 @@ export async function simulateFnbDay(
   const cairnId = cairnBiz?.id ?? null;
   const bankId = bankBiz?.id ?? null;
 
+  const cairnActive = options?.cairnActive ?? true;
+  const bankActive = options?.bankActive ?? true;
+
   const fnbBusinesses: SimBusiness[] = allBizRes.rows
-    .filter((b) => b.sector === "coffee" || b.sector === "restaurant")
+    .filter(
+      (b) =>
+        (b.sector === "coffee" || b.sector === "restaurant") &&
+        (!options?.activeSlugs || options.activeSlugs.has(b.slug))
+    )
     .map((b) => ({
       id: b.id,
       slug: b.slug,
@@ -232,6 +246,20 @@ export async function simulateFnbDay(
       delivery_fee_charged: Number(b.delivery_fee_charged ?? 4.5),
       mdr_rate: Number(b.mdr_rate ?? 0.018),
     }));
+
+  if (fnbBusinesses.length === 0) {
+    return {
+      simDay,
+      simDate,
+      brandsSimulated: 0,
+      totalOrders: 0,
+      totalNetRevenue: 0,
+      totalNetProfit: 0,
+      maxAbsDrift: 0,
+      deliveries: [],
+      mdrLinks: [],
+    };
+  }
 
   const fnbIds = fnbBusinesses.map((b) => b.id);
 
@@ -693,7 +721,7 @@ export async function simulateFnbDay(
             (0.75 + cust.delivery_preference * 0.5) *
             weatherDelivMult
         );
-        const isDelivery = rand() < delivProb;
+        const isDelivery = cairnActive ? rand() < delivProb : false;
         const channel = isDelivery
           ? "delivery"
           : biz.sector === "restaurant"
@@ -713,7 +741,9 @@ export async function simulateFnbDay(
         const grossLine = round4(orderSubtotal + shippingFee);
         const totalPaid = round4(grossLine - orderDiscount);
         const mdrFee =
-          paymentMethod !== "cash" ? round4(totalPaid * biz.mdr_rate) : 0;
+          bankActive && paymentMethod !== "cash"
+            ? round4(totalPaid * biz.mdr_rate)
+            : 0;
         const satisfactionScore = round2(
           Math.max(1.5, Math.min(5.0, 4.75 - Math.max(0, avgWaitMin - 5) * 0.14 + (rand() - 0.5) * 0.35))
         );

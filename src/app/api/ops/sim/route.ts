@@ -18,12 +18,13 @@ export async function GET() {
       fleetRows,
       bankRatioRows,
     ] = await Promise.all([
-      sql`SELECT current_sim_day, sim_date::text AS sim_date, is_running FROM sim_global_clock WHERE id = 1 LIMIT 1`,
+      sql`SELECT current_sim_day, sim_date::text AS sim_date, is_running, speed_multiplier::float8 AS speed_multiplier, tick_interval_minutes::float8 AS tick_interval_minutes, last_real_tick_at::text AS last_real_tick_at FROM sim_global_clock WHERE id = 1 LIMIT 1`,
       sql`
         SELECT
           id, slug, brand_name, sector, sub_sector, tagline, status,
           current_sim_day, opening_cash::float8 AS opening_cash,
-          cash_balance::float8 AS cash_balance, credit_limit::float8 AS credit_limit
+          cash_balance::float8 AS cash_balance, credit_limit::float8 AS credit_limit,
+          is_auto_running
         FROM businesses
         ORDER BY id ASC
       `,
@@ -141,9 +142,19 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
-      action?: "advance" | "update_params";
+      action?:
+        | "advance"
+        | "update_params"
+        | "set_company_auto"
+        | "set_all_auto"
+        | "set_speed";
       days?: number;
+      targetSlugs?: string[];
+      respectAutoToggles?: boolean;
       businessId?: number;
+      slug?: string;
+      enabled?: boolean;
+      speed_multiplier?: number;
       price_multiplier?: number;
       promo_discount_pct?: number;
       staff_per_shift?: number;
@@ -153,8 +164,116 @@ export async function POST(req: NextRequest) {
 
     if (body.action === "advance") {
       const days = Math.max(1, Math.min(14, Number(body.days ?? 1)));
-      const result = await advanceHoldingSimulation(days);
+      let activeSlugs: string[] | undefined =
+        Array.isArray(body.targetSlugs) && body.targetSlugs.length > 0
+          ? body.targetSlugs.filter((s) => typeof s === "string" && s.length > 0)
+          : undefined;
+
+      if (!activeSlugs && body.respectAutoToggles) {
+        const sql = getSql();
+        const activeRows = await sql`
+          SELECT slug FROM businesses WHERE is_auto_running = true ORDER BY id ASC
+        `;
+        const slugs = (activeRows as Array<{ slug: string }>).map((r) => r.slug);
+        if (slugs.length > 0) {
+          activeSlugs = slugs;
+        }
+      }
+
+      const result = await advanceHoldingSimulation(days, { activeSlugs });
       return NextResponse.json({ ok: true, result });
+    }
+
+    if (body.action === "set_company_auto") {
+      const sql = getSql();
+      const enabled = Boolean(body.enabled);
+      if (body.businessId) {
+        await sql`
+          UPDATE businesses SET is_auto_running = ${enabled} WHERE id = ${Number(body.businessId)}
+        `;
+      } else if (body.slug) {
+        await sql`
+          UPDATE businesses SET is_auto_running = ${enabled} WHERE slug = ${String(body.slug)}
+        `;
+      } else {
+        return NextResponse.json(
+          { error: "Missing businessId or slug." },
+          { status: 400 }
+        );
+      }
+
+      const activeRows = await sql`
+        SELECT slug FROM businesses WHERE is_auto_running = true ORDER BY id ASC
+      `;
+      const runningSlugs = (activeRows as Array<{ slug: string }>).map((r) => r.slug);
+      const anyRunning = runningSlugs.length > 0;
+
+      const clockRows = await sql`
+        UPDATE sim_global_clock
+        SET
+          is_running = ${anyRunning},
+          last_real_tick_at = CASE
+            WHEN ${anyRunning} AND is_running = false THEN now()
+            WHEN ${anyRunning} AND last_real_tick_at IS NULL THEN now()
+            ELSE last_real_tick_at
+          END,
+          updated_at = now()
+        WHERE id = 1
+        RETURNING current_sim_day, sim_date::text AS sim_date, is_running,
+          speed_multiplier::float8 AS speed_multiplier,
+          tick_interval_minutes::float8 AS tick_interval_minutes,
+          last_real_tick_at::text AS last_real_tick_at
+      `;
+
+      return NextResponse.json({
+        ok: true,
+        clock: clockRows[0] ?? null,
+        runningSlugs,
+      });
+    }
+
+    if (body.action === "set_all_auto") {
+      const sql = getSql();
+      const enabled = Boolean(body.enabled);
+      await sql`UPDATE businesses SET is_auto_running = ${enabled}`;
+      const clockRows = await sql`
+        UPDATE sim_global_clock
+        SET
+          is_running = ${enabled},
+          last_real_tick_at = CASE WHEN ${enabled} THEN now() ELSE last_real_tick_at END,
+          updated_at = now()
+        WHERE id = 1
+        RETURNING current_sim_day, sim_date::text AS sim_date, is_running,
+          speed_multiplier::float8 AS speed_multiplier,
+          tick_interval_minutes::float8 AS tick_interval_minutes,
+          last_real_tick_at::text AS last_real_tick_at
+      `;
+      const activeRows = enabled
+        ? await sql`SELECT slug FROM businesses ORDER BY id ASC`
+        : [];
+      const runningSlugs = (activeRows as Array<{ slug: string }>).map((r) => r.slug);
+
+      return NextResponse.json({
+        ok: true,
+        clock: clockRows[0] ?? null,
+        runningSlugs,
+      });
+    }
+
+    if (body.action === "set_speed") {
+      const sql = getSql();
+      const raw = Number(body.speed_multiplier ?? 1);
+      const speed = raw === 4 || raw === 12 ? raw : 1;
+      const clockRows = await sql`
+        UPDATE sim_global_clock
+        SET speed_multiplier = ${speed}, updated_at = now()
+        WHERE id = 1
+        RETURNING current_sim_day, sim_date::text AS sim_date, is_running,
+          speed_multiplier::float8 AS speed_multiplier,
+          tick_interval_minutes::float8 AS tick_interval_minutes,
+          last_real_tick_at::text AS last_real_tick_at
+      `;
+      return NextResponse.json({ ok: true, clock: clockRows[0] ?? null });
     }
 
     if (body.action === "update_params") {
