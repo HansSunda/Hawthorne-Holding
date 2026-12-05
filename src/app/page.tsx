@@ -190,6 +190,12 @@ export default async function HomePage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Link
+                href="/live-floor"
+                className="px-4 py-2 border border-[#B45F24] text-[#B45F24] bg-[#FAF5F0] text-xs font-mono uppercase tracking-wider hover:bg-[#B45F24] hover:text-white transition-colors"
+              >
+                Live Floor (9 Twins)
+              </Link>
+              <Link
                 href="/ops"
                 className="px-4 py-2 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-wider hover:bg-[#332A24]"
               >

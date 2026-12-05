@@ -9,6 +9,7 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  MonitorPlay,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
@@ -68,6 +69,7 @@ export function AppShell({
       ]
     : [
         { href: "/", label: "Holding" },
+        { href: "/live-floor", label: "Live Floor" },
         { href: "/ops", label: "Operations" },
         { href: "/decisions", label: "Decisions" },
         { href: "/analytics", label: "Analytics" },
@@ -92,19 +94,34 @@ export function AppShell({
           <div className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#7D6C5D]">
             HOLDING GROUP
           </div>
-          <Link
-            href="/"
-            onClick={onNavigate}
-            tabIndex={hidden ? -1 : undefined}
-            className={`flex items-center gap-2.5 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
-              !activeBrandSlug
-                ? "bg-[#1C1714] text-[#F7F4EE]"
-                : "text-[#3D3128] hover:bg-black/5"
-            }`}
-          >
-            <BrandLogo slug="holding" size={22} className="shrink-0" />
-            <span className="truncate">Hawthorne Command Center</span>
-          </Link>
+          <div className="space-y-0.5">
+            <Link
+              href="/"
+              onClick={onNavigate}
+              tabIndex={hidden ? -1 : undefined}
+              className={`flex items-center gap-2.5 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
+                !activeBrandSlug && !pathname.startsWith("/live-floor")
+                  ? "bg-[#1C1714] text-[#F7F4EE]"
+                  : "text-[#3D3128] hover:bg-black/5"
+              }`}
+            >
+              <BrandLogo slug="holding" size={22} className="shrink-0" />
+              <span className="truncate">Hawthorne Command Center</span>
+            </Link>
+            <Link
+              href="/live-floor"
+              onClick={onNavigate}
+              tabIndex={hidden ? -1 : undefined}
+              className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors ${
+                !activeBrandSlug && pathname.startsWith("/live-floor")
+                  ? "bg-[#1C1714] text-[#F7F4EE]"
+                  : "text-[#3D3128] hover:bg-black/5"
+              }`}
+            >
+              <MonitorPlay className="w-4 h-4 shrink-0 ml-0.5" />
+              <span className="truncate">Live Floor (9 Twins)</span>
+            </Link>
+          </div>
         </div>
 
         {SECTOR_GROUPS.map((group) => {

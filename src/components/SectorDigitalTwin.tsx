@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   Sparkles,
   ArrowRight,
+  Maximize2,
 } from "lucide-react";
 import type { BrandTheme } from "@/lib/brandThemes";
 import type { LiveEventRow, StockHealthItem } from "@/lib/brandQueries";
@@ -34,6 +35,11 @@ interface SectorDigitalTwinProps {
   events: LiveEventRow[];
   stockItems: StockHealthItem[];
   manualOrderSignal?: ManualOrderVisual | null;
+  compact?: boolean;
+  externalPlaying?: boolean;
+  externalSpeed?: 1 | 2;
+  externalReplayVersion?: number;
+  onExpandSpotlight?: () => void;
 }
 
 interface StreamLogEntry {
@@ -165,21 +171,35 @@ export function SectorDigitalTwin({
   events,
   stockItems,
   manualOrderSignal,
+  compact = false,
+  externalPlaying,
+  externalSpeed,
+  externalReplayVersion,
+  onExpandSpotlight,
 }: SectorDigitalTwinProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [speedMult, setSpeedMult] = useState<1 | 2>(1);
   const [replayVersion, setReplayVersion] = useState(0);
   const [playedCount, setPlayedCount] = useState(0);
   const [streamLog, setStreamLog] = useState<StreamLogEntry[]>([]);
+  const [latestEventText, setLatestEventText] = useState<string>("");
   const [inspectorText, setInspectorText] = useState<string>(
     `Click any agent, desk, or status bar below to inspect ${brandName} Day ${simDay} activity`
   );
 
-  const isPlayingRef = useRef(isPlaying);
-  isPlayingRef.current = isPlaying;
-  const speedRef = useRef(speedMult);
-  speedRef.current = speedMult;
+  const effectivePlaying = externalPlaying ?? isPlaying;
+  const effectiveSpeed = externalSpeed ?? speedMult;
+  const effectiveReplay = replayVersion + (externalReplayVersion ?? 0);
+
+  const isPlayingRef = useRef(effectivePlaying);
+  isPlayingRef.current = effectivePlaying;
+  const speedRef = useRef(effectiveSpeed);
+  speedRef.current = effectiveSpeed;
+  const compactRef = useRef(compact);
+  compactRef.current = compact;
+  const isVisibleRef = useRef(true);
   const themeRef = useRef(theme);
   themeRef.current = theme;
   const sectorRef = useRef(sector);
@@ -289,6 +309,7 @@ export function SectorDigitalTwin({
       life: 95,
     });
 
+    setLatestEventText(`${timeText} · ${ev.label} · ${ev.detail} · ${fmtUsd(ev.amount)}`);
     setStreamLog((prev) => {
       const next: StreamLogEntry[] = [
         {
@@ -302,6 +323,25 @@ export function SectorDigitalTwin({
       return next.slice(0, 12);
     });
   }
+
+  // Pause offscreen compact canvases to keep multi-twin wall silky smooth
+  useEffect(() => {
+    if (!compact || !containerRef.current || typeof IntersectionObserver === "undefined") {
+      isVisibleRef.current = true;
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          isVisibleRef.current = entry.isIntersecting;
+        }
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [compact]);
 
   // Reset timeline on slug/day/replay
   useEffect(() => {
@@ -336,6 +376,7 @@ export function SectorDigitalTwin({
     ];
     setPlayedCount(0);
     setStreamLog([]);
+    setLatestEventText("");
     setInspectorText(
       `Click any character, desk, or stock meter below to inspect ${brandName} Day ${simDay}`
     );
@@ -363,7 +404,7 @@ export function SectorDigitalTwin({
         dotColor: ev.is_alert ? "#EF4444" : "#22C55E",
       });
     });
-  }, [slug, simDay, replayVersion, sector, theme.accent, theme.counterMain, brandName]);
+  }, [slug, simDay, effectiveReplay, sector, theme.accent, theme.counterMain, brandName]);
 
   // Immediate spawn on storefront checkout
   useEffect(() => {
@@ -399,7 +440,8 @@ export function SectorDigitalTwin({
     if (!ctx) return;
 
     const syncDpr = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const maxDpr = compactRef.current ? 1.5 : 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const w = Math.round(LOGICAL_W * dpr);
       const h = Math.round(LOGICAL_H * dpr);
       if (canvas.width !== w || canvas.height !== h) {
@@ -746,9 +788,18 @@ export function SectorDigitalTwin({
     };
 
     let rafId = 0;
-    const loop = () => {
-      stepSimulation();
-      drawScene();
+    let lastFrameMs = 0;
+    const loop = (now: number) => {
+      if (compactRef.current) {
+        if (isVisibleRef.current && now - lastFrameMs >= 32) {
+          lastFrameMs = now;
+          stepSimulation();
+          drawScene();
+        }
+      } else {
+        stepSimulation();
+        drawScene();
+      }
       rafId = window.requestAnimationFrame(loop);
     };
     rafId = window.requestAnimationFrame(loop);
@@ -797,6 +848,77 @@ export function SectorDigitalTwin({
   };
 
   const lowCount = stockItems.filter((i) => i.is_low).length;
+
+  if (compact) {
+    return (
+      <div
+        ref={containerRef}
+        className="flex flex-col border rounded-sm overflow-hidden"
+        style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+      >
+        <div
+          className="px-3 py-1.5 border-b flex items-center justify-between gap-2 text-[11px] font-mono"
+          style={{ backgroundColor: theme.surfaceMuted, borderColor: theme.border }}
+        >
+          <span className="inline-flex items-center gap-1.5 uppercase tracking-wider font-semibold text-[#235E45] truncate">
+            <span
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                isRunning || effectivePlaying ? "bg-[#235E45] animate-pulse" : ""
+              }`}
+              style={
+                !(isRunning || effectivePlaying)
+                  ? { backgroundColor: theme.accent }
+                  : undefined
+              }
+            />
+            {theme.storefrontTabLabel} · D{simDay}
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span style={{ color: theme.muted }} className="tabular-nums">
+              {playedCount}/{orderedEvents.length}
+            </span>
+            {onExpandSpotlight && (
+              <button
+                type="button"
+                onClick={onExpandSpotlight}
+                title={`Focus ${brandName} in Spotlight`}
+                aria-label={`Focus ${brandName} in Spotlight`}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 border bg-white hover:border-black cursor-pointer"
+                style={{ borderColor: theme.border, color: theme.ink }}
+              >
+                <Maximize2 className="w-2.5 h-2.5" />
+                Focus
+              </button>
+            )}
+          </div>
+        </div>
+
+        <canvas
+          ref={canvasRef}
+          onClick={handleCanvasClick}
+          className="w-full aspect-video block cursor-pointer"
+        />
+
+        <div
+          className="px-3 py-1.5 border-t flex items-center justify-between gap-2 text-[11px] font-mono"
+          style={{
+            backgroundColor: theme.surfaceMuted,
+            borderColor: theme.border,
+            color: theme.muted,
+          }}
+        >
+          <span className="truncate">
+            {latestEventText || inspectorText}
+          </span>
+          {lowCount > 0 && (
+            <span className="shrink-0 text-[#B5382A] font-semibold">
+              {lowCount} Alert
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-7 grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
