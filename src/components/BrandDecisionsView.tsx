@@ -335,137 +335,144 @@ export function BrandDecisionsView({
     staffCount * hourlyWage * 8 + dailyRent + mktBudget;
 
   return (
-    <div className="space-y-6 pb-12" style={{ color: theme.ink }}>
-      {/* Top Executive Band */}
-      <div
-        className="rounded-sm border p-6"
-        style={{ background: theme.surface, borderColor: theme.border }}
-      >
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-mono uppercase tracking-[0.14em]" style={{ color: theme.muted }}>
-              MANAGEMENT EXPERIMENTATION LAB · {brand.brand_name.toUpperCase()} ·{" "}
-              {clock?.sim_date ?? `DAY ${clock?.current_sim_day ?? 0}`}
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-serif tracking-tight" style={{ color: theme.ink }}>
-              Management Decisions & Causal Impact
-            </h1>
-            <p className="text-sm max-w-3xl leading-relaxed" style={{ color: theme.muted }}>
-              {copy.subtitle}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleAdvance(1)}
-              disabled={!canManage || advancing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition disabled:opacity-50"
-              style={{
-                background: theme.surfaceMuted,
-                borderColor: theme.border,
-                color: theme.ink,
-              }}
-            >
-              <FastForward className="w-3.5 h-3.5" />
-              +1 DAY
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAdvance(7)}
-              disabled={!canManage || advancing}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
-              style={{ background: theme.ink }}
-            >
-              +7 DAYS (MEASURE IMPACT)
-            </button>
-            <Link
-              href={`/brands/${brand.slug}/analytics`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition"
-              style={{
-                background: theme.surface,
-                borderColor: theme.border,
-                color: theme.ink,
-              }}
-            >
-              ANALYTICS →
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Feedback Banners */}
-      {!canManage && (
-        <div
-          className="rounded-sm border p-3.5 flex items-center gap-2.5 text-xs"
-          style={{
-            background: theme.surfaceMuted,
-            borderColor: theme.border,
-            color: theme.muted,
-          }}
-        >
-          <ShieldAlert className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
-          <span>
-            Signed in as <strong>{user?.role ?? "Guest"}</strong>. Sign in as a{" "}
-            <strong style={{ color: theme.ink }}>Manager</strong> or{" "}
-            <strong style={{ color: theme.ink }}>Admin</strong> to apply catalog, pricing, inventory, or staffing changes.
-          </span>
-        </div>
-      )}
-
-      {err && (
-        <div className="rounded-sm border border-red-300 bg-red-50 text-red-800 px-4 py-3 text-xs font-mono">
-          {err}
-        </div>
-      )}
-      {msg && (
-        <div className="rounded-sm border border-emerald-300 bg-emerald-50 text-emerald-900 px-4 py-3 text-xs font-mono">
-          {msg}
-        </div>
-      )}
-
-      {/* Executive Controls Card (4 Alder-Style Tabs) */}
+    <div style={{ color: theme.ink }}>
+      {/* Full-Width Top Executive Band (Matches Alder & Roast) */}
       <section
-        className="rounded-sm border p-6 space-y-6"
-        style={{ background: theme.surface, borderColor: theme.border }}
+        className="border-b"
+        style={{ backgroundColor: theme.headerBg, borderColor: theme.border }}
       >
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4" style={{ borderColor: theme.border }}>
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4" style={{ color: theme.accent }} />
-            <h2 className="text-base font-serif tracking-tight" style={{ color: theme.ink }}>
-              Executive Controls
-            </h2>
-          </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-mono uppercase tracking-[0.14em]" style={{ color: theme.muted }}>
+                MANAGEMENT EXPERIMENTATION LAB · {brand.brand_name.toUpperCase()} ·{" "}
+                {clock?.sim_date ?? `DAY ${clock?.current_sim_day ?? 0}`}
+              </div>
+              <h1 className="text-3xl font-serif tracking-tight" style={{ color: theme.ink }}>
+                Management Decisions & Causal Impact
+              </h1>
+              <p className="text-sm max-w-3xl leading-relaxed" style={{ color: theme.muted }}>
+                {copy.subtitle}
+              </p>
+            </div>
 
-          <div className="flex flex-wrap gap-2">
-            {(["pricing", "inventory", "marketing", "operations"] as ControlTab[]).map((tab) => {
-              const active = activeTab === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActiveTab(tab)}
-                  className="px-3.5 py-2 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition"
-                  style={{
-                    background: active ? theme.ink : theme.surfaceMuted,
-                    borderColor: active ? theme.ink : theme.border,
-                    color: active ? "#FFFFFF" : theme.ink,
-                  }}
-                >
-                  {copy.tabs[tab]}
-                </button>
-              );
-            })}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleAdvance(1)}
+                disabled={!canManage || advancing}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition disabled:opacity-50"
+                style={{
+                  background: theme.surface,
+                  borderColor: theme.ink,
+                  color: theme.ink,
+                }}
+              >
+                <FastForward className="w-3.5 h-3.5" />
+                +1 DAY
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAdvance(7)}
+                disabled={!canManage || advancing}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                style={{ background: theme.ink }}
+              >
+                +7 DAYS (MEASURE IMPACT)
+              </button>
+              <Link
+                href={`/brands/${brand.slug}/analytics`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition"
+                style={{
+                  background: theme.surface,
+                  borderColor: theme.border,
+                  color: theme.muted,
+                }}
+              >
+                ANALYTICS →
+              </Link>
+            </div>
           </div>
         </div>
+      </section>
 
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {/* Feedback Banners */}
+        {!canManage && (
+          <div
+            className="rounded-sm border p-3.5 flex items-center gap-2.5 text-xs"
+            style={{
+              background: theme.surfaceMuted,
+              borderColor: theme.border,
+              color: theme.muted,
+            }}
+          >
+            <ShieldAlert className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
+            <span>
+              Signed in as <strong>{user?.role ?? "Guest"}</strong>. Sign in as a{" "}
+              <strong style={{ color: theme.ink }}>Manager</strong> or{" "}
+              <strong style={{ color: theme.ink }}>Admin</strong> to apply catalog, pricing, inventory, or staffing changes.
+            </span>
+          </div>
+        )}
+
+        {err && (
+          <div className="rounded-sm border border-red-300 bg-red-50 text-red-800 px-4 py-3 text-xs font-mono">
+            {err}
+          </div>
+        )}
+        {msg && (
+          <div className="rounded-sm border border-emerald-300 bg-emerald-50 text-emerald-900 px-4 py-3 text-xs font-mono">
+            {msg}
+          </div>
+        )}
+
+        {/* Executive Controls Card (4 Alder-Style Tabs) */}
+        <section
+          className="rounded-sm border overflow-hidden"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
+          <div
+            className="px-5 py-3.5 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-3"
+            style={{ backgroundColor: theme.surfaceMuted, borderColor: theme.border }}
+          >
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4" style={{ color: theme.accent }} />
+              <h2 className="text-lg font-serif tracking-tight" style={{ color: theme.ink }}>
+                Executive Controls
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {(["pricing", "inventory", "marketing", "operations"] as ControlTab[]).map((tab) => {
+                const active = activeTab === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setActiveTab(tab)}
+                    className="px-3 py-1.5 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition"
+                    style={{
+                      background: active ? theme.ink : theme.surface,
+                      borderColor: active ? theme.ink : theme.border,
+                      color: active ? "#FFFFFF" : theme.muted,
+                    }}
+                  >
+                    {copy.tabs[tab]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="p-6">
         {/* TAB 1: PRICING & CATALOG */}
         {activeTab === "pricing" && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Left: Adjust Price & Product Status */}
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-serif" style={{ color: theme.ink }}>
+              <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: theme.border }}>
+                <h3 className="text-lg font-serif" style={{ color: theme.ink }}>
                   Adjust Price & Item Status
                 </h3>
                 <span className="text-[11px] font-mono uppercase tracking-wider" style={{ color: theme.muted }}>
@@ -601,8 +608,8 @@ export function BrandDecisionsView({
             </div>
 
             {/* Right: Introduce New Catalog Product / Service */}
-            <div className="space-y-4 border-t lg:border-t-0 lg:border-l pt-6 lg:pt-0 lg:pl-8" style={{ borderColor: theme.border }}>
-              <h3 className="text-base font-serif flex items-center gap-2" style={{ color: theme.ink }}>
+            <div className="space-y-4">
+              <h3 className="text-lg font-serif flex items-center gap-2 border-b pb-2" style={{ color: theme.ink, borderColor: theme.border }}>
                 <Plus className="w-4 h-4" style={{ color: theme.accent }} />
                 Introduce New {copy.itemNoun}
               </h3>
@@ -1650,37 +1657,42 @@ export function BrandDecisionsView({
             </div>
           </div>
         )}
-      </section>
+          </div>
+        </section>
 
-      {/* Decision Audit Log & 7-Day Before / After Impact */}
-      <section
-        className="rounded-sm border p-6 space-y-4"
-        style={{ background: theme.surface, borderColor: theme.border }}
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <GitCompare className="w-4 h-4" style={{ color: theme.accent }} />
-              <h2 className="text-lg font-serif tracking-tight" style={{ color: theme.ink }}>
-                Decision Audit Log & 7-Day Before / After Impact
-              </h2>
+        {/* Decision Audit Log & 7-Day Before / After Impact */}
+        <section
+          className="rounded-sm border overflow-hidden"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
+          <div
+            className="px-5 py-3.5 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+            style={{ backgroundColor: theme.surfaceMuted, borderColor: theme.border }}
+          >
+            <div>
+              <div className="flex items-center gap-2">
+                <GitCompare className="w-4 h-4" style={{ color: theme.accent }} />
+                <h2 className="text-lg font-serif tracking-tight" style={{ color: theme.ink }}>
+                  Decision Audit Log & 7-Day Before / After Impact
+                </h2>
+              </div>
+              <p className="text-xs mt-0.5" style={{ color: theme.muted }}>
+                Comparing up to 7 days prior vs. up to 7 days after intervention across volume, revenue, waste/loss, and net profit.
+              </p>
             </div>
-            <p className="text-xs mt-0.5" style={{ color: theme.muted }}>
-              Comparing up to 7 days prior vs. up to 7 days after intervention across volume, revenue, waste/loss, and net profit.
-            </p>
+
+            <label className="inline-flex items-center gap-2 text-xs cursor-pointer select-none shrink-0" style={{ color: theme.ink }}>
+              <input
+                type="checkbox"
+                checked={showPeers}
+                onChange={(e) => setShowPeers(e.target.checked)}
+                className="rounded-sm"
+              />
+              Show sector peers ({brand.sector})
+            </label>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs cursor-pointer select-none" style={{ color: theme.ink }}>
-            <input
-              type="checkbox"
-              checked={showPeers}
-              onChange={(e) => setShowPeers(e.target.checked)}
-              className="rounded-sm"
-            />
-            Show sector peers ({brand.sector})
-          </label>
-        </div>
-
+          <div className="p-6">
         {visibleDecisions.length === 0 ? (
           <div
             className="rounded-sm border border-dashed p-6 text-center text-xs font-mono"
@@ -1840,7 +1852,9 @@ export function BrandDecisionsView({
             </table>
           </div>
         )}
-      </section>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

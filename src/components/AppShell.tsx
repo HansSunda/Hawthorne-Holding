@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Menu,
   X,
@@ -50,6 +50,8 @@ const ROLE_BADGE_STYLES_DARK: Record<string, string> = {
   customer: "bg-[#191F29] text-[#9AA4B2] border-[#262D3B]",
 };
 
+const SIDEBAR_STORAGE_KEY = "hawthorne_desktop_sidebar_open";
+
 export function AppShell({
   children,
   user,
@@ -59,9 +61,32 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(false);
+  const [hasMounted, setHasMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      if (saved === "true") {
+        setDesktopSidebarOpen(true);
+      }
+    } catch {
+      // ignore storage access errors
+    }
+    const rafId = window.requestAnimationFrame(() => setHasMounted(true));
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
+
+  function setSidebarOpenPersisted(next: boolean) {
+    setDesktopSidebarOpen(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "true" : "false");
+    } catch {
+      // ignore storage access errors
+    }
+  }
 
   const theme = getBrandTheme(activeBrandSlug);
   const activeMeta = activeBrandSlug ? getBrandMeta(activeBrandSlug) : null;
@@ -224,7 +249,11 @@ export function AppShell({
       <aside
         aria-label="Subsidiary directory sidebar"
         aria-hidden={!desktopSidebarOpen}
-        className={`hidden lg:block shrink-0 sticky top-0 h-screen overflow-hidden transition-[width,border-color,background-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        className={`hidden lg:block shrink-0 sticky top-0 h-screen overflow-hidden ${
+          hasMounted
+            ? "transition-[width,border-color,background-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            : ""
+        } ${
           desktopSidebarOpen
             ? "w-60 border-r"
             : "w-0 border-r-0 pointer-events-none select-none"
@@ -236,7 +265,11 @@ export function AppShell({
         }}
       >
         <div
-          className={`w-60 h-full flex flex-col transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          className={`w-60 h-full flex flex-col ${
+            hasMounted
+              ? "transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              : ""
+          } ${
             desktopSidebarOpen
               ? "translate-x-0 opacity-100"
               : "-translate-x-5 opacity-0"
@@ -269,7 +302,7 @@ export function AppShell({
             </Link>
             <button
               type="button"
-              onClick={() => setDesktopSidebarOpen(false)}
+              onClick={() => setSidebarOpenPersisted(false)}
               tabIndex={desktopSidebarOpen ? 0 : -1}
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
@@ -303,7 +336,11 @@ export function AppShell({
             {/* Left: Sidebar toggle + Active Brand Title */}
             <div className="flex items-center justify-start gap-2.5 min-w-0">
               <div
-                className={`hidden lg:flex items-center overflow-hidden transition-[max-width,opacity,transform,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                className={`hidden lg:flex items-center overflow-hidden ${
+                  hasMounted
+                    ? "transition-[max-width,opacity,transform,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                    : ""
+                } ${
                   desktopSidebarOpen
                     ? "max-w-0 opacity-0 -translate-x-2 pointer-events-none -mr-2.5"
                     : "max-w-10 opacity-100 translate-x-0 mr-0"
@@ -311,7 +348,7 @@ export function AppShell({
               >
                 <button
                   type="button"
-                  onClick={() => setDesktopSidebarOpen(true)}
+                  onClick={() => setSidebarOpenPersisted(true)}
                   tabIndex={desktopSidebarOpen ? -1 : 0}
                   title="Open subsidiary directory"
                   aria-label="Open subsidiary directory"
