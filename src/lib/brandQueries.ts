@@ -1758,137 +1758,827 @@ export async function loadBrandDecisionsData(
   });
 }
 
-export async function loadBrandAnalyticsExtras(ctx: BrandBaseContext) {
+export interface BrandAnalyticsExtras {
+  latestSectorSharePct: number | null;
+  productBreakdown: Array<{
+    sku: string;
+    name: string;
+    category: string;
+    units_sold: number;
+    gross_sales: number;
+    cogs: number;
+  }>;
+  channelBreakdown: Array<{
+    channel: string;
+    orders_count: number;
+    revenue: number;
+    avg_csat: number;
+  }>;
+  bankCohorts: Array<{
+    risk_tier: string;
+    loan_count: number;
+    total_outstanding: number;
+    avg_apy_pct: number;
+    npl_count: number;
+    npl_ratio_pct: number;
+    written_off_count: number;
+    total_recovered: number;
+  }>;
+  logisticsBreakdown: Array<{
+    sender_slug: string;
+    total_parcels: number;
+    late_parcels: number;
+    avg_on_time_pct: number;
+    avg_csat: number | null;
+  }>;
+  decisions: Array<{
+    id: number;
+    sim_day: number;
+    title: string;
+    decision_type: string;
+  }>;
+  walkawaysCount: number;
+  hourlyDemand: Array<{
+    sim_hour: number;
+    day_type: string;
+    order_count: number;
+    net_revenue: number;
+  }>;
+  dayTypeSummary: Array<{
+    dayType: string;
+    orders: number;
+    rev: number;
+    aov: number;
+  }>;
+  categoryBreakdown: Array<{
+    category: string;
+    units: number;
+    net_rev: number;
+    cogs: number;
+    gp: number;
+  }>;
+  cohortRetention: Array<{
+    cohort_week: number;
+    cohort_size: number;
+    week_offset: number;
+    active_customers: number;
+    retention_rate_pct: number;
+    cohort_revenue: number;
+  }>;
+  segmentLtv: Array<{
+    segment: string;
+    agents: number;
+    at_risk: number;
+    total_orders: number;
+    avg_orders: number;
+    avg_ltv: number;
+    total_rev: number;
+  }>;
+  frequencyBuckets: Array<{
+    label: string;
+    count: number;
+  }>;
+  retentionSummary: {
+    totalTracked: number;
+    activeCount: number;
+    atRiskCount: number;
+    retentionPct: number;
+  };
+  fnbWasteRows: Array<{
+    code: string;
+    name: string;
+    unit: string;
+    unit_cost: number;
+    shelf_life_days: number;
+    total_received_qty: number;
+    qty_on_hand: number;
+    spoiled_qty: number;
+    spoiled_cost: number;
+    spoilage_rate_pct: number;
+    par_level: number;
+    reorder_point: number;
+  }>;
+  clothingSizeRows: Array<{
+    product_sku: string;
+    product_name: string;
+    size_label: string;
+    color_name: string;
+    qty_on_hand: number;
+    days_on_hand: number;
+    units_sold: number;
+    gross_sales: number;
+    return_count: number;
+    refund_total: number;
+    write_off_total: number;
+    return_rate_pct: number;
+  }>;
+  returnReasons: Array<{
+    reason: string;
+    return_count: number;
+    refund_total: number;
+    write_off_total: number;
+    restocked_count: number;
+  }>;
+  fleetHistory: Array<{
+    sim_day: number;
+    active_drivers: number;
+    max_deliveries_per_day: number;
+    total_dispatched: number;
+    on_time_rate_pct: number;
+  }>;
+  routeCostHistory: Array<{
+    sim_day: number;
+    parcels: number;
+    shipping_rev: number;
+    fuel_cost: number;
+    driver_cost: number;
+    avg_min: number;
+  }>;
+  underwritingFunnel: Array<{
+    risk_tier: string;
+    applied: number;
+    approved: number;
+    rejected: number;
+    approval_pct: number;
+    avg_score: number;
+    avg_dscr: number;
+    avg_ltv: number;
+    requested_total: number;
+  }>;
+  underwritingApps: Array<{
+    application_code: string;
+    sim_day: number;
+    applicant_name: string;
+    risk_tier: string;
+    credit_score: number;
+    dscr: number;
+    collateral_ltv_pct: number;
+    requested_amount: number;
+    decision: string;
+    rejection_reason: string | null;
+  }>;
+  bankLoanBook: Array<{
+    loan_code: string;
+    borrower_name: string;
+    loan_scope: string;
+    risk_tier: string;
+    principal: number;
+    outstanding_balance: number;
+    apy_pct: number;
+    days_past_due: number;
+    status: string;
+    recovered_amount: number;
+  }>;
+  bankLatestRatios: {
+    nim_pct: number;
+    ldr_pct: number;
+    npl_ratio_pct: number;
+    fee_income_share_pct: number;
+    total_deposits: number;
+    total_loans: number;
+  } | null;
+  bankFeeMetrics: {
+    mdr_income: number;
+    origination_fees: number;
+    loan_interest: number;
+    deposit_interest: number;
+    provisions: number;
+    recoveries: number;
+  };
+}
+
+export async function loadBrandAnalyticsExtras(
+  ctx: BrandBaseContext
+): Promise<BrandAnalyticsExtras> {
   const sql = getSql();
   const { brand } = ctx;
+  const isCommerce =
+    brand.sector === "coffee" ||
+    brand.sector === "restaurant" ||
+    brand.sector === "clothing";
+  const isFnb = brand.sector === "coffee" || brand.sector === "restaurant";
 
-  const [shareRows, prodRows, channelRows, bankCohortRows, slaRows] =
-    await Promise.all([
-      sql`
-        SELECT
-          sim_day,
-          sector_revenue_share_pct::float8 AS share_pct
-        FROM v_market_share_daily
-        WHERE slug = ${brand.slug}
-        ORDER BY sim_day DESC
-        LIMIT 1
-      `,
-      sql`
-        SELECT
-          p.sku,
-          p.name,
-          p.category,
-          COALESCE(SUM(oi.quantity), 0)::int AS units_sold,
-          ROUND(COALESCE(SUM(oi.line_total), 0), 2)::float8 AS gross_sales,
-          ROUND(COALESCE(SUM(oi.unit_cost * oi.quantity), 0), 2)::float8 AS cogs
-        FROM products p
-        LEFT JOIN order_items oi ON oi.product_id = p.id
-        WHERE p.business_id = ${brand.id}
-        GROUP BY p.id, p.sku, p.name, p.category
-        ORDER BY gross_sales DESC
-      `,
-      brand.sector === "banking"
-        ? sql`
+  const [
+    shareRows,
+    prodRows,
+    channelRows,
+    bankCohortRows,
+    slaRows,
+    decisionRows,
+    walkawayRows,
+    hourlyRows,
+    cohortRows,
+    segRows,
+    freqRows,
+    fnbWasteRaw,
+    clothingRows,
+    returnReasonRows,
+    fleetHistRows,
+    routeCostRows,
+    uwFunnelRows,
+    uwAppsRows,
+    loanBookRows,
+    bankRatioRows,
+    bankTxMixRows,
+    bankDayTypeRows,
+  ] = await Promise.all([
+    sql`
+      SELECT
+        sim_day,
+        sector_revenue_share_pct::float8 AS share_pct
+      FROM v_market_share_daily
+      WHERE slug = ${brand.slug}
+      ORDER BY sim_day DESC
+      LIMIT 1
+    `,
+    sql`
+      SELECT
+        p.sku,
+        p.name,
+        p.category,
+        COALESCE(SUM(oi.quantity), 0)::int AS units_sold,
+        ROUND(COALESCE(SUM(oi.line_total), 0), 2)::float8 AS gross_sales,
+        ROUND(COALESCE(SUM(oi.unit_cost * oi.quantity), 0), 2)::float8 AS cogs
+      FROM products p
+      LEFT JOIN order_items oi ON oi.product_id = p.id
+      WHERE p.business_id = ${brand.id}
+      GROUP BY p.id, p.sku, p.name, p.category
+      ORDER BY gross_sales DESC
+    `,
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            tx_type AS channel,
+            COUNT(*)::int AS orders_count,
+            ROUND(COALESCE(SUM(amount), 0), 2)::float8 AS revenue,
+            5.0::float8 AS avg_csat
+          FROM bank_daily_transactions
+          WHERE bank_business_id = ${brand.id}
+          GROUP BY tx_type
+          ORDER BY revenue DESC
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          SELECT
+            CASE
+              WHEN s.is_intercompany THEN 'intercompany_group'
+              ELSE 'external_3pl'
+            END AS channel,
+            COUNT(*)::int AS orders_count,
+            ROUND(COALESCE(SUM(s.shipping_fee), 0), 2)::float8 AS revenue,
+            ROUND(COALESCE(AVG(COALESCE(o.satisfaction_score, CASE WHEN s.is_late THEN 2.5 ELSE 5.0 END)), 0), 2)::float8 AS avg_csat
+          FROM shipments s
+          LEFT JOIN orders o ON o.id = s.source_order_id
+          WHERE s.courier_business_id = ${brand.id}
+          GROUP BY 1
+          ORDER BY revenue DESC
+        `
+      : sql`
+          SELECT
+            channel,
+            COUNT(*)::int AS orders_count,
+            ROUND(COALESCE(SUM(total_paid), 0), 2)::float8 AS revenue,
+            ROUND(COALESCE(AVG(satisfaction_score), 0), 2)::float8 AS avg_csat
+          FROM orders
+          WHERE business_id = ${brand.id}
+          GROUP BY channel
+          ORDER BY revenue DESC
+        `,
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            risk_tier, loan_count,
+            total_outstanding::float8 AS total_outstanding,
+            avg_apy_pct::float8 AS avg_apy_pct,
+            npl_count, npl_ratio_pct::float8 AS npl_ratio_pct,
+            written_off_count,
+            total_recovered::float8 AS total_recovered
+          FROM v_bank_credit_risk_cohorts
+          WHERE loan_scope = 'external_sme'
+          ORDER BY risk_tier
+        `
+      : Promise.resolve([]),
+    brand.sector === "logistics"
+      ? sql`
+          SELECT
+            COALESCE(sender_slug, 'External 3PL') AS sender_slug,
+            SUM(delivery_shipments)::int AS total_parcels,
+            SUM(late_shipments)::int AS late_parcels,
+            ROUND(AVG(on_time_pct), 2)::float8 AS avg_on_time_pct,
+            ROUND(AVG(avg_sender_satisfaction), 2)::float8 AS avg_csat
+          FROM v_courier_sla_customer_impact
+          GROUP BY sender_slug
+          ORDER BY total_parcels DESC
+        `
+      : Promise.resolve([]),
+    sql`
+      SELECT id::int AS id, sim_day, title, decision_type
+      FROM management_decisions
+      WHERE business_id = ${brand.id}
+      ORDER BY sim_day DESC, id DESC
+      LIMIT 10
+    `,
+    isFnb
+      ? sql`
+          SELECT COALESCE(SUM(abandoned), 0)::int AS walkaways
+          FROM hourly_queue_metrics
+          WHERE business_id = ${brand.id}
+        `
+      : Promise.resolve([{ walkaways: 0 }]),
+    isCommerce
+      ? sql`
+          SELECT
+            o.order_hour AS sim_hour,
+            CASE WHEN COALESCE(d.is_weekend, false) THEN 'Weekend' ELSE 'Weekday' END AS day_type,
+            COUNT(*)::int AS order_count,
+            ROUND(COALESCE(SUM(o.total_paid), 0), 2)::float8 AS net_revenue
+          FROM orders o
+          LEFT JOIN dim_date d ON d.sim_day = o.sim_day
+          WHERE o.business_id = ${brand.id}
+          GROUP BY 1, 2
+          ORDER BY 1
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          SELECT
+            s.dispatch_hour AS sim_hour,
+            CASE WHEN COALESCE(d.is_weekend, false) THEN 'Weekend' ELSE 'Weekday' END AS day_type,
+            COUNT(*)::int AS order_count,
+            ROUND(COALESCE(SUM(s.shipping_fee), 0), 2)::float8 AS net_revenue
+          FROM shipments s
+          LEFT JOIN dim_date d ON d.sim_day = s.sim_day
+          WHERE s.courier_business_id = ${brand.id}
+          GROUP BY 1, 2
+          ORDER BY 1
+        `
+      : Promise.resolve([]),
+    isCommerce
+      ? sql`
+          WITH cust_orders AS (
             SELECT
-              tx_type AS channel,
-              COUNT(*)::int AS orders_count,
-              ROUND(COALESCE(SUM(amount), 0), 2)::float8 AS revenue,
-              5.0::float8 AS avg_csat
-            FROM bank_daily_transactions
-            WHERE bank_business_id = ${brand.id}
-            GROUP BY tx_type
-            ORDER BY revenue DESC
-          `
-        : brand.sector === "logistics"
-        ? sql`
+              customer_id,
+              ((sim_day - 1) / 7) + 1 AS act_week,
+              total_paid
+            FROM orders
+            WHERE business_id = ${brand.id} AND customer_id IS NOT NULL AND sim_day >= 1
+          ),
+          first_seen AS (
+            SELECT customer_id, MIN(act_week) AS cohort_week
+            FROM cust_orders
+            GROUP BY customer_id
+          ),
+          cohort_sizes AS (
+            SELECT cohort_week, COUNT(*)::int AS cohort_size
+            FROM first_seen
+            GROUP BY cohort_week
+          )
+          SELECT
+            f.cohort_week::int AS cohort_week,
+            cs.cohort_size::int AS cohort_size,
+            (co.act_week - f.cohort_week)::int AS week_offset,
+            COUNT(DISTINCT co.customer_id)::int AS active_customers,
+            ROUND(100.0 * COUNT(DISTINCT co.customer_id) / GREATEST(1, cs.cohort_size), 1)::float8 AS retention_rate_pct,
+            ROUND(COALESCE(SUM(co.total_paid), 0), 2)::float8 AS cohort_revenue
+          FROM cust_orders co
+          JOIN first_seen f ON f.customer_id = co.customer_id
+          JOIN cohort_sizes cs ON cs.cohort_week = f.cohort_week
+          WHERE (co.act_week - f.cohort_week) BETWEEN 0 AND 8
+          GROUP BY f.cohort_week, cs.cohort_size, (co.act_week - f.cohort_week)
+          ORDER BY f.cohort_week, week_offset
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          WITH ship_wk AS (
+            SELECT
+              COALESCE(source_business_id, 0) AS sender_id,
+              ((sim_day - 1) / 7) + 1 AS act_week,
+              shipping_fee
+            FROM shipments
+            WHERE courier_business_id = ${brand.id} AND sim_day >= 1
+          ),
+          first_seen AS (
+            SELECT sender_id, MIN(act_week) AS cohort_week
+            FROM ship_wk
+            GROUP BY sender_id
+          ),
+          cohort_sizes AS (
+            SELECT cohort_week, COUNT(*)::int AS cohort_size
+            FROM first_seen
+            GROUP BY cohort_week
+          )
+          SELECT
+            f.cohort_week::int AS cohort_week,
+            cs.cohort_size::int AS cohort_size,
+            (sw.act_week - f.cohort_week)::int AS week_offset,
+            COUNT(DISTINCT sw.sender_id)::int AS active_customers,
+            ROUND(100.0 * COUNT(DISTINCT sw.sender_id) / GREATEST(1, cs.cohort_size), 1)::float8 AS retention_rate_pct,
+            ROUND(COALESCE(SUM(sw.shipping_fee), 0), 2)::float8 AS cohort_revenue
+          FROM ship_wk sw
+          JOIN first_seen f ON f.sender_id = sw.sender_id
+          JOIN cohort_sizes cs ON cs.cohort_week = f.cohort_week
+          WHERE (sw.act_week - f.cohort_week) BETWEEN 0 AND 8
+          GROUP BY f.cohort_week, cs.cohort_size, (sw.act_week - f.cohort_week)
+          ORDER BY f.cohort_week, week_offset
+        `
+      : Promise.resolve([]),
+    isCommerce
+      ? sql`
+          WITH brand_rev AS (
+            SELECT
+              customer_id,
+              COUNT(*)::int AS ord_cnt,
+              COALESCE(SUM(total_paid), 0)::float8 AS rev_sum
+            FROM orders
+            WHERE business_id = ${brand.id} AND customer_id IS NOT NULL
+            GROUP BY customer_id
+          )
+          SELECT
+            mc.customer_segment AS segment,
+            COUNT(*)::int AS agents,
+            SUM(CASE WHEN cba.churn_risk >= 0.45 THEN 1 ELSE 0 END)::int AS at_risk,
+            COALESCE(SUM(br.ord_cnt), 0)::int AS total_orders,
+            ROUND(COALESCE(AVG(COALESCE(br.ord_cnt, 0)), 0), 1)::float8 AS avg_orders,
+            ROUND(COALESCE(AVG(COALESCE(br.rev_sum, 0)), 0), 2)::float8 AS avg_ltv,
+            ROUND(COALESCE(SUM(COALESCE(br.rev_sum, 0)), 0), 2)::float8 AS total_rev
+          FROM customer_brand_affinity cba
+          JOIN market_customers mc ON mc.id = cba.customer_id
+          LEFT JOIN brand_rev br ON br.customer_id = cba.customer_id
+          WHERE cba.business_id = ${brand.id}
+          GROUP BY mc.customer_segment
+          ORDER BY total_rev DESC
+        `
+      : Promise.resolve([]),
+    isCommerce
+      ? sql`
+          WITH brand_counts AS (
+            SELECT
+              cba.customer_id,
+              COALESCE(COUNT(o.id), 0)::int AS cnt
+            FROM customer_brand_affinity cba
+            LEFT JOIN orders o
+              ON o.customer_id = cba.customer_id
+             AND o.business_id = cba.business_id
+            WHERE cba.business_id = ${brand.id}
+            GROUP BY cba.customer_id
+          ),
+          bucketed AS (
             SELECT
               CASE
-                WHEN s.is_intercompany THEN 'intercompany_group'
-                ELSE 'external_3pl'
-              END AS channel,
-              COUNT(*)::int AS orders_count,
-              ROUND(COALESCE(SUM(s.shipping_fee), 0), 2)::float8 AS revenue,
-              ROUND(COALESCE(AVG(COALESCE(o.satisfaction_score, CASE WHEN s.is_late THEN 2.5 ELSE 5.0 END)), 0), 2)::float8 AS avg_csat
-            FROM shipments s
-            LEFT JOIN orders o ON o.id = s.source_order_id
-            WHERE s.courier_business_id = ${brand.id}
-            GROUP BY 1
-            ORDER BY revenue DESC
-          `
-        : sql`
+                WHEN cnt = 0 THEN '0 orders'
+                WHEN cnt <= 3 THEN '1–3 orders'
+                WHEN cnt <= 9 THEN '4–9 orders'
+                WHEN cnt <= 19 THEN '10–19 orders'
+                ELSE '20+ orders'
+              END AS label,
+              CASE
+                WHEN cnt = 0 THEN 1
+                WHEN cnt <= 3 THEN 2
+                WHEN cnt <= 9 THEN 3
+                WHEN cnt <= 19 THEN 4
+                ELSE 5
+              END AS ord_sort
+            FROM brand_counts
+          )
+          SELECT label, COUNT(*)::int AS count, ord_sort
+          FROM bucketed
+          GROUP BY label, ord_sort
+          ORDER BY ord_sort
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          WITH bucketed AS (
             SELECT
-              channel,
-              COUNT(*)::int AS orders_count,
-              ROUND(COALESCE(SUM(total_paid), 0), 2)::float8 AS revenue,
-              ROUND(COALESCE(AVG(satisfaction_score), 0), 2)::float8 AS avg_csat
-            FROM orders
-            WHERE business_id = ${brand.id}
-            GROUP BY channel
-            ORDER BY revenue DESC
-          `,
-      brand.sector === "banking"
-        ? sql`
-            SELECT
-              risk_tier, loan_count,
-              total_outstanding::float8 AS total_outstanding,
-              avg_apy_pct::float8 AS avg_apy_pct,
-              npl_count, npl_ratio_pct::float8 AS npl_ratio_pct,
-              written_off_count,
-              total_recovered::float8 AS total_recovered
-            FROM v_bank_credit_risk_cohorts
-            WHERE loan_scope = 'external_sme'
-            ORDER BY risk_tier
-          `
-        : Promise.resolve([]),
-      brand.sector === "logistics"
-        ? sql`
-            SELECT
-              COALESCE(sender_slug, 'External 3PL') AS sender_slug,
-              SUM(delivery_shipments)::int AS total_parcels,
-              SUM(late_shipments)::int AS late_parcels,
-              ROUND(AVG(on_time_pct), 2)::float8 AS avg_on_time_pct,
-              ROUND(AVG(avg_sender_satisfaction), 2)::float8 AS avg_csat
-            FROM v_courier_sla_customer_impact
-            GROUP BY sender_slug
-            ORDER BY total_parcels DESC
-          `
-        : Promise.resolve([]),
-    ]);
+              CASE
+                WHEN actual_min < 25 THEN '<25 min'
+                WHEN actual_min < 35 THEN '25–34 min'
+                WHEN actual_min < 45 THEN '35–44 min'
+                ELSE '45+ min'
+              END AS label,
+              CASE
+                WHEN actual_min < 25 THEN 1
+                WHEN actual_min < 35 THEN 2
+                WHEN actual_min < 45 THEN 3
+                ELSE 4
+              END AS ord_sort
+            FROM shipments
+            WHERE courier_business_id = ${brand.id}
+          )
+          SELECT label, COUNT(*)::int AS count, ord_sort
+          FROM bucketed
+          GROUP BY label, ord_sort
+          ORDER BY ord_sort
+        `
+      : sql`
+          SELECT status AS label, COUNT(*)::int AS count, 1 AS ord_sort
+          FROM bank_loans
+          WHERE bank_business_id = ${brand.id}
+          GROUP BY status
+          ORDER BY count DESC
+        `,
+    isFnb
+      ? sql`
+          SELECT
+            w.code,
+            w.name,
+            w.unit,
+            w.unit_cost::float8 AS unit_cost,
+            w.shelf_life_days,
+            w.total_received_qty::float8 AS total_received_qty,
+            w.qty_on_hand::float8 AS qty_on_hand,
+            w.spoiled_qty::float8 AS spoiled_qty,
+            w.spoiled_cost::float8 AS spoiled_cost,
+            w.spoilage_rate_pct::float8 AS spoilage_rate_pct,
+            i.par_level::float8 AS par_level,
+            i.reorder_point::float8 AS reorder_point
+          FROM v_fnb_inventory_waste w
+          JOIN ingredients i ON i.code = w.code AND i.business_id = ${brand.id}
+          WHERE w.slug = ${brand.slug}
+          ORDER BY w.spoiled_cost DESC, w.code ASC
+        `
+      : Promise.resolve([]),
+    brand.sector === "clothing"
+      ? sql`
+          SELECT
+            product_sku, product_name, size_label, color_name,
+            qty_on_hand, days_on_hand, units_sold,
+            gross_sales::float8 AS gross_sales,
+            return_count,
+            refund_total::float8 AS refund_total,
+            write_off_total::float8 AS write_off_total,
+            return_rate_pct::float8 AS return_rate_pct
+          FROM v_clothing_size_performance
+          WHERE slug = ${brand.slug}
+          ORDER BY product_sku, size_label
+        `
+      : Promise.resolve([]),
+    brand.sector === "clothing"
+      ? sql`
+          SELECT
+            reason,
+            COUNT(*)::int AS return_count,
+            ROUND(COALESCE(SUM(refund_amount), 0), 2)::float8 AS refund_total,
+            ROUND(COALESCE(SUM(write_off_cost), 0), 2)::float8 AS write_off_total,
+            SUM(CASE WHEN restockable THEN 1 ELSE 0 END)::int AS restocked_count
+          FROM order_returns
+          WHERE business_id = ${brand.id}
+          GROUP BY reason
+          ORDER BY return_count DESC
+        `
+      : Promise.resolve([]),
+    brand.sector === "logistics"
+      ? sql`
+          SELECT
+            sim_day, active_drivers, max_deliveries_per_day,
+            total_dispatched, on_time_rate_pct::float8 AS on_time_rate_pct
+          FROM fleet_daily_capacity
+          WHERE business_id = ${brand.id}
+          ORDER BY sim_day DESC
+          LIMIT 30
+        `
+      : Promise.resolve([]),
+    brand.sector === "logistics"
+      ? sql`
+          SELECT
+            sim_day,
+            COUNT(*)::int AS parcels,
+            ROUND(COALESCE(SUM(shipping_fee), 0), 2)::float8 AS shipping_rev,
+            ROUND(COALESCE(SUM(fuel_cost), 0), 2)::float8 AS fuel_cost,
+            ROUND(COALESCE(SUM(driver_cost), 0), 2)::float8 AS driver_cost,
+            ROUND(COALESCE(AVG(actual_min), 0), 1)::float8 AS avg_min
+          FROM shipments
+          WHERE courier_business_id = ${brand.id}
+          GROUP BY sim_day
+          ORDER BY sim_day DESC
+          LIMIT 20
+        `
+      : Promise.resolve([]),
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            risk_tier,
+            COUNT(*)::int AS applied,
+            SUM(CASE WHEN decision = 'approved' THEN 1 ELSE 0 END)::int AS approved,
+            SUM(CASE WHEN decision = 'rejected' THEN 1 ELSE 0 END)::int AS rejected,
+            ROUND(100.0 * AVG(CASE WHEN decision = 'approved' THEN 1 ELSE 0 END), 1)::float8 AS approval_pct,
+            ROUND(AVG(credit_score), 0)::float8 AS avg_score,
+            ROUND(AVG(dscr), 2)::float8 AS avg_dscr,
+            ROUND(AVG(collateral_ltv_pct), 1)::float8 AS avg_ltv,
+            ROUND(COALESCE(SUM(requested_amount), 0), 0)::float8 AS requested_total
+          FROM bank_loan_applications
+          WHERE bank_business_id = ${brand.id}
+          GROUP BY risk_tier
+          ORDER BY risk_tier
+        `
+      : Promise.resolve([]),
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            application_code, sim_day, applicant_name, risk_tier,
+            credit_score, dscr::float8 AS dscr,
+            collateral_ltv_pct::float8 AS collateral_ltv_pct,
+            requested_amount::float8 AS requested_amount,
+            decision, rejection_reason
+          FROM bank_loan_applications
+          WHERE bank_business_id = ${brand.id}
+          ORDER BY sim_day DESC, id DESC
+          LIMIT 25
+        `
+      : Promise.resolve([]),
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            loan_code, borrower_name, loan_scope, risk_tier,
+            principal::float8 AS principal,
+            outstanding_balance::float8 AS outstanding_balance,
+            apy_pct::float8 AS apy_pct,
+            days_past_due, status,
+            recovered_amount::float8 AS recovered_amount
+          FROM v_bank_credit_lifecycle
+          ORDER BY originated_day ASC, loan_code ASC
+          LIMIT 30
+        `
+      : Promise.resolve([]),
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            nim_pct::float8 AS nim_pct,
+            ldr_pct::float8 AS ldr_pct,
+            npl_ratio_pct::float8 AS npl_ratio_pct,
+            fee_income_share_pct::float8 AS fee_income_share_pct,
+            total_deposits::float8 AS total_deposits,
+            total_loans::float8 AS total_loans
+          FROM bank_daily_ratios
+          WHERE bank_business_id = ${brand.id}
+          ORDER BY sim_day DESC
+          LIMIT 1
+        `
+      : Promise.resolve([]),
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            COALESCE(SUM(CASE WHEN tx_type = 'mdr_fee_income' THEN amount ELSE 0 END), 0)::float8 AS mdr_income,
+            COALESCE(SUM(CASE WHEN tx_type = 'origination_fee_income' THEN amount ELSE 0 END), 0)::float8 AS origination_fees,
+            COALESCE(SUM(CASE WHEN tx_type = 'loan_interest_income' THEN amount ELSE 0 END), 0)::float8 AS loan_interest,
+            COALESCE(SUM(CASE WHEN tx_type = 'deposit_interest_expense' THEN amount ELSE 0 END), 0)::float8 AS deposit_interest,
+            COALESCE(SUM(CASE WHEN tx_type = 'loan_loss_provision' THEN amount ELSE 0 END), 0)::float8 AS provisions,
+            COALESCE(SUM(CASE WHEN tx_type = 'loan_recovery' THEN amount ELSE 0 END), 0)::float8 AS recoveries
+          FROM bank_daily_transactions
+          WHERE bank_business_id = ${brand.id}
+        `
+      : Promise.resolve([]),
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            CASE WHEN COALESCE(d.is_weekend, false) THEN 'Weekend' ELSE 'Weekday' END AS day_type,
+            COUNT(*)::int AS orders_count,
+            ROUND(COALESCE(SUM(t.amount), 0), 2)::float8 AS revenue
+          FROM bank_daily_transactions t
+          LEFT JOIN dim_date d ON d.sim_day = t.sim_day
+          WHERE t.bank_business_id = ${brand.id}
+          GROUP BY 1
+        `
+      : Promise.resolve([]),
+  ]);
+
+  const productBreakdown = prodRows as BrandAnalyticsExtras["productBreakdown"];
+  const hourlyDemand = hourlyRows as BrandAnalyticsExtras["hourlyDemand"];
+  const logisticsBreakdown = slaRows as BrandAnalyticsExtras["logisticsBreakdown"];
+  const segmentLtv = segRows as BrandAnalyticsExtras["segmentLtv"];
+
+  const categoryMap = new Map<
+    string,
+    { category: string; units: number; net_rev: number; cogs: number; gp: number }
+  >();
+  for (const p of productBreakdown) {
+    const cur = categoryMap.get(p.category) ?? {
+      category: p.category,
+      units: 0,
+      net_rev: 0,
+      cogs: 0,
+      gp: 0,
+    };
+    cur.units += p.units_sold;
+    cur.net_rev += p.gross_sales;
+    cur.cogs += p.cogs;
+    cur.gp += p.gross_sales - p.cogs;
+    categoryMap.set(p.category, cur);
+  }
+  const categoryBreakdown = Array.from(categoryMap.values()).sort(
+    (a, b) => b.net_rev - a.net_rev
+  );
+
+  const dayTypeSummary =
+    brand.sector === "banking"
+      ? (
+          bankDayTypeRows as Array<{
+            day_type: string;
+            orders_count: number;
+            revenue: number;
+          }>
+        ).map((r) => ({
+          dayType: r.day_type,
+          orders: r.orders_count,
+          rev: r.revenue,
+          aov: r.orders_count > 0 ? r.revenue / r.orders_count : 0,
+        }))
+      : ["Weekday", "Weekend"].map((dt) => {
+          const rows = hourlyDemand.filter((h) => h.day_type === dt);
+          const orders = rows.reduce((s, r) => s + r.order_count, 0);
+          const rev = rows.reduce((s, r) => s + r.net_revenue, 0);
+          return {
+            dayType: dt,
+            orders,
+            rev,
+            aov: orders > 0 ? rev / orders : 0,
+          };
+        });
+
+  let retentionSummary: BrandAnalyticsExtras["retentionSummary"];
+  if (brand.sector === "logistics") {
+    const totalP = logisticsBreakdown.reduce((s, l) => s + l.total_parcels, 0);
+    const lateP = logisticsBreakdown.reduce((s, l) => s + l.late_parcels, 0);
+    const onTimeP = Math.max(0, totalP - lateP);
+    retentionSummary = {
+      totalTracked: totalP,
+      activeCount: onTimeP,
+      atRiskCount: lateP,
+      retentionPct: totalP > 0 ? (onTimeP / totalP) * 100 : 100,
+    };
+  } else if (brand.sector === "banking") {
+    const r = (bankRatioRows[0] as
+      | { ldr_pct: number; npl_ratio_pct: number }
+      | undefined) ?? { ldr_pct: 0, npl_ratio_pct: 0 };
+    retentionSummary = {
+      totalTracked: (loanBookRows as unknown[]).length,
+      activeCount: (loanBookRows as Array<{ status: string }>).filter(
+        (l) => l.status === "active"
+      ).length,
+      atRiskCount: (loanBookRows as Array<{ status: string }>).filter(
+        (l) => l.status === "npl_90" || l.status === "delinquent_30"
+      ).length,
+      retentionPct: Math.max(0, 100 - r.npl_ratio_pct),
+    };
+  } else {
+    const totalA = segmentLtv.reduce((s, r) => s + r.agents, 0);
+    const riskA = segmentLtv.reduce((s, r) => s + r.at_risk, 0);
+    const actA = Math.max(0, totalA - riskA);
+    retentionSummary = {
+      totalTracked: totalA,
+      activeCount: actA,
+      atRiskCount: riskA,
+      retentionPct: totalA > 0 ? (actA / totalA) * 100 : 100,
+    };
+  }
+
+  const feeRow = (bankTxMixRows[0] as
+    | {
+        mdr_income: number;
+        origination_fees: number;
+        loan_interest: number;
+        deposit_interest: number;
+        provisions: number;
+        recoveries: number;
+      }
+    | undefined) ?? {
+    mdr_income: 0,
+    origination_fees: 0,
+    loan_interest: 0,
+    deposit_interest: 0,
+    provisions: 0,
+    recoveries: 0,
+  };
 
   return {
     latestSectorSharePct:
       (shareRows[0] as { share_pct: number } | undefined)?.share_pct ?? null,
-    productBreakdown: prodRows as Array<{
-      sku: string;
-      name: string;
-      category: string;
-      units_sold: number;
-      gross_sales: number;
-      cogs: number;
-    }>,
-    channelBreakdown: channelRows as Array<{
-      channel: string;
-      orders_count: number;
-      revenue: number;
-      avg_csat: number;
-    }>,
-    bankCohorts: bankCohortRows as Array<{
-      risk_tier: string;
-      loan_count: number;
-      total_outstanding: number;
-      avg_apy_pct: number;
-      npl_count: number;
-      npl_ratio_pct: number;
-      written_off_count: number;
-      total_recovered: number;
-    }>,
-    logisticsBreakdown: slaRows as Array<{
-      sender_slug: string;
-      total_parcels: number;
-      late_parcels: number;
-      avg_on_time_pct: number;
-      avg_csat: number | null;
-    }>,
+    productBreakdown,
+    channelBreakdown: channelRows as BrandAnalyticsExtras["channelBreakdown"],
+    bankCohorts: bankCohortRows as BrandAnalyticsExtras["bankCohorts"],
+    logisticsBreakdown,
+    decisions: decisionRows as BrandAnalyticsExtras["decisions"],
+    walkawaysCount:
+      (walkawayRows[0] as { walkaways: number } | undefined)?.walkaways ?? 0,
+    hourlyDemand,
+    dayTypeSummary,
+    categoryBreakdown,
+    cohortRetention: cohortRows as BrandAnalyticsExtras["cohortRetention"],
+    segmentLtv,
+    frequencyBuckets: (
+      freqRows as Array<{ label: string; count: number }>
+    ).map((r) => ({ label: r.label, count: r.count })),
+    retentionSummary,
+    fnbWasteRows: fnbWasteRaw as BrandAnalyticsExtras["fnbWasteRows"],
+    clothingSizeRows: clothingRows as BrandAnalyticsExtras["clothingSizeRows"],
+    returnReasons: returnReasonRows as BrandAnalyticsExtras["returnReasons"],
+    fleetHistory: fleetHistRows as BrandAnalyticsExtras["fleetHistory"],
+    routeCostHistory: routeCostRows as BrandAnalyticsExtras["routeCostHistory"],
+    underwritingFunnel:
+      uwFunnelRows as BrandAnalyticsExtras["underwritingFunnel"],
+    underwritingApps: uwAppsRows as BrandAnalyticsExtras["underwritingApps"],
+    bankLoanBook: loanBookRows as BrandAnalyticsExtras["bankLoanBook"],
+    bankLatestRatios:
+      (bankRatioRows[0] as BrandAnalyticsExtras["bankLatestRatios"]) ?? null,
+    bankFeeMetrics: feeRow,
   };
 }
 

@@ -30,12 +30,10 @@ export default async function BrandAnalyticsPage(context: {
       <BrandAnalyticsView
         brand={ctx.brand}
         theme={theme}
+        params={ctx.params}
+        isReconciled={ctx.isReconciled}
         pnlHistory={ctx.pnlHistory}
-        latestSectorSharePct={extras.latestSectorSharePct}
-        productBreakdown={extras.productBreakdown}
-        channelBreakdown={extras.channelBreakdown}
-        bankCohorts={extras.bankCohorts}
-        logisticsBreakdown={extras.logisticsBreakdown}
+        extras={extras}
       />
     </AppShell>
   );
