@@ -1,53 +1,124 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FastForward, CheckCircle2, AlertTriangle, Lock, LogIn } from "lucide-react";
+import {
+  FastForward,
+  CheckCircle2,
+  AlertTriangle,
+  Lock,
+  LogIn,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import type { BrandTheme } from "@/lib/brandThemes";
+import type { BrandOpsExtras } from "@/lib/brandQueries";
 import type {
   AuthUser,
+  BusinessOperatingParams,
   BusinessSummary,
   DailyPnlRow,
   HoldingClock,
+  SectorType,
   UserRole,
 } from "@/lib/types";
 
 interface BrandOpsViewProps {
   user: AuthUser | null;
   brand: BusinessSummary;
+  params: BusinessOperatingParams;
   clock: HoldingClock | null;
   theme: BrandTheme;
   pnlHistory: DailyPnlRow[];
   isReconciled: boolean;
-  ledgerEntries: Array<{
-    id: number;
-    sim_day: number;
-    account_code: string;
-    account_name: string;
-    debit: number;
-    credit: number;
-    is_intercompany: boolean;
-    elimination_category: string | null;
-    memo: string | null;
-  }>;
-  secondaryRows: Array<{
-    col1: string;
-    col2: string;
-    col3: string;
-    col4: string;
-    col5: string;
-  }>;
-  teamUsers: AuthUser[];
+  extras: BrandOpsExtras;
 }
 
-function fmtUsd(val: number): string {
+type OpsTabKey =
+  | "transactions"
+  | "inventory"
+  | "supply_waste"
+  | "marketing"
+  | "events_opex"
+  | "customers"
+  | "daily"
+  | "team";
+
+function fmtUsd(val: number, decimals = 2): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   }).format(val);
+}
+
+function fmtHour(hour: number): string {
+  const h = ((hour % 24) + 24) % 24;
+  const suffix = h >= 12 ? "PM" : "AM";
+  const hr12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hr12}:00 ${suffix}`;
+}
+
+function getSectorTabLabels(
+  sector: SectorType,
+  extras: BrandOpsExtras,
+  pnlLength: number,
+  usersLength: number
+) {
+  const txLabel =
+    sector === "logistics"
+      ? `SHIPMENTS (${extras.transactions.length})`
+      : sector === "banking"
+      ? `BANK LEDGER (${extras.transactions.length})`
+      : `TRANSACTIONS (${extras.transactions.length})`;
+
+  const invLabel =
+    sector === "clothing"
+      ? `SIZE MATRIX (${extras.inventoryTables.primaryRows.length})`
+      : sector === "logistics"
+      ? `FLEET & SLA (${extras.inventoryTables.primaryRows.length})`
+      : sector === "banking"
+      ? `LOAN BOOK (${extras.inventoryTables.primaryRows.length})`
+      : `INVENTORY & BOM (${extras.inventoryTables.primaryRows.length})`;
+
+  const supLabel =
+    sector === "clothing"
+      ? `RESTOCK & RETURNS (${extras.supplyTables.primaryRows.length})`
+      : sector === "logistics"
+      ? `ROUTES & LATE (${extras.supplyTables.primaryRows.length})`
+      : sector === "banking"
+      ? `UNDERWRITING & LOSS (${extras.supplyTables.primaryRows.length})`
+      : `SUPPLY & WASTE (${extras.supplyTables.primaryRows.length})`;
+
+  const mktLabel =
+    sector === "clothing"
+      ? "MARKETING & PROMO"
+      : sector === "logistics"
+      ? "3PL GROWTH & RATES"
+      : sector === "banking"
+      ? "ACQUIRING & FEES"
+      : "MARKETING";
+
+  const custLabel =
+    sector === "logistics"
+      ? `SENDER ACCOUNTS (${extras.customers.length})`
+      : sector === "banking"
+      ? `BORROWERS (${extras.customers.length})`
+      : `CUSTOMERS (${extras.activeCustomersCount + extras.atRiskCustomersCount})`;
+
+  return {
+    transactions: txLabel,
+    inventory: invLabel,
+    supply_waste: supLabel,
+    marketing: mktLabel,
+    events_opex: `EVENTS & OPEX (${extras.decisionsLog.length + extras.macroSignals.length})`,
+    customers: custLabel,
+    daily: `DAILY P&L (${pnlLength}D)`,
+    team: `TEAM & ROLES (${usersLength})`,
+  };
 }
 
 const ROLES: UserRole[] = ["customer", "analyst", "manager", "admin"];
@@ -55,31 +126,35 @@ const ROLES: UserRole[] = ["customer", "analyst", "manager", "admin"];
 export function BrandOpsView({
   user,
   brand,
+  params,
   clock,
   theme,
   pnlHistory,
   isReconciled,
-  ledgerEntries,
-  secondaryRows,
-  teamUsers,
+  extras,
 }: BrandOpsViewProps) {
   const router = useRouter();
-  const [tab, setTab] = useState<"ledger" | "secondary" | "daily" | "team">(
-    "ledger"
-  );
+  const [tab, setTab] = useState<OpsTabKey>("transactions");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [users, setUsers] = useState(teamUsers);
+  const [users, setUsers] = useState(extras.teamUsers);
+  const tabRailRef = useRef<HTMLDivElement | null>(null);
 
   const canManage = user?.role === "manager" || user?.role === "admin";
   const isAdmin = user?.role === "admin";
 
+  const scrollTabs = (dir: -1 | 1) => {
+    tabRailRef.current?.scrollBy({ left: dir * 240, behavior: "smooth" });
+  };
+
   const netRev = pnlHistory.reduce((s, d) => s + d.net_revenue, 0);
+  const grossRev = pnlHistory.reduce((s, d) => s + d.gross_revenue, 0);
   const discounts = pnlHistory.reduce((s, d) => s + d.discounts, 0);
   const cogs = pnlHistory.reduce((s, d) => s + d.cogs, 0);
   const grossProfit = netRev - cogs;
   const waste = pnlHistory.reduce((s, d) => s + d.waste_and_returns_cost, 0);
+  const mktSpendTotal = pnlHistory.reduce((s, d) => s + d.marketing_cost, 0);
   const opex = pnlHistory.reduce(
     (s, d) =>
       s +
@@ -93,6 +168,35 @@ export function BrandOpsView({
   const netProfit = pnlHistory.reduce((s, d) => s + d.net_profit, 0);
   const totalOrders = pnlHistory.reduce((s, d) => s + d.orders_count, 0);
 
+  // 10-day period rollups for Marketing & Commercial Strategy tab
+  const marketingPeriods = useMemo(() => {
+    const buckets: Array<{
+      label: string;
+      volume: number;
+      grossRev: number;
+      discounts: number;
+      mktSpend: number;
+      netRev: number;
+      netProfit: number;
+    }> = [];
+    for (let i = 0; i < pnlHistory.length; i += 10) {
+      const slice = pnlHistory.slice(i, i + 10);
+      if (slice.length === 0) continue;
+      const startD = slice[0].sim_day;
+      const endD = slice[slice.length - 1].sim_day;
+      buckets.push({
+        label: `D${String(startD).padStart(3, "0")}–D${String(endD).padStart(3, "0")}`,
+        volume: slice.reduce((a, b) => a + b.orders_count, 0),
+        grossRev: slice.reduce((a, b) => a + b.gross_revenue, 0),
+        discounts: slice.reduce((a, b) => a + b.discounts, 0),
+        mktSpend: slice.reduce((a, b) => a + b.marketing_cost, 0),
+        netRev: slice.reduce((a, b) => a + b.net_revenue, 0),
+        netProfit: slice.reduce((a, b) => a + b.net_profit, 0),
+      });
+    }
+    return buckets.reverse();
+  }, [pnlHistory]);
+
   async function advanceDays(days: number) {
     setBusy(true);
     setMsg(null);
@@ -103,12 +207,15 @@ export function BrandOpsView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "advance", days }),
       });
-      const data = (await res.json()) as { error?: string; result?: { toDay: number } };
+      const data = (await res.json()) as {
+        error?: string;
+        result?: { toDay: number };
+      };
       if (!res.ok) {
         setErr(data.error ?? "Failed to advance simulation.");
         return;
       }
-      setMsg(`Simulated through Day ${data.result?.toDay}.`);
+      setMsg(`Simulated ecosystem through Day ${data.result?.toDay}.`);
       router.refresh();
     } catch {
       setErr("Network error.");
@@ -118,6 +225,8 @@ export function BrandOpsView({
   }
 
   async function updateUserRole(userId: string, role: UserRole) {
+    setErr(null);
+    setMsg(null);
     const res = await fetch("/api/ops/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -135,17 +244,30 @@ export function BrandOpsView({
     router.refresh();
   }
 
-  const secondaryLabel =
-    brand.sector === "clothing"
-      ? `APPAREL VARIANTS (${secondaryRows.length})`
-      : brand.sector === "logistics"
-      ? `SLA BY SENDER (${secondaryRows.length})`
-      : brand.sector === "banking"
-      ? `SME LOAN BOOK (${secondaryRows.length})`
-      : `INVENTORY & BOM (${secondaryRows.length})`;
+  const labels = getSectorTabLabels(
+    brand.sector,
+    extras,
+    pnlHistory.length,
+    users.length
+  );
+
+  const tabItems: Array<{ key: OpsTabKey; label: string }> = [
+    { key: "transactions", label: labels.transactions },
+    { key: "inventory", label: labels.inventory },
+    { key: "supply_waste", label: labels.supply_waste },
+    { key: "marketing", label: labels.marketing },
+    { key: "events_opex", label: labels.events_opex },
+    { key: "customers", label: labels.customers },
+    { key: "daily", label: labels.daily },
+    ...(isAdmin ? [{ key: "team" as const, label: labels.team }] : []),
+  ];
+
+  const isLogistics = brand.sector === "logistics";
+  const isBanking = brand.sector === "banking";
 
   return (
     <div>
+      {/* Editorial Control Ribbon */}
       <section
         className="border-b"
         style={{ backgroundColor: theme.headerBg, borderColor: theme.border }}
@@ -169,7 +291,7 @@ export function BrandOpsView({
               type="button"
               disabled={!canManage || busy}
               onClick={() => void advanceDays(1)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 border bg-white hover:border-black disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 border bg-white hover:border-black disabled:opacity-50 cursor-pointer"
               style={{ borderColor: theme.border }}
             >
               <FastForward className="w-3.5 h-3.5" />
@@ -179,11 +301,29 @@ export function BrandOpsView({
               type="button"
               disabled={!canManage || busy}
               onClick={() => void advanceDays(7)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 border text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 border bg-white hover:border-black disabled:opacity-50 cursor-pointer"
+              style={{ borderColor: theme.border }}
+            >
+              +7 DAYS
+            </button>
+            <button
+              type="button"
+              disabled={!canManage || busy}
+              onClick={() => void advanceDays(14)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 border text-white disabled:opacity-50 cursor-pointer"
               style={{ backgroundColor: theme.ink, borderColor: theme.ink }}
             >
-              <FastForward className="w-3.5 h-3.5" />
-              +7 DAYS
+              +14 DAYS
+            </button>
+            <button
+              type="button"
+              onClick={() => router.refresh()}
+              className="p-2 border bg-white hover:border-black cursor-pointer"
+              style={{ borderColor: theme.border, color: theme.muted }}
+              title="Refresh Ledger"
+              aria-label="Refresh Ledger"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -193,14 +333,18 @@ export function BrandOpsView({
         {!canManage && (
           <div
             className="border p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
-            style={{ backgroundColor: theme.surfaceMuted, borderColor: theme.border }}
+            style={{
+              backgroundColor: theme.surfaceMuted,
+              borderColor: theme.border,
+            }}
           >
             <div className="flex items-center gap-2">
               <Lock className="w-4 h-4" style={{ color: theme.accent }} />
               <span>
                 Read-only viewer mode. Sign in with{" "}
                 <strong className="font-mono">manager</strong> or{" "}
-                <strong className="font-mono">admin</strong> role to step the simulation engine.
+                <strong className="font-mono">admin</strong> role to step the
+                simulation engine.
               </span>
             </div>
             <Link
@@ -225,7 +369,49 @@ export function BrandOpsView({
           </div>
         )}
 
-        {/* SQL Double-Check Banner (Matches Screenshot #2) */}
+        {/* Active Market & Operational Signals Banner */}
+        <div
+          className="border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono"
+          style={{
+            borderColor: theme.accent,
+            backgroundColor: theme.accentSoft,
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="uppercase font-semibold"
+              style={{ color: theme.accent }}
+            >
+              ACTIVE SIGNALS:
+            </span>
+            {extras.latestSignal && (
+              <span>
+                <strong>D{extras.latestSignal.sim_day}</strong> · Weather:{" "}
+                <strong className="uppercase">
+                  {extras.latestSignal.weather_condition}
+                </strong>
+                {extras.latestSignal.is_payday_window ? " · Payday Window" : ""}
+              </span>
+            )}
+            {extras.decisionsLog[0] && (
+              <span>
+                {" "}
+                · Policy: <strong>{extras.decisionsLog[0].title}</strong> (D
+                {extras.decisionsLog[0].sim_day})
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setTab("events_opex")}
+            className="underline cursor-pointer"
+            style={{ color: theme.accent }}
+          >
+            Inspect Events →
+          </button>
+        </div>
+
+        {/* SQL Double-Check Banner */}
         <div
           className="border bg-white p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
           style={{ borderColor: theme.border }}
@@ -239,67 +425,100 @@ export function BrandOpsView({
             <div>
               <div className="text-xs font-mono uppercase font-semibold">
                 SQL DOUBLE-CHECK ACCOUNTING AUDIT —{" "}
-                {isReconciled ? "RECONCILED (0.0000 DRIFT)" : "DRIFT DETECTED"}
+                <span
+                  className={
+                    isReconciled ? "text-[#235E45]" : "text-[#B5382A]"
+                  }
+                >
+                  {isReconciled ? "RECONCILED (0.0000 DRIFT)" : "DRIFT DETECTED"}
+                </span>
               </div>
               <div className="text-xs" style={{ color: theme.muted }}>
-                Cash &amp; Inventory Asset Delta = Net Profit · Balanced Double-Entry Journal
+                Cash &amp; Asset Delta = Net Profit · Balanced Double-Entry Journal
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-5 text-xs font-mono tabular-nums">
             <div>
-              <div className="text-[10px]" style={{ color: theme.muted }}>NET REV</div>
+              <div className="text-[10px]" style={{ color: theme.muted }}>
+                NET REV
+              </div>
               <div className="font-semibold">{fmtUsd(netRev)}</div>
             </div>
             <div>
-              <div className="text-[10px]" style={{ color: theme.muted }}>DISCOUNTS</div>
+              <div className="text-[10px]" style={{ color: theme.muted }}>
+                DISCOUNTS
+              </div>
               <div className="font-semibold">{fmtUsd(discounts)}</div>
             </div>
             <div>
-              <div className="text-[10px]" style={{ color: theme.muted }}>COGS</div>
+              <div className="text-[10px]" style={{ color: theme.muted }}>
+                {isBanking ? "COST OF FUNDS" : "COGS"}
+              </div>
               <div className="font-semibold">{fmtUsd(cogs)}</div>
             </div>
             <div>
-              <div className="text-[10px]" style={{ color: theme.muted }}>WASTE / PROV</div>
+              <div className="text-[10px]" style={{ color: theme.muted }}>
+                {isBanking ? "PROVISIONS" : brand.sector === "clothing" ? "RETURNS" : "WASTE"}
+              </div>
               <div className="font-semibold">{fmtUsd(waste)}</div>
             </div>
             <div>
-              <div className="text-[10px]" style={{ color: theme.muted }}>OPEX</div>
+              <div className="text-[10px]" style={{ color: theme.muted }}>
+                OPEX
+              </div>
               <div className="font-semibold">{fmtUsd(opex)}</div>
             </div>
           </div>
         </div>
 
-        {/* 6 Editorial KPI Columns (Matches Screenshot #2) */}
+        {/* 6 Editorial KPI Columns */}
         <div
           className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-5 py-4 border-y"
           style={{ borderColor: theme.border }}
         >
           <div>
-            <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
+            <div
+              className="text-[11px] font-mono uppercase"
+              style={{ color: theme.muted }}
+            >
               Net Revenue
             </div>
             <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
               {fmtUsd(netRev)}
             </div>
-            <div className="text-[11px] font-mono" style={{ color: theme.muted }}>
-              {totalOrders.toLocaleString()} volume
+            <div
+              className="text-[11px] font-mono"
+              style={{ color: theme.muted }}
+            >
+              {totalOrders.toLocaleString()}{" "}
+              {isLogistics ? "shipments" : isBanking ? "ledger tx" : "orders"}
             </div>
           </div>
           <div>
-            <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
+            <div
+              className="text-[11px] font-mono uppercase"
+              style={{ color: theme.muted }}
+            >
               Gross Profit
             </div>
             <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#235E45]">
               {fmtUsd(grossProfit)}
             </div>
-            <div className="text-[11px] font-mono" style={{ color: theme.muted }}>
-              {netRev > 0 ? ((grossProfit / netRev) * 100).toFixed(1) : "0.0"}% margin
+            <div
+              className="text-[11px] font-mono"
+              style={{ color: theme.muted }}
+            >
+              {netRev > 0 ? ((grossProfit / netRev) * 100).toFixed(1) : "0.0"}%
+              margin
             </div>
           </div>
           <div>
-            <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
+            <div
+              className="text-[11px] font-mono uppercase"
+              style={{ color: theme.muted }}
+            >
               Net Profit (P&amp;L)
             </div>
             <div
@@ -309,205 +528,938 @@ export function BrandOpsView({
             >
               {fmtUsd(netProfit)}
             </div>
-            <div className="text-[11px] font-mono" style={{ color: theme.muted }}>
+            <div
+              className="text-[11px] font-mono"
+              style={{ color: theme.muted }}
+            >
               {netRev > 0 ? ((netProfit / netRev) * 100).toFixed(1) : "0.0"}% net
+              margin
             </div>
           </div>
           <div>
-            <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
-              OpEx + Waste
+            <div
+              className="text-[11px] font-mono uppercase"
+              style={{ color: theme.muted }}
+            >
+              OpEx + {isBanking ? "Prov" : "Waste"}
             </div>
             <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#B5382A]">
               {fmtUsd(opex + waste)}
             </div>
-            <div className="text-[11px] font-mono" style={{ color: theme.muted }}>
-              Waste {fmtUsd(waste)}
+            <div
+              className="text-[11px] font-mono"
+              style={{ color: theme.muted }}
+            >
+              {isBanking ? "Prov" : "Waste"} {fmtUsd(waste)}
             </div>
           </div>
           <div>
-            <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
+            <div
+              className="text-[11px] font-mono uppercase"
+              style={{ color: theme.muted }}
+            >
               Cash Balance
             </div>
             <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
               {fmtUsd(brand.cash_balance)}
             </div>
-            <div className="text-[11px] font-mono" style={{ color: theme.muted }}>
+            <div
+              className="text-[11px] font-mono"
+              style={{ color: theme.muted }}
+            >
               Start {fmtUsd(brand.opening_cash)}
             </div>
           </div>
           <div>
-            <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
-              Simulated Days
+            <div
+              className="text-[11px] font-mono uppercase"
+              style={{ color: theme.muted }}
+            >
+              {extras.sixthKpi.label}
             </div>
             <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
-              {pnlHistory.length}
+              {extras.sixthKpi.value}
             </div>
-            <div className="text-[11px] font-mono" style={{ color: theme.muted }}>
-              Line {fmtUsd(brand.credit_limit)}
+            <div
+              className="text-[11px] font-mono"
+              style={{ color: theme.accent }}
+            >
+              {extras.sixthKpi.sub}
             </div>
           </div>
         </div>
 
-        {/* Underline Tabs */}
-        <div
-          className="flex flex-wrap items-center gap-4 border-b text-xs font-mono uppercase tracking-wider"
-          style={{ borderColor: theme.border }}
-        >
-          {(
-            [
-              ["ledger", `LEDGER JOURNALS (${ledgerEntries.length})`],
-              ["secondary", secondaryLabel],
-              ["daily", `DAILY P&L (${pnlHistory.length})`],
-              ...(isAdmin ? [["team", `TEAM & ROLES (${users.length})`]] : []),
-            ] as const
-          ).map(([k, lbl]) => (
+        {/* Single-Row Horizontal Carousel Tab Bar (TEAM & ROLES right beside DAILY P&L) */}
+        <section>
+          <div
+            className="flex items-center border-b gap-1"
+            style={{ borderColor: theme.border }}
+          >
             <button
-              key={k}
               type="button"
-              onClick={() => setTab(k as typeof tab)}
-              className="py-2.5 border-b-2 transition-colors cursor-pointer"
-              style={{
-                borderColor: tab === k ? theme.accent : "transparent",
-                color: tab === k ? theme.ink : theme.muted,
-                fontWeight: tab === k ? 600 : 400,
-              }}
+              onClick={() => scrollTabs(-1)}
+              aria-label="Scroll tabs left"
+              className="shrink-0 p-1.5 mb-1 border bg-white hover:border-black transition-colors cursor-pointer"
+              style={{ borderColor: theme.border, color: theme.muted }}
             >
-              {lbl}
+              <ChevronLeft className="h-3.5 w-3.5" />
             </button>
-          ))}
-        </div>
 
-        {/* Tab Tables */}
-        <div className="border bg-white overflow-x-auto" style={{ borderColor: theme.border }}>
-          {tab === "ledger" && (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
-                  <th className="p-3">Day</th>
-                  <th className="p-3">Acct</th>
-                  <th className="p-3">Account Name</th>
-                  <th className="p-3">Scope</th>
-                  <th className="p-3 text-right">Debit</th>
-                  <th className="p-3 text-right">Credit</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ledgerEntries.map((l) => (
-                  <tr key={l.id} className="border-b" style={{ borderColor: theme.headerBg }}>
-                    <td className="p-3 font-mono">D{String(l.sim_day).padStart(3, "0")}</td>
-                    <td className="p-3 font-mono">{l.account_code}</td>
-                    <td className="p-3 font-medium">{l.account_name}</td>
-                    <td className="p-3 font-mono uppercase text-[11px]">
-                      {l.is_intercompany ? l.elimination_category ?? "intercompany" : "external"}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums">
-                      {l.debit > 0 ? fmtUsd(l.debit) : "—"}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums">
-                      {l.credit > 0 ? fmtUsd(l.credit) : "—"}
-                    </td>
+            <div
+              ref={tabRailRef}
+              className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto flex-nowrap whitespace-nowrap scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {tabItems.map((item) => {
+                const active = tab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setTab(item.key)}
+                    className="px-3.5 py-2.5 text-xs font-mono uppercase tracking-wider border-b-2 transition-colors shrink-0 cursor-pointer"
+                    style={{
+                      borderColor: active ? theme.accent : "transparent",
+                      color: active ? theme.ink : theme.muted,
+                      fontWeight: active ? 600 : 400,
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollTabs(1)}
+              aria-label="Scroll tabs right"
+              className="shrink-0 p-1.5 mb-1 border bg-white hover:border-black transition-colors cursor-pointer"
+              style={{ borderColor: theme.border, color: theme.muted }}
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* TAB 1: TRANSACTIONS / SHIPMENTS / BANK LEDGER */}
+          {tab === "transactions" && (
+            <div
+              className="border-x border-b bg-white overflow-x-auto"
+              style={{ borderColor: theme.border }}
+            >
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr
+                    className="border-b font-mono uppercase"
+                    style={{
+                      borderColor: theme.border,
+                      backgroundColor: theme.headerBg,
+                      color: theme.muted,
+                    }}
+                  >
+                    <th className="py-3 px-4">
+                      {isLogistics ? "Shipment #" : isBanking ? "Tx #" : "Order #"}
+                    </th>
+                    <th className="py-3 px-3">Sim Time</th>
+                    <th className="py-3 px-3">
+                      {isLogistics ? "Sender" : isBanking ? "Counterparty / Loan" : "Customer"}
+                    </th>
+                    <th className="py-3 px-3">Src</th>
+                    <th className="py-3 px-3">
+                      {isLogistics ? "SLA / Route" : isBanking ? "Memo" : "Items"}
+                    </th>
+                    <th className="py-3 px-3 text-right">
+                      {isBanking || isLogistics ? "Cost" : "Disc"}
+                    </th>
+                    <th className="py-3 px-3 text-right">
+                      {isBanking ? "Amount" : "Net Rev"}
+                    </th>
+                    <th className="py-3 px-3 text-right">
+                      {isBanking ? "Impact" : isLogistics ? "Profit" : "GP"}
+                    </th>
+                    <th className="py-3 px-4 text-right">
+                      {isBanking ? "Type" : "Rating"}
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {tab === "secondary" && (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
-                  <th className="p-3">Code / Day</th>
-                  <th className="p-3">Item / Entity</th>
-                  <th className="p-3">Primary</th>
-                  <th className="p-3">Activity</th>
-                  <th className="p-3 text-right">Status / Metric</th>
-                </tr>
-              </thead>
-              <tbody>
-                {secondaryRows.map((r, i) => (
-                  <tr key={i} className="border-b" style={{ borderColor: theme.headerBg }}>
-                    <td className="p-3 font-mono">{r.col1}</td>
-                    <td className="p-3 font-medium">{r.col2}</td>
-                    <td className="p-3 font-mono">{r.col3}</td>
-                    <td className="p-3 font-mono">{r.col4}</td>
-                    <td className="p-3 text-right font-mono">{r.col5}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {tab === "daily" && (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
-                  <th className="p-3">Day</th>
-                  <th className="p-3 text-right">Volume</th>
-                  <th className="p-3 text-right">Net Rev</th>
-                  <th className="p-3 text-right">COGS</th>
-                  <th className="p-3 text-right">Waste/Prov</th>
-                  <th className="p-3 text-right">Net Profit</th>
-                  <th className="p-3 text-right">Cash</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...pnlHistory].reverse().map((p) => (
-                  <tr key={p.sim_day} className="border-b" style={{ borderColor: theme.headerBg }}>
-                    <td className="p-3 font-mono">D{String(p.sim_day).padStart(3, "0")}</td>
-                    <td className="p-3 text-right font-mono tabular-nums">{p.orders_count}</td>
-                    <td className="p-3 text-right font-mono tabular-nums">{fmtUsd(p.net_revenue)}</td>
-                    <td className="p-3 text-right font-mono tabular-nums">{fmtUsd(p.cogs)}</td>
-                    <td className="p-3 text-right font-mono tabular-nums">{fmtUsd(p.waste_and_returns_cost)}</td>
-                    <td
-                      className={`p-3 text-right font-mono font-semibold tabular-nums ${
-                        p.net_profit >= 0 ? "text-[#235E45]" : "text-[#B5382A]"
-                      }`}
+                </thead>
+                <tbody>
+                  {extras.transactions.map((t) => (
+                    <tr
+                      key={t.id}
+                      className="border-b"
+                      style={{ borderColor: theme.headerBg }}
                     >
-                      {fmtUsd(p.net_profit)}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums">{fmtUsd(p.ending_cash)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <td className="py-2.5 px-4 font-mono font-medium whitespace-nowrap">
+                        {t.code}
+                      </td>
+                      <td
+                        className="py-2.5 px-3 font-mono whitespace-nowrap tabular-nums"
+                        style={{ color: theme.muted }}
+                      >
+                        D{String(t.sim_day).padStart(3, "0")} · {fmtHour(t.hour)}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-medium">{t.party}</div>
+                        <div
+                          className="text-[11px] font-mono"
+                          style={{ color: theme.muted }}
+                        >
+                          {t.sub_party}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono">
+                        <span
+                          className="px-1.5 py-0.5 text-[10px] uppercase border"
+                          style={{
+                            borderColor: theme.border,
+                            backgroundColor: theme.surfaceMuted,
+                          }}
+                        >
+                          {t.source}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 max-w-xs truncate" title={t.detail}>
+                        {t.detail}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {isBanking || isLogistics
+                          ? t.cost > 0
+                            ? fmtUsd(t.cost)
+                            : "—"
+                          : t.discount > 0
+                          ? `-${fmtUsd(t.discount)}`
+                          : "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium">
+                        {fmtUsd(t.amount)}
+                      </td>
+                      <td
+                        className={`py-2.5 px-3 text-right font-mono tabular-nums ${
+                          t.profit >= 0 ? "text-[#235E45]" : "text-[#B5382A]"
+                        }`}
+                      >
+                        {fmtUsd(t.profit)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono text-[11px]">
+                        {t.metric_label}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
 
-          {tab === "team" && isAdmin && (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
-                  <th className="p-3">Name</th>
-                  <th className="p-3">Email</th>
-                  <th className="p-3">Role</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.id} className="border-b" style={{ borderColor: theme.headerBg }}>
-                    <td className="p-3 font-medium">{u.display_name}</td>
-                    <td className="p-3 font-mono">{u.email}</td>
-                    <td className="p-3">
-                      <select
-                        value={u.role}
-                        onChange={(e) =>
-                          void updateUserRole(u.id, e.target.value as UserRole)
-                        }
-                        className="px-2 py-1 border bg-[#F7F4EE] font-mono"
-                        style={{ borderColor: theme.border }}
+          {/* TAB 2: INVENTORY & BOM / SIZE MATRIX / FLEET / LOAN BOOK */}
+          {tab === "inventory" && (
+            <div className="space-y-6 pt-4">
+              <div
+                className="bg-white border overflow-x-auto"
+                style={{ borderColor: theme.border }}
+              >
+                <div
+                  className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2"
+                  style={{
+                    borderColor: theme.border,
+                    backgroundColor: theme.headerBg,
+                  }}
+                >
+                  <span className="text-xs font-mono uppercase tracking-wider font-semibold">
+                    {extras.inventoryTables.primaryTitle}
+                  </span>
+                  <span className="text-[11px] font-mono" style={{ color: theme.muted }}>
+                    {extras.inventoryTables.primarySubtitle}
+                  </span>
+                </div>
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr
+                      className="border-b font-mono uppercase"
+                      style={{ borderColor: theme.border, color: theme.muted }}
+                    >
+                      {extras.inventoryTables.primaryHeaders.map((h) => (
+                        <th key={h} className="py-2.5 px-3">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {extras.inventoryTables.primaryRows.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="border-b"
+                        style={{ borderColor: theme.headerBg }}
                       >
-                        {ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className={`py-2.5 px-3 ${
+                              cIdx === 0 || cIdx >= row.length - 3
+                                ? "font-mono"
+                                : "font-medium"
+                            }`}
+                          >
+                            {cell}
+                          </td>
                         ))}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div
+                className="bg-white border overflow-x-auto"
+                style={{ borderColor: theme.border }}
+              >
+                <div
+                  className="px-4 py-3 border-b text-xs font-mono uppercase tracking-wider font-semibold"
+                  style={{
+                    borderColor: theme.border,
+                    backgroundColor: theme.headerBg,
+                  }}
+                >
+                  {extras.inventoryTables.secondaryTitle}
+                </div>
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr
+                      className="border-b font-mono uppercase"
+                      style={{ borderColor: theme.border, color: theme.muted }}
+                    >
+                      {extras.inventoryTables.secondaryHeaders.map((h) => (
+                        <th key={h} className="py-2.5 px-3">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {extras.inventoryTables.secondaryRows.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="border-b"
+                        style={{ borderColor: theme.headerBg }}
+                      >
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className={`py-2 px-3 ${
+                              cIdx === 1 ? "font-medium" : "font-mono"
+                            }`}
+                          >
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
-        </div>
+
+          {/* TAB 3: SUPPLY & WASTE / RETURNS / ROUTES / UNDERWRITING */}
+          {tab === "supply_waste" && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4">
+              <div
+                className="lg:col-span-7 bg-white border overflow-x-auto"
+                style={{ borderColor: theme.border }}
+              >
+                <div
+                  className="px-4 py-3 border-b flex flex-col gap-0.5"
+                  style={{
+                    borderColor: theme.border,
+                    backgroundColor: theme.headerBg,
+                  }}
+                >
+                  <span className="text-xs font-mono uppercase tracking-wider font-semibold">
+                    {extras.supplyTables.primaryTitle}
+                  </span>
+                  <span className="text-[11px] font-mono" style={{ color: theme.muted }}>
+                    {extras.supplyTables.primarySubtitle}
+                  </span>
+                </div>
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr
+                      className="border-b font-mono uppercase"
+                      style={{ borderColor: theme.border, color: theme.muted }}
+                    >
+                      {extras.supplyTables.primaryHeaders.map((h) => (
+                        <th key={h} className="py-2.5 px-3">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {extras.supplyTables.primaryRows.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="border-b"
+                        style={{ borderColor: theme.headerBg }}
+                      >
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className={`py-2 px-3 ${
+                              cIdx === 1 || cIdx === 2 ? "font-medium" : "font-mono"
+                            }`}
+                          >
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div
+                className="lg:col-span-5 bg-white border overflow-x-auto"
+                style={{ borderColor: theme.border }}
+              >
+                <div
+                  className="px-4 py-3 border-b text-xs font-mono uppercase tracking-wider font-semibold"
+                  style={{
+                    borderColor: theme.border,
+                    backgroundColor: theme.headerBg,
+                  }}
+                >
+                  {extras.supplyTables.secondaryTitle}
+                </div>
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr
+                      className="border-b font-mono uppercase"
+                      style={{ borderColor: theme.border, color: theme.muted }}
+                    >
+                      {extras.supplyTables.secondaryHeaders.map((h) => (
+                        <th key={h} className="py-2.5 px-3">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {extras.supplyTables.secondaryRows.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="border-b"
+                        style={{ borderColor: theme.headerBg }}
+                      >
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className={`py-2 px-3 ${
+                              cIdx === 0 ? "font-medium" : "font-mono tabular-nums"
+                            }`}
+                          >
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: MARKETING & COMMERCIAL LEVERS */}
+          {tab === "marketing" && (
+            <div className="space-y-6 pt-4">
+              <div
+                className="grid grid-cols-2 lg:grid-cols-5 gap-4 border bg-white p-4 text-xs"
+                style={{ borderColor: theme.border }}
+              >
+                <div>
+                  <div className="font-mono uppercase text-[10px]" style={{ color: theme.muted }}>
+                    {isBanking ? "Rate / Spread Mult" : "Price Multiplier"}
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-semibold">
+                    {params.price_multiplier.toFixed(2)}×
+                  </div>
+                </div>
+                <div>
+                  <div className="font-mono uppercase text-[10px]" style={{ color: theme.muted }}>
+                    Active Promo Discount
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-semibold">
+                    {params.promo_discount_pct.toFixed(1)}%
+                  </div>
+                </div>
+                <div>
+                  <div className="font-mono uppercase text-[10px]" style={{ color: theme.muted }}>
+                    Daily Marketing Budget
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-semibold">
+                    {fmtUsd(params.daily_marketing_budget)}/day
+                  </div>
+                </div>
+                <div>
+                  <div className="font-mono uppercase text-[10px]" style={{ color: theme.muted }}>
+                    60d Ad Spend + Discounts
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-semibold text-[#B45F24]">
+                    {fmtUsd(mktSpendTotal + discounts)}
+                  </div>
+                </div>
+                <div>
+                  <div className="font-mono uppercase text-[10px]" style={{ color: theme.muted }}>
+                    Net Revenue / Mkt Spend
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-semibold text-[#235E45]">
+                    {mktSpendTotal > 0 ? `${(netRev / mktSpendTotal).toFixed(1)}×` : "—"}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="bg-white border overflow-x-auto"
+                style={{ borderColor: theme.border }}
+              >
+                <div
+                  className="px-4 py-3 border-b text-xs font-mono uppercase tracking-wider font-semibold"
+                  style={{
+                    borderColor: theme.border,
+                    backgroundColor: theme.headerBg,
+                  }}
+                >
+                  10-Day Campaign, Pricing &amp; Demand Cohorts ({fmtUsd(grossRev)} Gross Rev)
+                </div>
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr
+                      className="border-b font-mono uppercase"
+                      style={{ borderColor: theme.border, color: theme.muted }}
+                    >
+                      <th className="py-3 px-4">Window</th>
+                      <th className="py-3 px-3 text-right">Volume</th>
+                      <th className="py-3 px-3 text-right">Gross Rev</th>
+                      <th className="py-3 px-3 text-right">Discounts</th>
+                      <th className="py-3 px-3 text-right">Ad Spend</th>
+                      <th className="py-3 px-3 text-right">Net Rev</th>
+                      <th className="py-3 px-3 text-right">Net Profit</th>
+                      <th className="py-3 px-4 text-right">ROAS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {marketingPeriods.map((b) => {
+                      const roas = b.mktSpend > 0 ? b.netRev / b.mktSpend : 0;
+                      return (
+                        <tr
+                          key={b.label}
+                          className="border-b"
+                          style={{ borderColor: theme.headerBg }}
+                        >
+                          <td className="py-2.5 px-4 font-mono font-semibold">
+                            {b.label}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {b.volume.toLocaleString()}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {fmtUsd(b.grossRev)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#B45F24]">
+                            {fmtUsd(b.discounts)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {fmtUsd(b.mktSpend)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium">
+                            {fmtUsd(b.netRev)}
+                          </td>
+                          <td
+                            className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${
+                              b.netProfit >= 0 ? "text-[#235E45]" : "text-[#B5382A]"
+                            }`}
+                          >
+                            {fmtUsd(b.netProfit)}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                            {roas.toFixed(1)}×
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: EVENTS & OPEX (6/6 SPLIT MATCHING ALDER & ROAST) */}
+          {tab === "events_opex" && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4">
+              <div
+                className="lg:col-span-6 bg-white border overflow-x-auto"
+                style={{ borderColor: theme.border }}
+              >
+                <div
+                  className="px-4 py-3 border-b text-xs font-mono uppercase tracking-wider font-semibold"
+                  style={{
+                    borderColor: theme.border,
+                    backgroundColor: theme.headerBg,
+                  }}
+                >
+                  Management Decisions &amp; Macro Weather Signals
+                </div>
+                <div className="divide-y" style={{ borderColor: theme.headerBg }}>
+                  {extras.decisionsLog.map((d) => (
+                    <div key={`dec-${d.id}`} className="p-4 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-semibold">{d.title}</span>
+                        <span
+                          className="font-mono uppercase text-[10px] px-2 py-0.5 border"
+                          style={{
+                            borderColor: theme.accent,
+                            color: theme.accent,
+                            backgroundColor: theme.accentSoft,
+                          }}
+                        >
+                          DECISION · D{d.sim_day}
+                        </span>
+                      </div>
+                      <p className="mt-1" style={{ color: theme.muted }}>
+                        {d.description}
+                      </p>
+                    </div>
+                  ))}
+                  {extras.macroSignals.slice(0, 12).map((m) => (
+                    <div key={`mac-${m.sim_day}`} className="px-4 py-3 text-xs flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-semibold">
+                          D{String(m.sim_day).padStart(3, "0")} ({m.day_name})
+                        </span>{" "}
+                        ·{" "}
+                        <span className="uppercase font-mono">{m.weather_condition}</span>
+                        {m.is_payday_window ? " · Payday Window" : ""}
+                      </div>
+                      <div className="font-mono tabular-nums">
+                        {m.orders_count} vol · {fmtUsd(m.net_revenue)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                className="lg:col-span-6 bg-white border overflow-x-auto"
+                style={{ borderColor: theme.border }}
+              >
+                <div
+                  className="px-4 py-3 border-b text-xs font-mono uppercase tracking-wider font-semibold"
+                  style={{
+                    borderColor: theme.border,
+                    backgroundColor: theme.headerBg,
+                  }}
+                >
+                  Double-Entry Ledger &amp; Itemized OpEx ({extras.ledgerEntries.length})
+                </div>
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr
+                      className="border-b font-mono uppercase"
+                      style={{ borderColor: theme.border, color: theme.muted }}
+                    >
+                      <th className="py-2.5 px-3">Day</th>
+                      <th className="py-2.5 px-2">Acct</th>
+                      <th className="py-2.5 px-3">Account</th>
+                      <th className="py-2.5 px-3 text-right">Debit</th>
+                      <th className="py-2.5 px-3 text-right">Credit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {extras.ledgerEntries.slice(0, 45).map((l) => (
+                      <tr
+                        key={l.id}
+                        className="border-b"
+                        style={{ borderColor: theme.headerBg }}
+                      >
+                        <td className="py-2 px-3 font-mono">
+                          D{String(l.sim_day).padStart(3, "0")}
+                        </td>
+                        <td className="py-2 px-2 font-mono">{l.account_code}</td>
+                        <td className="py-2 px-3">{l.account_name}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">
+                          {l.debit > 0 ? fmtUsd(l.debit) : "—"}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">
+                          {l.credit > 0 ? fmtUsd(l.credit) : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: CUSTOMERS / SENDER ACCOUNTS / BORROWERS */}
+          {tab === "customers" && (
+            <div
+              className="border-x border-b bg-white overflow-x-auto"
+              style={{ borderColor: theme.border }}
+            >
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr
+                    className="border-b font-mono uppercase"
+                    style={{
+                      borderColor: theme.border,
+                      backgroundColor: theme.headerBg,
+                      color: theme.muted,
+                    }}
+                  >
+                    <th className="py-3 px-4">Code</th>
+                    <th className="py-3 px-3">
+                      {isLogistics ? "Sender Account" : isBanking ? "Borrower" : "Customer"}
+                    </th>
+                    <th className="py-3 px-3">
+                      {isBanking ? "Risk Tier" : "Segment"}
+                    </th>
+                    <th className="py-3 px-3">State</th>
+                    <th className="py-3 px-3 text-right">
+                      {isLogistics ? "Avg Min" : isBanking ? "APY" : "Affinity"}
+                    </th>
+                    <th className="py-3 px-3 text-right">
+                      {isLogistics ? "On-Time %" : isBanking ? "LTV" : "Sat EMA"}
+                    </th>
+                    <th className="py-3 px-3 text-right">
+                      {isLogistics ? "Late %" : isBanking ? "DPD" : "Churn Risk"}
+                    </th>
+                    <th className="py-3 px-3 text-right">
+                      {isLogistics ? "Parcels" : isBanking ? "Orig Day" : "Orders"}
+                    </th>
+                    <th className="py-3 px-4 text-right">
+                      {isBanking ? "Exposure" : "Total Value"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {extras.customers.map((c) => (
+                    <tr
+                      key={c.code}
+                      className="border-b"
+                      style={{ borderColor: theme.headerBg }}
+                    >
+                      <td className="py-2.5 px-4 font-mono" style={{ color: theme.muted }}>
+                        {c.code}
+                      </td>
+                      <td className="py-2.5 px-3 font-medium">{c.name}</td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] uppercase">
+                        {c.segment}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px]">
+                        <span
+                          className={
+                            c.is_alert
+                              ? "text-[#B5382A] font-semibold"
+                              : "text-[#235E45]"
+                          }
+                        >
+                          {c.state}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {c.score_a}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {c.score_b}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {c.risk_pct}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium">
+                        {isBanking ? `D${c.volume}` : c.volume.toLocaleString()}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold">
+                        {fmtUsd(c.total_value)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* TAB 7: DAILY P&L (FULL 11-COLUMN ALDER & ROAST LEDGER) */}
+          {tab === "daily" && (
+            <div
+              className="border-x border-b bg-white overflow-x-auto"
+              style={{ borderColor: theme.border }}
+            >
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr
+                    className="border-b font-mono uppercase"
+                    style={{
+                      borderColor: theme.border,
+                      backgroundColor: theme.headerBg,
+                      color: theme.muted,
+                    }}
+                  >
+                    <th className="py-3 px-4">Day</th>
+                    <th className="py-3 px-3">Date</th>
+                    <th className="py-3 px-3 text-right">Volume</th>
+                    <th className="py-3 px-3 text-right">Net Rev</th>
+                    <th className="py-3 px-3 text-right">Disc</th>
+                    <th className="py-3 px-3 text-right">COGS</th>
+                    <th className="py-3 px-3 text-right">Gross Profit</th>
+                    <th className="py-3 px-3 text-right">Waste/Prov</th>
+                    <th className="py-3 px-3 text-right">OpEx</th>
+                    <th className="py-3 px-3 text-right">Net Profit</th>
+                    <th className="py-3 px-4 text-right">End Cash</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...pnlHistory].reverse().map((d) => {
+                    const gp = d.net_revenue - d.cogs;
+                    const dayOpex =
+                      d.labor_cost +
+                      d.rent_and_overhead +
+                      d.marketing_cost +
+                      d.shipping_expense +
+                      d.bank_fees_and_interest;
+                    return (
+                      <tr
+                        key={d.sim_day}
+                        className="border-b"
+                        style={{ borderColor: theme.headerBg }}
+                      >
+                        <td className="py-2.5 px-4 font-mono font-medium">
+                          D{String(d.sim_day).padStart(3, "0")}
+                        </td>
+                        <td
+                          className="py-2.5 px-3 font-mono"
+                          style={{ color: theme.muted }}
+                        >
+                          {d.sim_date}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium">
+                          {d.orders_count}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium">
+                          {fmtUsd(d.net_revenue)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#B45F24]">
+                          {fmtUsd(d.discounts)}
+                        </td>
+                        <td
+                          className="py-2.5 px-3 text-right font-mono tabular-nums"
+                          style={{ color: theme.muted }}
+                        >
+                          {fmtUsd(d.cogs)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                          {fmtUsd(gp)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#B5382A]">
+                          {fmtUsd(d.waste_and_returns_cost)}
+                        </td>
+                        <td
+                          className="py-2.5 px-3 text-right font-mono tabular-nums"
+                          style={{ color: theme.muted }}
+                        >
+                          {fmtUsd(dayOpex)}
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${
+                            d.net_profit >= 0 ? "text-[#235E45]" : "text-[#B5382A]"
+                          }`}
+                        >
+                          {fmtUsd(d.net_profit)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold">
+                          {fmtUsd(d.ending_cash)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* TAB 8: TEAM & ROLES (ADMIN ONLY, BESIDE DAILY P&L) */}
+          {tab === "team" && isAdmin && (
+            <div
+              className="border-x border-b bg-white overflow-x-auto"
+              style={{ borderColor: theme.border }}
+            >
+              <div
+                className="px-4 py-3 border-b text-xs"
+                style={{
+                  borderColor: theme.border,
+                  backgroundColor: theme.surfaceMuted,
+                  color: theme.muted,
+                }}
+              >
+                Assign workspace roles (<strong className="font-mono">customer</strong>,{" "}
+                <strong className="font-mono">analyst</strong>,{" "}
+                <strong className="font-mono">manager</strong>,{" "}
+                <strong className="font-mono">admin</strong>) across Hawthorne Holding &amp; all 9 subsidiaries.
+              </div>
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr
+                    className="border-b font-mono uppercase"
+                    style={{
+                      borderColor: theme.border,
+                      backgroundColor: theme.headerBg,
+                      color: theme.muted,
+                    }}
+                  >
+                    <th className="py-3 px-4">User</th>
+                    <th className="py-3 px-3">Email</th>
+                    <th className="py-3 px-3">Role</th>
+                    <th className="py-3 px-4 text-right">Update</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr
+                      key={u.id}
+                      className="border-b"
+                      style={{ borderColor: theme.headerBg }}
+                    >
+                      <td className="py-2.5 px-4 font-medium">{u.display_name}</td>
+                      <td
+                        className="py-2.5 px-3 font-mono"
+                        style={{ color: theme.muted }}
+                      >
+                        {u.email}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono uppercase font-semibold">
+                        {u.role}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <select
+                          aria-label={`Role for ${u.email}`}
+                          value={u.role}
+                          onChange={(e) =>
+                            void updateUserRole(u.id, e.target.value as UserRole)
+                          }
+                          className="px-2.5 py-1 border bg-white font-mono text-xs"
+                          style={{ borderColor: theme.border }}
+                        >
+                          {ROLES.map((r) => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

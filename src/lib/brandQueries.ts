@@ -581,11 +581,157 @@ export async function loadBrandStorefrontExtras(ctx: BrandBaseContext) {
   };
 }
 
-export async function loadBrandOpsExtras(ctx: BrandBaseContext) {
-  const sql = getSql();
-  const { brand } = ctx;
+export interface OpsTransactionRow {
+  id: number;
+  code: string;
+  sim_day: number;
+  hour: number;
+  party: string;
+  sub_party: string;
+  source: string;
+  detail: string;
+  discount: number;
+  amount: number;
+  cost: number;
+  profit: number;
+  metric_label: string;
+  is_alert: boolean;
+}
 
-  const [ledgerRows, secondaryRows, teamRows] = await Promise.all([
+export interface OpsTwoTableSet {
+  primaryTitle: string;
+  primarySubtitle: string;
+  primaryHeaders: string[];
+  primaryRows: string[][];
+  secondaryTitle: string;
+  secondaryHeaders: string[];
+  secondaryRows: string[][];
+}
+
+export interface OpsDecisionEventRow {
+  id: number;
+  sim_day: number;
+  decision_type: string;
+  title: string;
+  description: string;
+  actor_email: string | null;
+}
+
+export interface OpsMacroSignalRow {
+  sim_day: number;
+  sim_date: string;
+  day_name: string;
+  weather_condition: string;
+  is_payday_window: boolean;
+  orders_count: number;
+  net_revenue: number;
+}
+
+export interface OpsCustomerRow {
+  code: string;
+  name: string;
+  segment: string;
+  state: string;
+  score_a: string;
+  score_b: string;
+  risk_pct: string;
+  volume: number;
+  total_value: number;
+  is_alert: boolean;
+}
+
+export interface BrandOpsExtras {
+  latestSignal: {
+    sim_day: number;
+    sim_date: string;
+    weather_condition: string;
+    is_payday_window: boolean;
+  } | null;
+  transactions: OpsTransactionRow[];
+  inventoryTables: OpsTwoTableSet;
+  supplyTables: OpsTwoTableSet;
+  decisionsLog: OpsDecisionEventRow[];
+  macroSignals: OpsMacroSignalRow[];
+  ledgerEntries: Array<{
+    id: number;
+    sim_day: number;
+    account_code: string;
+    account_name: string;
+    debit: number;
+    credit: number;
+    is_intercompany: boolean;
+    elimination_category: string | null;
+    memo: string | null;
+  }>;
+  customers: OpsCustomerRow[];
+  activeCustomersCount: number;
+  atRiskCustomersCount: number;
+  sixthKpi: {
+    label: string;
+    value: string;
+    sub: string;
+  };
+  teamUsers: AuthUser[];
+}
+
+function fmtUsdStr(v: number, decimals = 2): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(v);
+}
+
+export async function loadBrandOpsExtras(
+  ctx: BrandBaseContext
+): Promise<BrandOpsExtras> {
+  const sql = getSql();
+  const { brand, params, pnlHistory } = ctx;
+  const isRetailFnb =
+    brand.sector === "coffee" ||
+    brand.sector === "restaurant" ||
+    brand.sector === "clothing";
+
+  const [
+    signalRows,
+    decisionRows,
+    macroRows,
+    ledgerRows,
+    teamRows,
+    txRows,
+    invPrimaryRows,
+    invSecondaryRows,
+    supPrimaryRows,
+    supSecondaryRows,
+    custRows,
+    custCountRows,
+    extraStatRows,
+  ] = await Promise.all([
+    sql`
+      SELECT sim_day, sim_date::text AS sim_date, weather_condition, is_payday_window
+      FROM dim_date
+      ORDER BY sim_day DESC
+      LIMIT 1
+    `,
+    sql`
+      SELECT id::int AS id, sim_day, decision_type, title, description, actor_email
+      FROM management_decisions
+      WHERE business_id = ${brand.id}
+      ORDER BY sim_day DESC, id DESC
+      LIMIT 20
+    `,
+    sql`
+      SELECT
+        d.sim_day, d.sim_date::text AS sim_date, d.day_name,
+        d.weather_condition, d.is_payday_window,
+        p.orders_count, p.net_revenue::float8 AS net_revenue
+      FROM dim_date d
+      JOIN daily_business_pnl p ON p.sim_day = d.sim_day AND p.business_id = ${brand.id}
+      WHERE d.weather_condition = 'rainy' OR d.is_payday_window = true OR d.is_weekend = true
+      ORDER BY d.sim_day DESC
+      LIMIT 25
+    `,
     sql`
       SELECT
         id::int AS id, sim_day, account_code, account_name,
@@ -594,29 +740,101 @@ export async function loadBrandOpsExtras(ctx: BrandBaseContext) {
       FROM ledger_entries
       WHERE business_id = ${brand.id}
       ORDER BY sim_day DESC, id DESC
-      LIMIT 60
+      LIMIT 80
     `,
+    sql`
+      SELECT id::text AS id, email, display_name, role, created_at::text AS created_at
+      FROM users
+      ORDER BY created_at ASC
+    `,
+    // 1. Transactions
+    isRetailFnb
+      ? sql`
+          SELECT
+            o.id::int AS id, o.sim_day, o.order_hour AS hour,
+            COALESCE(c.full_name, 'Web Guest') AS customer_name,
+            COALESCE(c.customer_segment, 'manual_web') AS segment,
+            o.channel, o.payment_method,
+            (o.created_by_user_id IS NOT NULL) AS is_web,
+            o.discount::float8 AS discount,
+            o.total_paid::float8 AS net_rev,
+            o.cogs_total::float8 AS cogs,
+            o.satisfaction_score::float8 AS rating,
+            COALESCE(
+              STRING_AGG(
+                oi.quantity || '× ' || p.name ||
+                CASE WHEN pv.size_label IS NOT NULL THEN ' (' || pv.size_label || ')' ELSE '' END,
+                ', '
+              ),
+              'Counter Order'
+            ) AS items_summary
+          FROM orders o
+          LEFT JOIN market_customers c ON c.id = o.customer_id
+          LEFT JOIN order_items oi ON oi.order_id = o.id
+          LEFT JOIN products p ON p.id = oi.product_id
+          LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+          WHERE o.business_id = ${brand.id}
+          GROUP BY o.id, o.sim_day, o.order_hour, c.full_name, c.customer_segment,
+            o.channel, o.payment_method, o.created_by_user_id, o.discount, o.total_paid, o.cogs_total, o.satisfaction_score
+          ORDER BY o.sim_day DESC, o.id DESC
+          LIMIT 60
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          SELECT
+            s.id::int AS id, s.sim_day, s.dispatch_hour AS hour,
+            COALESCE(src.brand_name, 'External 3PL Account') AS sender_name,
+            COALESCE(src.slug, 'external_3pl') AS sender_slug,
+            s.is_intercompany,
+            s.distance_km::float8 AS distance_km,
+            s.shipping_fee::float8 AS shipping_fee,
+            (s.driver_cost + s.fuel_cost)::float8 AS route_cost,
+            s.sla_target_min, s.actual_min, s.is_late,
+            o.satisfaction_score::float8 AS order_csat
+          FROM shipments s
+          LEFT JOIN businesses src ON src.id = s.source_business_id
+          LEFT JOIN orders o ON o.id = s.source_order_id
+          WHERE s.courier_business_id = ${brand.id}
+          ORDER BY s.sim_day DESC, s.id DESC
+          LIMIT 60
+        `
+      : sql`
+          SELECT
+            t.id::int AS id, t.sim_day, t.tx_type, t.is_intercompany,
+            COALESCE(cp.brand_name, l.borrower_name, 'External Market Pool') AS party,
+            COALESCE(l.loan_code || ' · ' || l.risk_tier, cp.slug, 'Treasury') AS sub_party,
+            t.amount::float8 AS amount,
+            COALESCE(t.memo, t.tx_type) AS memo
+          FROM bank_daily_transactions t
+          LEFT JOIN businesses cp ON cp.id = t.counterparty_business_id
+          LEFT JOIN bank_loans l ON l.id = t.loan_id
+          WHERE t.bank_business_id = ${brand.id}
+          ORDER BY t.sim_day DESC, t.id DESC
+          LIMIT 60
+        `,
+    // 2A. Inventory Primary
     brand.sector === "coffee" || brand.sector === "restaurant"
       ? sql`
           SELECT
-            i.code AS col1, i.name AS col2,
-            ROUND(COALESCE(SUM(l.qty_remaining), 0), 2)::text || ' ' || i.unit AS col3,
-            ROUND(COALESCE(SUM(l.spoiled_qty), 0), 2)::text || ' ' || i.unit AS col4,
-            i.shelf_life_days::text || 'd' AS col5
+            i.code, i.name, i.unit,
+            i.unit_cost::float8 AS unit_cost,
+            i.reorder_point::float8 AS reorder_point,
+            i.par_level::float8 AS par_level,
+            i.shelf_life_days,
+            COALESCE(SUM(l.qty_remaining), 0)::float8 AS qty_on_hand,
+            COALESCE(SUM(l.spoiled_qty), 0)::float8 AS spoiled_qty
           FROM ingredients i
           LEFT JOIN inventory_lots l ON l.ingredient_id = i.id
           WHERE i.business_id = ${brand.id}
-          GROUP BY i.id, i.code, i.name, i.unit, i.shelf_life_days
+          GROUP BY i.id, i.code, i.name, i.unit, i.unit_cost, i.reorder_point, i.par_level, i.shelf_life_days
           ORDER BY i.id ASC
         `
       : brand.sector === "clothing"
       ? sql`
           SELECT
-            variant_sku AS col1,
-            product_name || ' (' || size_label || ')' AS col2,
-            qty_on_hand::text || ' pcs' AS col3,
-            units_sold::text || ' sold' AS col4,
-            return_rate_pct::text || '% ret' AS col5
+            variant_sku, product_name, size_label, color_name,
+            qty_on_hand, days_on_hand, units_sold,
+            return_rate_pct::float8 AS return_rate_pct
           FROM v_clothing_size_performance
           WHERE slug = ${brand.slug}
           ORDER BY product_sku, size_label
@@ -624,52 +842,799 @@ export async function loadBrandOpsExtras(ctx: BrandBaseContext) {
       : brand.sector === "logistics"
       ? sql`
           SELECT
-            'D' || LPAD(sim_day::text, 3, '0') AS col1,
-            COALESCE(sender_brand, 'External 3PL') AS col2,
-            delivery_shipments::text || ' parcels' AS col3,
-            on_time_pct::text || '% SLA' AS col4,
-            COALESCE(avg_sender_satisfaction::text, '-') AS col5
-          FROM v_courier_sla_customer_impact
-          ORDER BY sim_day DESC, delivery_shipments DESC
-          LIMIT 40
+            sim_day, active_drivers, max_deliveries_per_day,
+            total_dispatched, on_time_rate_pct::float8 AS on_time_rate_pct
+          FROM fleet_daily_capacity
+          WHERE business_id = ${brand.id} AND sim_day > 0
+          ORDER BY sim_day DESC
+          LIMIT 30
         `
       : sql`
           SELECT
-            loan_code AS col1,
-            borrower_name AS col2,
-            risk_tier AS col3,
-            '$' || ROUND(outstanding_balance, 0)::text AS col4,
-            UPPER(status) AS col5
+            loan_code, borrower_name, risk_tier, originated_day,
+            principal::float8 AS principal,
+            outstanding_balance::float8 AS outstanding_balance,
+            apy_pct::float8 AS apy_pct,
+            days_past_due, status,
+            allowance_balance::float8 AS allowance_balance,
+            recovered_amount::float8 AS recovered_amount
+          FROM v_bank_credit_lifecycle
+          ORDER BY originated_day DESC, loan_code
+        `,
+    // 2B. Inventory Secondary
+    isRetailFnb
+      ? sql`
+          SELECT
+            p.sku, p.name, p.category,
+            ROUND(p.base_price * ${params.price_multiplier}, 2)::float8 AS effective_price,
+            p.unit_cost::float8 AS unit_cost,
+            COALESCE(SUM(oi.quantity), 0)::int AS units_sold
+          FROM products p
+          LEFT JOIN order_items oi ON oi.product_id = p.id
+          WHERE p.business_id = ${brand.id} AND p.is_active = true
+          GROUP BY p.id, p.sku, p.name, p.category, p.base_price, p.unit_cost
+          ORDER BY units_sold DESC, p.id ASC
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          SELECT
+            COALESCE(sender_brand, 'External 3PL') AS sender_name,
+            SUM(delivery_shipments)::int AS total_parcels,
+            SUM(late_shipments)::int AS late_parcels,
+            ROUND(AVG(avg_delivery_min), 1)::float8 AS avg_min,
+            ROUND(AVG(on_time_pct), 2)::float8 AS on_time_pct,
+            ROUND(AVG(avg_sender_satisfaction), 2)::float8 AS avg_csat
+          FROM v_courier_sla_customer_impact
+          GROUP BY COALESCE(sender_brand, 'External 3PL')
+          ORDER BY total_parcels DESC
+        `
+      : sql`
+          SELECT
+            account_code, owner_name, account_scope,
+            balance::float8 AS balance,
+            ROUND(interest_rate_apy * 100.0, 2)::float8 AS apy_pct,
+            status
+          FROM bank_accounts
+          WHERE bank_business_id = ${brand.id}
+          ORDER BY account_scope, balance DESC
+        `,
+    // 3A. Supply & Exceptions Primary
+    brand.sector === "coffee" || brand.sector === "restaurant"
+      ? sql`
+          SELECT
+            l.lot_code, i.name AS ingredient_name, i.unit,
+            l.received_day, l.expires_day,
+            l.qty_received::float8 AS qty_received,
+            l.qty_remaining::float8 AS qty_remaining,
+            l.unit_cost::float8 AS unit_cost,
+            l.spoiled_qty::float8 AS spoiled_qty
+          FROM inventory_lots l
+          JOIN ingredients i ON i.id = l.ingredient_id
+          WHERE l.business_id = ${brand.id}
+          ORDER BY l.received_day DESC, l.id DESC
+          LIMIT 50
+        `
+      : brand.sector === "clothing"
+      ? sql`
+          SELECT
+            r.sim_day, r.order_id::int AS order_id,
+            COALESCE(pv.variant_sku, 'SKU') AS variant_sku,
+            r.reason,
+            r.refund_amount::float8 AS refund_amount,
+            r.restockable,
+            r.write_off_cost::float8 AS write_off_cost
+          FROM order_returns r
+          LEFT JOIN product_variants pv ON pv.id = r.variant_id
+          WHERE r.business_id = ${brand.id}
+          ORDER BY r.sim_day DESC, r.id DESC
+          LIMIT 50
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          SELECT
+            s.sim_day, s.id::int AS shipment_id,
+            COALESCE(src.brand_name, 'External 3PL') AS sender_name,
+            s.distance_km::float8 AS distance_km,
+            s.sla_target_min, s.actual_min,
+            o.satisfaction_score::float8 AS order_csat
+          FROM shipments s
+          LEFT JOIN businesses src ON src.id = s.source_business_id
+          LEFT JOIN orders o ON o.id = s.source_order_id
+          WHERE s.courier_business_id = ${brand.id} AND s.is_late = true
+          ORDER BY s.sim_day DESC, s.id DESC
+          LIMIT 50
+        `
+      : sql`
+          SELECT
+            application_code, sim_day, applicant_name, risk_tier,
+            credit_score, dscr::float8 AS dscr,
+            collateral_ltv_pct::float8 AS ltv_pct,
+            requested_amount::float8 AS requested_amount,
+            decision, rejection_reason
+          FROM fact_bank_underwriting
+          ORDER BY sim_day DESC, id DESC
+          LIMIT 50
+        `,
+    // 3B. Supply & Waste Secondary
+    brand.sector === "coffee" || brand.sector === "restaurant"
+      ? sql`
+          SELECT
+            code, name, unit, shelf_life_days,
+            spoiled_qty::float8 AS spoiled_qty,
+            spoiled_cost::float8 AS spoiled_cost,
+            spoilage_rate_pct::float8 AS spoilage_rate_pct
+          FROM v_fnb_inventory_waste
+          WHERE slug = ${brand.slug}
+          ORDER BY spoiled_cost DESC
+        `
+      : brand.sector === "clothing"
+      ? sql`
+          SELECT
+            reason,
+            COUNT(*)::int AS return_count,
+            ROUND(COALESCE(SUM(refund_amount), 0), 2)::float8 AS refund_total,
+            ROUND(COALESCE(SUM(write_off_cost), 0), 2)::float8 AS write_off_total
+          FROM order_returns
+          WHERE business_id = ${brand.id}
+          GROUP BY reason
+          ORDER BY return_count DESC
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          SELECT
+            sim_day,
+            COUNT(*)::int AS parcels,
+            ROUND(SUM(shipping_fee), 2)::float8 AS shipping_rev,
+            ROUND(SUM(fuel_cost), 2)::float8 AS fuel_cost,
+            ROUND(SUM(driver_cost), 2)::float8 AS driver_cost
+          FROM shipments
+          WHERE courier_business_id = ${brand.id}
+          GROUP BY sim_day
+          ORDER BY sim_day DESC
+          LIMIT 25
+        `
+      : sql`
+          SELECT
+            sim_day, COALESCE(loan_code, 'POOL') AS loan_code,
+            tx_type, amount::float8 AS amount, memo
+          FROM fact_bank_transactions
+          WHERE tx_type IN ('loan_loss_provision', 'loan_recovery')
+          ORDER BY sim_day DESC, id DESC
+          LIMIT 30
+        `,
+    // 6. Customers / Accounts Directory
+    isRetailFnb
+      ? sql`
+          WITH spend AS (
+            SELECT customer_id, ROUND(COALESCE(SUM(total_paid), 0), 2)::float8 AS total_spent
+            FROM orders
+            WHERE business_id = ${brand.id} AND customer_id IS NOT NULL
+            GROUP BY customer_id
+          )
+          SELECT
+            c.customer_code AS code,
+            c.full_name AS name,
+            c.customer_segment AS segment,
+            CASE WHEN a.churn_risk >= 0.45 THEN 'AT RISK' ELSE 'ACTIVE' END AS state,
+            a.affinity_score::float8 AS score_a,
+            a.satisfaction_ema::float8 AS score_b,
+            ROUND(a.churn_risk * 100.0, 1)::float8 AS risk_pct,
+            a.total_orders AS volume,
+            COALESCE(s.total_spent, 0)::float8 AS total_value
+          FROM customer_brand_affinity a
+          JOIN market_customers c ON c.id = a.customer_id
+          LEFT JOIN spend s ON s.customer_id = a.customer_id
+          WHERE a.business_id = ${brand.id}
+          ORDER BY a.total_orders DESC, COALESCE(s.total_spent, 0) DESC
+          LIMIT 60
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          SELECT
+            COALESCE(src.slug, 'external_3pl') AS code,
+            COALESCE(src.brand_name, 'External 3PL Partners') AS name,
+            CASE WHEN s.is_intercompany THEN 'INTERCOMPANY' ELSE 'EXTERNAL_3PL' END AS segment,
+            CASE WHEN AVG(CASE WHEN s.is_late THEN 0.0 ELSE 1.0 END) >= 0.85 THEN 'HEALTHY' ELSE 'SLA WATCH' END AS state,
+            ROUND(AVG(s.actual_min), 1)::float8 AS score_a,
+            ROUND(100.0 * AVG(CASE WHEN s.is_late THEN 0.0 ELSE 1.0 END), 1)::float8 AS score_b,
+            ROUND(100.0 * AVG(CASE WHEN s.is_late THEN 1.0 ELSE 0.0 END), 1)::float8 AS risk_pct,
+            COUNT(*)::int AS volume,
+            ROUND(SUM(s.shipping_fee), 2)::float8 AS total_value
+          FROM shipments s
+          LEFT JOIN businesses src ON src.id = s.source_business_id
+          WHERE s.courier_business_id = ${brand.id}
+          GROUP BY COALESCE(src.slug, 'external_3pl'), COALESCE(src.brand_name, 'External 3PL Partners'), s.is_intercompany
+          ORDER BY total_value DESC
+        `
+      : sql`
+          SELECT
+            loan_code AS code,
+            borrower_name AS name,
+            risk_tier AS segment,
+            UPPER(status) AS state,
+            ROUND(interest_rate_apy * 100.0, 2)::float8 AS score_a,
+            collateral_ltv_pct::float8 AS score_b,
+            ROUND(days_past_due::numeric, 0)::float8 AS risk_pct,
+            originated_day AS volume,
+            GREATEST(outstanding_balance, charged_off_principal)::float8 AS total_value
           FROM bank_loans
           WHERE bank_business_id = ${brand.id}
-          ORDER BY risk_tier, outstanding_balance DESC
+          ORDER BY risk_tier, total_value DESC
         `,
-    sql`
-      SELECT id::text AS id, email, display_name, role, created_at::text AS created_at
-      FROM users
-      ORDER BY created_at ASC
-    `,
+    isRetailFnb
+      ? sql`
+          SELECT
+            COUNT(*) FILTER (WHERE churn_risk < 0.45)::int AS active_cnt,
+            COUNT(*) FILTER (WHERE churn_risk >= 0.45)::int AS risk_cnt
+          FROM customer_brand_affinity
+          WHERE business_id = ${brand.id} AND total_orders > 0
+        `
+      : Promise.resolve([{ active_cnt: 0, risk_cnt: 0 }]),
+    // Extra 6th KPI stat
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            nim_pct::float8 AS nim_pct,
+            ldr_pct::float8 AS ldr_pct,
+            npl_ratio_pct::float8 AS npl_ratio_pct
+          FROM bank_daily_ratios
+          WHERE bank_business_id = ${brand.id}
+          ORDER BY sim_day DESC
+          LIMIT 1
+        `
+      : brand.sector === "logistics"
+      ? sql`
+          SELECT
+            active_drivers, max_deliveries_per_day,
+            total_dispatched, on_time_rate_pct::float8 AS on_time_rate_pct
+          FROM fleet_daily_capacity
+          WHERE business_id = ${brand.id}
+          ORDER BY sim_day DESC
+          LIMIT 1
+        `
+      : Promise.resolve([]),
   ]);
 
-  return {
-    ledgerEntries: ledgerRows as Array<{
-      id: number;
+  // Build transactions
+  let transactions: OpsTransactionRow[] = [];
+  if (isRetailFnb) {
+    transactions = (
+      txRows as Array<{
+        id: number;
+        sim_day: number;
+        hour: number;
+        customer_name: string;
+        segment: string;
+        channel: string;
+        payment_method: string;
+        is_web: boolean;
+        discount: number;
+        net_rev: number;
+        cogs: number;
+        rating: number | null;
+        items_summary: string;
+      }>
+    ).map((r) => ({
+      id: r.id,
+      code: `${brand.sector === "clothing" ? "APP" : "ORD"}-D${String(r.sim_day).padStart(3, "0")}-${String(r.id).padStart(4, "0")}`,
+      sim_day: r.sim_day,
+      hour: r.hour,
+      party: r.customer_name,
+      sub_party: `${r.segment.replace(/_/g, " ")} · ${r.channel}`,
+      source: r.is_web ? "WEB" : "AUTO",
+      detail: r.items_summary,
+      discount: r.discount,
+      amount: r.net_rev,
+      cost: r.cogs,
+      profit: r.net_rev - r.cogs,
+      metric_label: r.rating !== null ? `${r.rating.toFixed(2)}★` : "—",
+      is_alert: false,
+    }));
+  } else if (brand.sector === "logistics") {
+    transactions = (
+      txRows as Array<{
+        id: number;
+        sim_day: number;
+        hour: number;
+        sender_name: string;
+        sender_slug: string;
+        is_intercompany: boolean;
+        distance_km: number;
+        shipping_fee: number;
+        route_cost: number;
+        sla_target_min: number;
+        actual_min: number;
+        is_late: boolean;
+        order_csat: number | null;
+      }>
+    ).map((r) => ({
+      id: r.id,
+      code: `SHP-D${String(r.sim_day).padStart(3, "0")}-${String(r.id).padStart(4, "0")}`,
+      sim_day: r.sim_day,
+      hour: r.hour,
+      party: r.sender_name,
+      sub_party: `${r.distance_km.toFixed(1)} km · ${r.actual_min}m / ${r.sla_target_min}m SLA`,
+      source: r.is_intercompany ? "IC_GRP" : "3PL",
+      detail: r.is_late ? "LATE DISPATCH" : "ON-TIME DELIVERY",
+      discount: 0,
+      amount: r.shipping_fee,
+      cost: r.route_cost,
+      profit: r.shipping_fee - r.route_cost,
+      metric_label: r.order_csat ? `${r.order_csat.toFixed(2)}★` : r.is_late ? "LATE" : "OK",
+      is_alert: r.is_late,
+    }));
+  } else {
+    transactions = (
+      txRows as Array<{
+        id: number;
+        sim_day: number;
+        tx_type: string;
+        is_intercompany: boolean;
+        party: string;
+        sub_party: string;
+        amount: number;
+        memo: string;
+      }>
+    ).map((r, idx) => ({
+      id: r.id,
+      code: `BNK-D${String(r.sim_day).padStart(3, "0")}-${String(r.id).padStart(4, "0")}`,
+      sim_day: r.sim_day,
+      hour: 9 + (idx % 9),
+      party: r.party,
+      sub_party: r.sub_party,
+      source: r.is_intercompany ? "IC_MDR" : "EXT",
+      detail: `${r.tx_type.replace(/_/g, " ")} — ${r.memo}`,
+      discount: 0,
+      amount: r.amount,
+      cost:
+        r.tx_type === "deposit_interest_expense" || r.tx_type === "loan_loss_provision"
+          ? r.amount
+          : 0,
+      profit:
+        r.tx_type === "deposit_interest_expense" || r.tx_type === "loan_loss_provision"
+          ? -r.amount
+          : r.amount,
+      metric_label: r.tx_type.toUpperCase(),
+      is_alert: r.tx_type === "loan_loss_provision",
+    }));
+  }
+
+  // Build Inventory Tables
+  let inventoryTables: OpsTwoTableSet;
+  if (brand.sector === "coffee" || brand.sector === "restaurant") {
+    const pRows = invPrimaryRows as Array<{
+      code: string;
+      name: string;
+      unit: string;
+      unit_cost: number;
+      reorder_point: number;
+      par_level: number;
+      shelf_life_days: number;
+      qty_on_hand: number;
+      spoiled_qty: number;
+    }>;
+    const sRows = invSecondaryRows as Array<{
+      sku: string;
+      name: string;
+      category: string;
+      effective_price: number;
+      unit_cost: number;
+      units_sold: number;
+    }>;
+    inventoryTables = {
+      primaryTitle: `Live Ingredient Stock & FIFO Cost Ledger (${pRows.length})`,
+      primarySubtitle: "Auto-restock triggers when stock falls below Reorder Point",
+      primaryHeaders: ["Code", "Ingredient", "Unit Cost", "Stock", "Reorder Pt", "Shelf Life", "Spoiled", "Status"],
+      primaryRows: pRows.map((r) => [
+        r.code,
+        r.name,
+        `${fmtUsdStr(r.unit_cost, 2)}/${r.unit}`,
+        `${r.qty_on_hand.toFixed(1)} ${r.unit}`,
+        `${r.reorder_point.toFixed(1)} ${r.unit}`,
+        `${r.shelf_life_days}d`,
+        `${r.spoiled_qty.toFixed(1)} ${r.unit}`,
+        r.qty_on_hand <= r.reorder_point ? "REORDER" : "HEALTHY",
+      ]),
+      secondaryTitle: `Product Unit Economics (${sRows.length} SKUs)`,
+      secondaryHeaders: ["SKU", "Product", "Category", "Price", "Unit Cost", "Gross Margin", "Units Sold"],
+      secondaryRows: sRows.map((r) => {
+        const margin = r.effective_price > 0 ? ((r.effective_price - r.unit_cost) / r.effective_price) * 100 : 0;
+        return [
+          r.sku,
+          r.name,
+          r.category.toUpperCase(),
+          fmtUsdStr(r.effective_price),
+          fmtUsdStr(r.unit_cost),
+          `${margin.toFixed(1)}%`,
+          r.units_sold.toLocaleString(),
+        ];
+      }),
+    };
+  } else if (brand.sector === "clothing") {
+    const pRows = invPrimaryRows as Array<{
+      variant_sku: string;
+      product_name: string;
+      size_label: string;
+      color_name: string;
+      qty_on_hand: number;
+      days_on_hand: number;
+      units_sold: number;
+      return_rate_pct: number;
+    }>;
+    const sRows = invSecondaryRows as Array<{
+      sku: string;
+      name: string;
+      category: string;
+      effective_price: number;
+      unit_cost: number;
+      units_sold: number;
+    }>;
+    inventoryTables = {
+      primaryTitle: `Apparel Variant Matrix (Size S–XL · ${pRows.length} Variants)`,
+      primarySubtitle: "Size-level inventory velocity, aging, and customer return rates",
+      primaryHeaders: ["Variant SKU", "Garment", "Size · Color", "On Hand", "Days On Hand", "Units Sold", "Return Rate", "Status"],
+      primaryRows: pRows.map((r) => [
+        r.variant_sku,
+        r.product_name,
+        `${r.size_label} · ${r.color_name}`,
+        `${r.qty_on_hand} pcs`,
+        `${r.days_on_hand}d`,
+        r.units_sold.toLocaleString(),
+        `${r.return_rate_pct.toFixed(1)}%`,
+        r.qty_on_hand <= 8 ? "RESTOCK" : "HEALTHY",
+      ]),
+      secondaryTitle: `Apparel Style Unit Economics (${sRows.length} Styles)`,
+      secondaryHeaders: ["SKU", "Style Name", "Category", "Selling Price", "Landed Cost", "Margin", "Units Sold"],
+      secondaryRows: sRows.map((r) => {
+        const margin = r.effective_price > 0 ? ((r.effective_price - r.unit_cost) / r.effective_price) * 100 : 0;
+        return [
+          r.sku,
+          r.name,
+          r.category.toUpperCase(),
+          fmtUsdStr(r.effective_price),
+          fmtUsdStr(r.unit_cost),
+          `${margin.toFixed(1)}%`,
+          r.units_sold.toLocaleString(),
+        ];
+      }),
+    };
+  } else if (brand.sector === "logistics") {
+    const pRows = invPrimaryRows as Array<{
       sim_day: number;
+      active_drivers: number;
+      max_deliveries_per_day: number;
+      total_dispatched: number;
+      on_time_rate_pct: number;
+    }>;
+    const sRows = invSecondaryRows as Array<{
+      sender_name: string;
+      total_parcels: number;
+      late_parcels: number;
+      avg_min: number;
+      on_time_pct: number;
+      avg_csat: number | null;
+    }>;
+    inventoryTables = {
+      primaryTitle: `Daily Fleet Capacity & Utilization (Last ${pRows.length} Days)`,
+      primarySubtitle: "Driver headcount directly sets parcel ceiling and SLA degradation",
+      primaryHeaders: ["Day", "Drivers", "Daily Capacity", "Dispatched", "Utilization", "On-Time SLA", "Status"],
+      primaryRows: pRows.map((r) => {
+        const util = r.max_deliveries_per_day > 0 ? (r.total_dispatched / r.max_deliveries_per_day) * 100 : 0;
+        return [
+          `D${String(r.sim_day).padStart(3, "0")}`,
+          `${r.active_drivers} vans`,
+          `${r.max_deliveries_per_day} parcels`,
+          `${r.total_dispatched}`,
+          `${util.toFixed(1)}%`,
+          `${r.on_time_rate_pct.toFixed(1)}%`,
+          r.on_time_rate_pct >= 90 ? "HEALTHY" : r.on_time_rate_pct >= 78 ? "STRAINED" : "BREACH RISK",
+        ];
+      }),
+      secondaryTitle: `SLA Performance by Sender Subsidiary (${sRows.length} Accounts)`,
+      secondaryHeaders: ["Sender Entity", "Total Parcels", "Late", "Avg Delivery", "On-Time %", "Sender CSAT"],
+      secondaryRows: sRows.map((r) => [
+        r.sender_name,
+        r.total_parcels.toLocaleString(),
+        r.late_parcels.toLocaleString(),
+        `${r.avg_min.toFixed(1)} min`,
+        `${r.on_time_pct.toFixed(1)}%`,
+        r.avg_csat ? `${r.avg_csat.toFixed(2)}★` : "—",
+      ]),
+    };
+  } else {
+    const pRows = invPrimaryRows as Array<{
+      loan_code: string;
+      borrower_name: string;
+      risk_tier: string;
+      originated_day: number;
+      principal: number;
+      outstanding_balance: number;
+      apy_pct: number;
+      days_past_due: number;
+      status: string;
+      allowance_balance: number;
+      recovered_amount: number;
+    }>;
+    const sRows = invSecondaryRows as Array<{
       account_code: string;
-      account_name: string;
-      debit: number;
-      credit: number;
-      is_intercompany: boolean;
-      elimination_category: string | null;
-      memo: string | null;
-    }>,
-    secondaryRows: secondaryRows as Array<{
-      col1: string;
-      col2: string;
-      col3: string;
-      col4: string;
-      col5: string;
-    }>,
+      owner_name: string;
+      account_scope: string;
+      balance: number;
+      apy_pct: number;
+      status: string;
+    }>;
+    inventoryTables = {
+      primaryTitle: `SME Loan Book & Credit Lifecycle (${pRows.length} Facilities)`,
+      primarySubtitle: "Stage-1 Active · Stage-2 Delinquent 30 · Stage-3 NPL 90 · Default & Recovery",
+      primaryHeaders: ["Loan #", "Borrower", "Tier", "Orig Day", "Principal", "Outstanding", "APY", "DPD", "Status"],
+      primaryRows: pRows.map((r) => [
+        r.loan_code,
+        r.borrower_name,
+        r.risk_tier,
+        `D${r.originated_day}`,
+        fmtUsdStr(r.principal, 0),
+        fmtUsdStr(r.outstanding_balance, 0),
+        `${r.apy_pct.toFixed(2)}%`,
+        `${r.days_past_due}d`,
+        r.status.toUpperCase(),
+      ]),
+      secondaryTitle: `Deposit & Subsidiary Treasury Book (${sRows.length} Accounts)`,
+      secondaryHeaders: ["Account #", "Account Holder", "Scope", "Balance", "APY", "Status"],
+      secondaryRows: sRows.map((r) => [
+        r.account_code,
+        r.owner_name,
+        r.account_scope.replace(/_/g, " ").toUpperCase(),
+        fmtUsdStr(r.balance, 0),
+        `${r.apy_pct.toFixed(2)}%`,
+        r.status.toUpperCase(),
+      ]),
+    };
+  }
+
+  // Build Supply & Exceptions Tables (7/5 Split)
+  let supplyTables: OpsTwoTableSet;
+  if (brand.sector === "coffee" || brand.sector === "restaurant") {
+    const pRows = supPrimaryRows as Array<{
+      lot_code: string;
+      ingredient_name: string;
+      unit: string;
+      received_day: number;
+      expires_day: number;
+      qty_received: number;
+      qty_remaining: number;
+      unit_cost: number;
+      spoiled_qty: number;
+    }>;
+    const sRows = supSecondaryRows as Array<{
+      code: string;
+      name: string;
+      unit: string;
+      shelf_life_days: number;
+      spoiled_qty: number;
+      spoiled_cost: number;
+      spoilage_rate_pct: number;
+    }>;
+    supplyTables = {
+      primaryTitle: `FIFO Inventory Lots & Restock Batches (${pRows.length})`,
+      primarySubtitle: "Received lots, expiry schedule & remaining balance",
+      primaryHeaders: ["Lot Code", "Ingredient", "Window", "Received", "Remaining", "Lot Cost", "Status"],
+      primaryRows: pRows.map((r) => [
+        r.lot_code,
+        r.ingredient_name,
+        `D${r.received_day} → Exp D${r.expires_day}`,
+        `${r.qty_received.toFixed(1)} ${r.unit}`,
+        `${r.qty_remaining.toFixed(1)} ${r.unit}`,
+        fmtUsdStr(r.qty_received * r.unit_cost),
+        r.spoiled_qty > 0 ? "TRIM/EXPIRED" : r.qty_remaining <= 0 ? "DEPLETED" : "ACTIVE",
+      ]),
+      secondaryTitle: `Perishable Spoilage & Waste Summary (${sRows.length})`,
+      secondaryHeaders: ["Ingredient", "Shelf Life", "Spoiled Qty", "Waste Cost"],
+      secondaryRows: sRows.map((r) => [
+        r.name,
+        `${r.shelf_life_days}d`,
+        `${r.spoiled_qty.toFixed(1)} ${r.unit}`,
+        fmtUsdStr(r.spoiled_cost),
+      ]),
+    };
+  } else if (brand.sector === "clothing") {
+    const pRows = supPrimaryRows as Array<{
+      sim_day: number;
+      order_id: number;
+      variant_sku: string;
+      reason: string;
+      refund_amount: number;
+      restockable: boolean;
+      write_off_cost: number;
+    }>;
+    const sRows = supSecondaryRows as Array<{
+      reason: string;
+      return_count: number;
+      refund_total: number;
+      write_off_total: number;
+    }>;
+    supplyTables = {
+      primaryTitle: `Apparel Customer Returns Log (Recent ${pRows.length})`,
+      primarySubtitle: "Restockable returns credit physical inventory; non-restockable hit write-offs",
+      primaryHeaders: ["Day", "Variant SKU", "Reason", "Refund", "Disposition", "Write-Off"],
+      primaryRows: pRows.map((r) => [
+        `D${String(r.sim_day).padStart(3, "0")}`,
+        r.variant_sku,
+        r.reason.replace(/_/g, " "),
+        fmtUsdStr(r.refund_amount),
+        r.restockable ? "RESTOCKED" : "WRITTEN OFF",
+        fmtUsdStr(r.write_off_cost),
+      ]),
+      secondaryTitle: `Return Reasons Breakdown`,
+      secondaryHeaders: ["Reason", "Count", "Refunds", "Write-Offs"],
+      secondaryRows: sRows.map((r) => [
+        r.reason.replace(/_/g, " ").toUpperCase(),
+        String(r.return_count),
+        fmtUsdStr(r.refund_total),
+        fmtUsdStr(r.write_off_total),
+      ]),
+    };
+  } else if (brand.sector === "logistics") {
+    const pRows = supPrimaryRows as Array<{
+      sim_day: number;
+      shipment_id: number;
+      sender_name: string;
+      distance_km: number;
+      sla_target_min: number;
+      actual_min: number;
+      order_csat: number | null;
+    }>;
+    const sRows = supSecondaryRows as Array<{
+      sim_day: number;
+      parcels: number;
+      shipping_rev: number;
+      fuel_cost: number;
+      driver_cost: number;
+    }>;
+    supplyTables = {
+      primaryTitle: `Late Delivery SLA Exceptions (Recent ${pRows.length})`,
+      primarySubtitle: "Breaches degrade sender rating & customer loyalty across sibling brands",
+      primaryHeaders: ["Day", "Sender", "Dist", "SLA vs Actual", "CSAT"],
+      primaryRows: pRows.map((r) => [
+        `D${String(r.sim_day).padStart(3, "0")}`,
+        r.sender_name,
+        `${r.distance_km.toFixed(1)} km`,
+        `${r.actual_min}m / ${r.sla_target_min}m`,
+        r.order_csat ? `${r.order_csat.toFixed(2)}★` : "—",
+      ]),
+      secondaryTitle: `Daily Fleet Route Cost Ledger (Last ${sRows.length} Days)`,
+      secondaryHeaders: ["Day", "Parcels", "Fuel Cost", "Driver Pay"],
+      secondaryRows: sRows.map((r) => [
+        `D${String(r.sim_day).padStart(3, "0")}`,
+        String(r.parcels),
+        fmtUsdStr(r.fuel_cost),
+        fmtUsdStr(r.driver_cost),
+      ]),
+    };
+  } else {
+    const pRows = supPrimaryRows as Array<{
+      application_code: string;
+      sim_day: number;
+      applicant_name: string;
+      risk_tier: string;
+      credit_score: number;
+      dscr: number;
+      ltv_pct: number;
+      requested_amount: number;
+      decision: string;
+      rejection_reason: string | null;
+    }>;
+    const sRows = supSecondaryRows as Array<{
+      sim_day: number;
+      loan_code: string;
+      tx_type: string;
+      amount: number;
+      memo: string;
+    }>;
+    supplyTables = {
+      primaryTitle: `SME Credit Underwriting Decision Funnel (Recent ${pRows.length})`,
+      primarySubtitle: "Automated DSCR, Credit Score, LTV & Liquidity LDR gatechecks",
+      primaryHeaders: ["App #", "Day", "Applicant", "Tier · Score", "DSCR / LTV", "Amount", "Decision"],
+      primaryRows: pRows.map((r) => [
+        r.application_code,
+        `D${r.sim_day}`,
+        r.applicant_name,
+        `${r.risk_tier} (${r.credit_score})`,
+        `${r.dscr.toFixed(2)}x / ${r.ltv_pct.toFixed(0)}%`,
+        fmtUsdStr(r.requested_amount, 0),
+        r.decision === "approved"
+          ? "APPROVED"
+          : `REJECTED (${r.rejection_reason ?? "policy"})`,
+      ]),
+      secondaryTitle: `Credit Provisions & Recoveries (${sRows.length})`,
+      secondaryHeaders: ["Day", "Loan", "Event Type", "Amount"],
+      secondaryRows: sRows.map((r) => [
+        `D${String(r.sim_day).padStart(3, "0")}`,
+        r.loan_code,
+        r.tx_type === "loan_recovery" ? "RECOVERY" : "PROVISION",
+        fmtUsdStr(r.amount),
+      ]),
+    };
+  }
+
+  // Customers / Accounts Directory
+  const typedCustomers = (
+    custRows as Array<{
+      code: string;
+      name: string;
+      segment: string;
+      state: string;
+      score_a: number;
+      score_b: number;
+      risk_pct: number;
+      volume: number;
+      total_value: number;
+    }>
+  ).map((r) => ({
+    code: r.code,
+    name: r.name,
+    segment: r.segment.replace(/_/g, " "),
+    state: r.state,
+    score_a: isRetailFnb
+      ? r.score_a.toFixed(2)
+      : brand.sector === "logistics"
+      ? `${r.score_a.toFixed(1)}m`
+      : `${r.score_a.toFixed(2)}%`,
+    score_b: isRetailFnb
+      ? r.score_b.toFixed(2)
+      : brand.sector === "logistics"
+      ? `${r.score_b.toFixed(1)}%`
+      : `${r.score_b.toFixed(0)}% LTV`,
+    risk_pct:
+      brand.sector === "banking" ? `${r.risk_pct.toFixed(0)}d DPD` : `${r.risk_pct.toFixed(1)}%`,
+    volume: r.volume,
+    total_value: r.total_value,
+    is_alert: r.state === "AT RISK" || r.state === "NPL_90" || r.state === "WRITTEN_OFF" || r.state === "SLA WATCH",
+  }));
+
+  const cc = (custCountRows[0] as { active_cnt: number; risk_cnt: number } | undefined) ?? {
+    active_cnt: 0,
+    risk_cnt: 0,
+  };
+
+  let sixthKpi: { label: string; value: string; sub: string };
+  if (brand.sector === "banking") {
+    const r = (extraStatRows[0] as
+      | { nim_pct: number; ldr_pct: number; npl_ratio_pct: number }
+      | undefined) ?? { nim_pct: 0, ldr_pct: 0, npl_ratio_pct: 0 };
+    sixthKpi = {
+      label: "Bank Health (LDR / NPL)",
+      value: `${r.ldr_pct.toFixed(1)}% LDR`,
+      sub: `NIM ${r.nim_pct.toFixed(2)}% · NPL ${r.npl_ratio_pct.toFixed(2)}%`,
+    };
+  } else if (brand.sector === "logistics") {
+    const f = (extraStatRows[0] as
+      | { active_drivers: number; max_deliveries_per_day: number; on_time_rate_pct: number }
+      | undefined) ?? { active_drivers: 15, max_deliveries_per_day: 360, on_time_rate_pct: 92 };
+    sixthKpi = {
+      label: "Fleet & SLA Health",
+      value: `${f.on_time_rate_pct.toFixed(1)}% SLA`,
+      sub: `${f.active_drivers} drivers · ${f.max_deliveries_per_day}/day cap`,
+    };
+  } else {
+    sixthKpi = {
+      label: "Customer Health",
+      value: `${cc.active_cnt} active`,
+      sub: `${cc.risk_cnt} at-risk`,
+    };
+  }
+
+  return {
+    latestSignal: (signalRows[0] as BrandOpsExtras["latestSignal"]) ?? null,
+    transactions,
+    inventoryTables,
+    supplyTables,
+    decisionsLog: decisionRows as OpsDecisionEventRow[],
+    macroSignals: macroRows as OpsMacroSignalRow[],
+    ledgerEntries: ledgerRows as BrandOpsExtras["ledgerEntries"],
+    customers: typedCustomers,
+    activeCustomersCount: isRetailFnb ? cc.active_cnt : typedCustomers.length,
+    atRiskCustomersCount: isRetailFnb ? cc.risk_cnt : typedCustomers.filter((c) => c.is_alert).length,
+    sixthKpi,
     teamUsers: teamRows as AuthUser[],
   };
 }

@@ -27,13 +27,15 @@ export default async function BrandOpsPage(context: {
       <BrandOpsView
         user={user}
         brand={ctx.brand}
+        params={ctx.params}
         clock={ctx.clock}
         theme={theme}
         pnlHistory={ctx.pnlHistory}
         isReconciled={ctx.isReconciled}
-        ledgerEntries={extras.ledgerEntries}
-        secondaryRows={extras.secondaryRows}
-        teamUsers={user?.role === "admin" ? extras.teamUsers : []}
+        extras={{
+          ...extras,
+          teamUsers: user?.role === "admin" ? extras.teamUsers : [],
+        }}
       />
     </AppShell>
   );
