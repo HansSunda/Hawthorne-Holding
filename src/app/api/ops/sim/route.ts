@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { advanceHoldingSimulation } from "@/lib/sim/runner";
+import { resetHoldingDataset } from "@/lib/sim/resetHolding";
 
 export const dynamic = "force-dynamic";
 
@@ -147,8 +148,10 @@ export async function POST(req: NextRequest) {
         | "update_params"
         | "set_company_auto"
         | "set_all_auto"
-        | "set_speed";
+        | "set_speed"
+        | "reset_simulation";
       days?: number;
+      seed?: number;
       targetSlugs?: string[];
       respectAutoToggles?: boolean;
       businessId?: number;
@@ -161,6 +164,21 @@ export async function POST(req: NextRequest) {
       daily_marketing_budget?: number;
       decisionTitle?: string;
     };
+
+    if (body.action === "reset_simulation") {
+      if (auth.user.role !== "admin") {
+        return NextResponse.json(
+          { error: "Admin role required to reset the dataset." },
+          { status: 403 }
+        );
+      }
+      const seedVal =
+        typeof body.seed === "number" && Number.isFinite(body.seed) && body.seed > 0
+          ? Math.floor(body.seed)
+          : 20260101;
+      const result = await resetHoldingDataset({ seed: seedVal });
+      return NextResponse.json(result);
+    }
 
     if (body.action === "advance") {
       const days = Math.max(1, Math.min(14, Number(body.days ?? 1)));

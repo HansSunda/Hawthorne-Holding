@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Play, Pause, Save, ShieldAlert, CheckCircle2 } from "lucide-react";
-import { getBrandMeta } from "@/lib/brandThemes";
+import { Play, Pause, Save, ShieldAlert, CheckCircle2, RotateCcw } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import type {
   AuthUser,
   BusinessOperatingParams,
@@ -135,8 +135,47 @@ export function OpsClient({
     initialParam?.daily_marketing_budget ?? 40
   );
   const [decisionNote, setDecisionNote] = useState("");
+  const [seedInput, setSeedInput] = useState("20260101");
+  const [resetting, setResetting] = useState(false);
 
   const canManage = user?.role === "manager" || user?.role === "admin";
+  const isAdmin = user?.role === "admin";
+
+  async function handleResetDataset() {
+    if (
+      !window.confirm(
+        "Reset seluruh dataset Hawthorne Holding (ke-9 perusahaan) kembali ke Day 0 (2026-01-01) dengan seed ini? Seluruh transaksi, P&L, dan log simulasi akan di-reset."
+      )
+    ) {
+      return;
+    }
+    setResetting(true);
+    setFeedback(null);
+    setError(null);
+    try {
+      const seedNum = Number(seedInput) || 20260101;
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset_simulation", seed: seedNum }),
+      });
+      const data = (await res.json()) as { error?: string; seed?: number };
+      if (!res.ok) {
+        setError(data.error ?? "Failed to reset holding dataset.");
+        return;
+      }
+      setAutoMap(Object.fromEntries(businesses.map((b) => [b.slug, false])));
+      setSpeed(1);
+      setFeedback(
+        `Holding dataset reset cleanly to Day 0 (2026-01-01) with deterministic seed ${data.seed ?? seedNum}.`
+      );
+      router.refresh();
+    } catch {
+      setError("Network error while resetting dataset.");
+    } finally {
+      setResetting(false);
+    }
+  }
 
   function handleSelectBrand(slug: string) {
     setSelectedSlug(slug);
@@ -376,13 +415,36 @@ export function OpsClient({
           </button>
           <button
             type="button"
-            disabled={!canManage || advancing}
+            disabled={!canManage || advancing || resetting}
             onClick={() => void handleAdvance(7)}
             className="inline-flex items-center gap-2 px-4 py-2 border border-[#1C1714] text-[#1C1714] text-xs font-mono uppercase tracking-wider hover:bg-[#EFECE4] disabled:opacity-50 cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
             Advance +7 Days
           </button>
+
+          {isAdmin && (
+            <div className="flex items-center border border-[#E2DACD] bg-white">
+              <input
+                type="number"
+                aria-label="Deterministic simulation seed"
+                value={seedInput}
+                onChange={(e) => setSeedInput(e.target.value)}
+                disabled={resetting}
+                className="w-24 px-2.5 py-2 text-xs font-mono focus:outline-none disabled:opacity-50"
+              />
+              <button
+                type="button"
+                disabled={resetting || advancing}
+                onClick={() => void handleResetDataset()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono uppercase text-[#B5382A] border-l border-[#E2DACD] hover:bg-[#B5382A]/10 disabled:opacity-50 cursor-pointer"
+                title="Reset Holding dataset back to Day 0 (Admin only)"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {resetting ? "Resetting..." : "Reset"}
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -421,7 +483,6 @@ export function OpsClient({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {businesses.map((b) => {
-            const meta = getBrandMeta(b.slug);
             const on = Boolean(autoMap[b.slug]);
             const isBusy = togglingSlug === b.slug || togglingSlug === "ALL";
             return (
@@ -430,11 +491,8 @@ export function OpsClient({
                 className="border border-[#E2DACD] bg-[#F7F4EE]/60 p-3.5 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: meta?.accent ?? "#B45F24" }}
-                    />
+                  <div className="flex items-center gap-2.5">
+                    <BrandLogo slug={b.slug} size={24} className="shrink-0" />
                     <span className="font-medium text-sm text-[#1C1714] truncate">
                       {b.brand_name}
                     </span>

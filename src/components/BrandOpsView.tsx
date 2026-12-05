@@ -12,6 +12,7 @@ import {
   Lock,
   LogIn,
   RefreshCw,
+  RotateCcw,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -145,6 +146,7 @@ export function BrandOpsView({
     Boolean(brand.is_auto_running)
   );
   const [speed, setSpeed] = useState<number>(clock?.speed_multiplier ?? 1);
+  const [seedInput, setSeedInput] = useState("20260101");
   const tabRailRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -289,6 +291,42 @@ export function BrandOpsView({
       router.refresh();
     } catch {
       setErr("Network error.");
+    }
+  }
+
+  async function resetDataset() {
+    if (
+      !window.confirm(
+        "Reset seluruh dataset Hawthorne Holding (ke-9 perusahaan) kembali ke Day 0 (2026-01-01) dengan seed ini? Seluruh transaksi, P&L, dan log simulasi akan di-reset."
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    setErr(null);
+    try {
+      const seedNum = Number(seedInput) || 20260101;
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset_simulation", seed: seedNum }),
+      });
+      const data = (await res.json()) as { error?: string; seed?: number };
+      if (!res.ok) {
+        setErr(data.error ?? "Failed to reset dataset.");
+        return;
+      }
+      setIsAutoRunning(false);
+      setSpeed(1);
+      setMsg(
+        `Dataset reset cleanly to Day 0 (2026-01-01) with deterministic seed ${data.seed ?? seedNum}.`
+      );
+      router.refresh();
+    } catch {
+      setErr("Network error while resetting dataset.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -449,6 +487,32 @@ export function BrandOpsView({
             >
               +14 DAYS
             </button>
+            {isAdmin && (
+              <div
+                className="flex items-center border bg-white"
+                style={{ borderColor: theme.border }}
+              >
+                <input
+                  type="number"
+                  aria-label="Deterministic seed"
+                  value={seedInput}
+                  onChange={(e) => setSeedInput(e.target.value)}
+                  disabled={busy}
+                  className="w-24 px-2 py-2 text-xs font-mono focus:outline-none disabled:opacity-50"
+                />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void resetDataset()}
+                  className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-mono uppercase text-[#B5382A] border-l hover:bg-[#B5382A]/10 disabled:opacity-50 cursor-pointer"
+                  style={{ borderColor: theme.border }}
+                  title="Reset Holding dataset back to Day 0 (Admin only)"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  RESET
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => router.refresh()}

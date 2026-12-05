@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { checkDatabaseHealth, getSql } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
+import { BrandLogo } from "@/components/BrandLogo";
 import type { BusinessSummary, HoldingClock, SectorType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -174,9 +175,12 @@ export default async function HomePage() {
 
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="space-y-2">
-              <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-[#1C1714]">
-                Hawthorne &amp; Co. Holdings
-              </h1>
+              <div className="flex items-center gap-3.5">
+                <BrandLogo slug="holding" size={42} className="shrink-0" />
+                <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-[#1C1714]">
+                  Hawthorne &amp; Co. Holdings
+                </h1>
+              </div>
               <p className="text-sm sm:text-base text-[#5C4B3E] max-w-3xl leading-relaxed">
                 All 9 subsidiaries live across 5 sectors ({customerCount} shared
                 customers), inter-company dispatch via Cairn Courier Co. (
@@ -294,8 +298,11 @@ export default async function HomePage() {
                               /{brand.slug} →
                             </span>
                           </div>
-                          <div className="font-serif text-xl font-medium text-[#1C1714]">
-                            {brand.brand_name}
+                          <div className="flex items-center gap-2.5">
+                            <BrandLogo slug={brand.slug} size={28} className="shrink-0" />
+                            <div className="font-serif text-xl font-medium text-[#1C1714]">
+                              {brand.brand_name}
+                            </div>
                           </div>
                           <p className="text-xs text-[#5C4B3E] leading-relaxed">
                             {brand.tagline}

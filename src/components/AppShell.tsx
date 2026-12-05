@@ -9,8 +9,8 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  Building2,
 } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   BRAND_DIRECTORY,
   SECTOR_GROUPS,
@@ -95,13 +95,13 @@ export function AppShell({
           <Link
             href="/"
             onClick={onNavigate}
-            className={`flex items-center gap-2 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
+            className={`flex items-center gap-2.5 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
               !activeBrandSlug
                 ? "bg-[#1C1714] text-[#F7F4EE]"
                 : "text-[#3D3128] hover:bg-black/5"
             }`}
           >
-            <Building2 className="w-3.5 h-3.5 shrink-0" />
+            <BrandLogo slug="holding" size={22} className="shrink-0" />
             <span className="truncate">Hawthorne Command Center</span>
           </Link>
         </div>
@@ -137,10 +137,7 @@ export function AppShell({
                           : undefined
                       }
                     >
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: item.accent }}
-                      />
+                      <BrandLogo slug={item.slug} size={22} className="shrink-0" />
                       <span className="truncate">{item.brand_name}</span>
                     </Link>
                   );
@@ -169,11 +166,19 @@ export function AppShell({
           }}
         >
           <div
-            className="h-16 px-4 flex items-center justify-between border-b shrink-0"
+            className="h-16 px-3.5 flex items-center justify-between border-b shrink-0"
             style={{ borderColor: theme.border }}
           >
-            <Link href="/" className="font-mono text-[11px] uppercase tracking-[0.14em] font-semibold">
-              HAWTHORNE &amp; CO.
+            <Link href="/" className="flex items-center gap-2.5 min-w-0">
+              <BrandLogo slug="holding" size={28} className="shrink-0" />
+              <div className="min-w-0 leading-tight">
+                <div className="font-serif text-xs font-semibold tracking-wider text-[#1C1714] truncate">
+                  HAWTHORNE &amp; CO.
+                </div>
+                <div className="text-[9px] font-mono uppercase tracking-[0.14em] text-[#7D6C5D] truncate">
+                  International Holdings
+                </div>
+              </div>
             </Link>
             <button
               type="button"
@@ -216,8 +221,13 @@ export function AppShell({
               <Link
                 href={activeBrandSlug ? `/brands/${activeBrandSlug}` : "/"}
                 onClick={() => setMobileOpen(false)}
-                className="group flex items-baseline gap-2.5 min-w-0 whitespace-nowrap"
+                className="group flex items-center gap-2.5 min-w-0 whitespace-nowrap"
               >
+                <BrandLogo
+                  slug={activeMeta?.slug ?? "holding"}
+                  size={26}
+                  className="shrink-0"
+                />
                 <span className="font-serif text-xl sm:text-2xl tracking-tight font-medium truncate">
                   {activeMeta ? activeMeta.short_name : "Hawthorne & Co."}
                 </span>
