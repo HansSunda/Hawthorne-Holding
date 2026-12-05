@@ -1,126 +1,232 @@
 # Hawthorne & Co. Holdings — Multi-Sector Digital Twin & Analytics Warehouse
 
-An end-to-end **Consolidated Enterprise Business Simulator & BI Data Warehouse** spanning **1 Holding Company + 9 Operating Subsidiaries across 5 Sectors** (Specialty Coffee, Dining, Apparel, Last-Mile Logistics, and Commercial Banking), built on **Next.js 16 + Neon PostgreSQL 18 + Vercel**.
+**Hawthorne & Co. Holdings** adalah platform **Simulator Bisnis Multi-Sektor & Data Warehouse Analitik (BI)** berbasis **Next.js 16 + Neon PostgreSQL 18 + Vercel** yang menyatukan **1 Holding Company + 9 Anak Perusahaan di 5 Sektor Industri** (*Specialty Coffee, Restaurant/Dining, Apparel/Clothing, Last-Mile Logistics, dan Commercial Banking*) dalam satu ekosistem data kausal yang saling terhubung.
 
-> **Sibling Standalone Showcase:** Looking for the single-entity flagship storefront & simulation sandbox? See [**Alder & Roast Coffee Co.**](https://alder-roast-coffee-sim.vercel.app) (kept independent as a clean standalone product).
-
----
-
-## Live Production Portal
-
-- **Web App & Holding Command Center:** https://hawthorne-holding-sim.vercel.app
-- **Public Read-Only SQL Sandbox:** https://hawthorne-holding-sim.vercel.app/sql-lab
-- **Star Schema CSV Export Pack:** [`analytics/exports/`](./analytics/exports) (20 Power BI & Google Sheets-ready CSV files)
+> **Aplikasi Pendamping (Standalone):** Mencari etalase & simulasi bisnis tunggal khusus kedai kopi? Lihat [**Alder & Roast Coffee Co.**](https://alder-roast-coffee-sim.vercel.app) yang tetap dipelihara terpisah sebagai showcase single-entity.
 
 ---
 
-## Architecture & Inter-Company Causality
+## 1. Tujuan Pembuatan
 
-Unlike isolated mock datasets, every entity inside **Hawthorne & Co. Holdings** shares market pools, logistics infrastructure, and banking rails inside a single multi-tenant Neon Postgres database:
+Proyek ini dibuat sebagai **portofolio Data Analyst, Analytics Engineer, dan Business Intelligence (BI)** *end-to-end* yang menghasilkan **data operasional dan keuangan nyata dari mesin simulasi kausal**, bukan dataset mock statis dari file CSV biasa.
+
+Secara spesifik, Hawthorne & Co. Holdings dirancang untuk mendemonstrasikan dan menguji skenario analitik perusahaan konglomerasi di dunia nyata:
+
+1. **Konsolidasi Holding & Eliminasi Inter-Company (`1:1`)** — Memisahkan *Standalone Revenue* dari *Consolidated Revenue* dengan eliminasi otomatis biaya pengiriman internal (*Cairn Courier Co.*) dan biaya MDR transaksi kartu (*Sterling & Vale Bank*) dengan **varians eliminasi `0.0000`**.
+2. **Audit Akuntansi Double-Entry Zero-Drift** — Setiap hari simulasi per entitas (`business_id, sim_day`) mencatat jurnal *debit/credit* seimbang yang direkonsiliasi terhadap mutasi kas dan persediaan (**`0.0000` drift**).
+3. **Kanibalisasi & Perebutan Pangsa Pasar Intra-Sektor** — Ketiga brand kopi, dua brand restoran, dan dua brand pakaian bersaing memperebutkan **300 pelanggan** di *Shared Customer Pool*; perubahan harga atau promo satu brand dapat menggerus penjualan brand saudaranya (*sister-brand spillover*).
+4. **Kausalitas Lintas Sektor (Cross-Sector Spillover)** — Keterlambatan pengiriman kurir (*Cairn Courier SLA*) menurunkan rating kepuasan (*CSAT*) dan afinitas pelanggan terhadap toko F&B maupun pakaian pengirimnya.
+5. **Dinamika Sektor Khusus (Unit Economics & Risk)** — Mencakup manajemen bahan mudah busuk **FIFO** (*spoilage waste*) di F&B, matriks ukuran **`S / M / L / XL`** & retur pakaian, kapasitas armada kurir harian, hingga siklus kredit komersial 6 tahap (**IFRS-9**: *underwriting → disbursement → repayment → delinquency → default → recovery*) di *Sterling & Vale Bank*.
+
+---
+
+## 2. Link Portal Live
+
+| Portal / Endpoint | URL | Kegunaan |
+| :--- | :--- | :--- |
+| **Holding Command Center** | https://hawthorne-holding-sim.vercel.app | Ringkasan P&L konsolidasi, *Elimination Bridge*, SLA kurir, rasio bank, & 9 kartu anak perusahaan |
+| **Holding Operations Control** | https://hawthorne-holding-sim.vercel.app/ops | Kontrol simulasi global (Auto-Run 9 entitas, speed, Advance Days `1–365`, Reset Seed, & tuas operasional) |
+| **Management Decisions** | https://hawthorne-holding-sim.vercel.app/decisions | Log keputusan strategis & evaluasi dampak kausal *Before vs. After* (5 hari) |
+| **BI Analytics & CSV Export** | https://hawthorne-holding-sim.vercel.app/analytics | Workbench analitik multi-dimensi, matriks kanibalisasi, & unduh 20 CSV Star Schema |
+| **Public Read-Only SQL Lab** | https://hawthorne-holding-sim.vercel.app/sql-lab | Editor PostgreSQL publik (`SELECT`/`WITH`) dengan explorer skema & ekspor CSV |
+| **Account & Role Login** | https://hawthorne-holding-sim.vercel.app/login | Registrasi / login akun berbasis sesi (`admin`, `manager`, `analyst`, `customer`) |
+
+---
+
+## 3. Struktur Grup (1 Holding + 9 Anak Perusahaan di 5 Sektor)
+
+Seluruh entitas beroperasi di dalam satu skema PostgreSQL terintegrasi dan dapat diakses langsung melalui sidebar sektor di sisi kiri portal:
+
+| Sektor | Anak Perusahaan | Slug | Model Bisnis & Fokus Analitik |
+| :--- | :--- | :--- | :--- |
+| **Coffee** | **Alder & Roast Coffee Co.** | `alder-roast` | Flagship specialty coffee & bakery; sensitif terhadap bahan baku susu/biji kopi FIFO |
+| **Coffee** | **Birch & Steam Coffee** | `birch-steam` | High-throughput commuter bar; fokus elastisitas harga, promo, & efisiensi staf |
+| **Coffee** | **Rowan Espresso House** | `rowan-house` | Premium third-place espresso lounge; fokus margin artisan & retensi sore hari |
+| **Restaurant** | **Hearth & Sage Bistro** | `hearth-sage` | Wood-fired seasonal bistro; tiket rata-rata tinggi, protein FIFO, & *table service* |
+| **Restaurant** | **Bramble & Bowl Kitchen** | `bramble-bowl` | Fast-casual grain kitchen; volume pesan antar tinggi ke *Cairn Courier* |
+| **Clothing** | **Linen & Loom Goods** | `linen-loom` | Everyday apparel dasar; pelacakan stok ukuran `S/M/L/XL`, markdown, & retur |
+| **Clothing** | **Wren & Stitch Atelier** | `wren-stitch` | Capsule drop akhir pekan; margin awal tinggi dengan dinamika retur & kanibalisasi |
+| **Logistics** | **Cairn Courier Co.** | `cairn-courier` | Kurir *last-mile* grup + 3PL eksternal; kapasitas driver harian & audit **On-Time SLA** |
+| **Banking** | **Sterling & Vale Bank** | `sterling-vale` | Merchant acquiring (MDR grup) + pinjaman UKM (*Prime / Standard / Subprime*) & **NPL** |
+
+---
+
+## 4. Arsitektur & Kausalitas Ekonomi Antar-Perusahaan
 
 ```mermaid
 flowchart TD
-  POOL["Shared Customer Pool (300 Customers)"] --> COFFEE["Coffee Sector: Alder & Roast, Birch & Steam, Rowan Espresso House"]
-  POOL --> DINING["Restaurant Sector: Hearth & Sage Bistro, Bramble & Bowl Kitchen"]
-  POOL --> APPAREL["Apparel Sector: Linen & Loom Goods, Wren & Stitch Atelier"]
+  POOL["Shared Customer Pool (300 Pelanggan)"] --> COFFEE["Sektor Coffee (Alder, Birch, Rowan)"]
+  POOL --> DINING["Sektor Restaurant (Hearth & Sage, Bramble & Bowl)"]
+  POOL --> APPAREL["Sektor Clothing (Linen & Loom, Wren & Stitch)"]
 
-  COFFEE -->|"channel = delivery"| CAIRN["Cairn Courier Co. (Internal + External 3PL)"]
-  DINING -->|"channel = delivery"| CAIRN
-  APPAREL -->|"channel = delivery"| CAIRN
-  CAIRN -->|"Late SLA Penalty -> CSAT & Affinity Decay"| COFFEE
-  CAIRN -->|"Late SLA Penalty -> CSAT & Affinity Decay"| DINING
-  CAIRN -->|"Late SLA Penalty -> CSAT & Affinity Decay"| APPAREL
+  COFFEE -->|"Order Delivery"| CAIRN["Cairn Courier Co. (Internal + Eksternal 3PL)"]
+  DINING -->|"Order Delivery"| CAIRN
+  APPAREL -->|"Order Delivery"| CAIRN
+  CAIRN -->|"Keterlambatan SLA -> Penurunan CSAT & Afinitas"| COFFEE
+  CAIRN -->|"Keterlambatan SLA -> Penurunan CSAT & Afinitas"| DINING
+  CAIRN -->|"Keterlambatan SLA -> Penurunan CSAT & Afinitas"| APPAREL
 
   COFFEE -->|"Card MDR + Treasury"| BANK["Sterling & Vale Bank"]
   DINING -->|"Card MDR + Treasury"| BANK
   APPAREL -->|"Card MDR + Treasury"| BANK
   CAIRN -->|"Card MDR + Treasury"| BANK
-  SME["External Retail Deposits & SME Loans (Prime / Standard / Subprime)"] <-->|"Interest, Delinquency & NPL"| BANK
+  SME["Nasabah Eksternal (Deposito & Kredit UKM)"] <-->|"Bunga, Kolektibilitas, & NPL"| BANK
 
-  BANK --> HOLDING["Hawthorne & Co. Holdings (Consolidated P&L)"]
-  CAIRN -->|"1:1 Courier Elimination"| HOLDING
-  BANK -->|"1:1 MDR Elimination"| HOLDING
+  BANK --> HOLDING["Hawthorne & Co. Holdings (P&L Konsolidasi)"]
+  CAIRN -->|"Eliminasi 1:1 Biaya Kurir"| HOLDING
+  BANK -->|"Eliminasi 1:1 Biaya MDR"| HOLDING
 ```
 
-### Financial & Data Integrity Invariants
-- **540 / 540 Ledger-to-Cash Reconciliation (`0.0000 drift`):** Every `(business_id, sim_day)` posts balanced double-entry journals (`ledger_entries`) reconciled to cash and inventory asset changes.
-- **Exact `1:1` Double Inter-Company Elimination (`0.0000 variance`):** Internal courier fees (`Cairn Courier`) and card acquiring MDR fees (`Sterling & Vale Bank`) eliminate cleanly between Standalone and Consolidated P&L.
+### Invarian Integritas Data & Keuangan
+- **Zero Accounting Drift (`0.0000`):** Setiap perubahan kas dan persediaan harian cocok persis dengan Laba Bersih (`net_profit`) serta jurnal berimbang di `ledger_entries`.
+- **Exact `1:1` Elimination (`0.0000` variance):** Pendapatan inter-company pada *Cairn Courier* dan *Sterling & Vale* sama persis dengan beban inter-company di seluruh toko pengirim.
 
 ---
 
-## 60-Day Simulation Results & Case Study Findings
+## 5. Panduan Penggunaan Aplikasi
 
-Simulated over **60 consecutive business days (`2026-01-01` to `2026-03-02`)**: a **30-day baseline** followed by **3 controlled cross-sector management experiments at Day 30** and a **30-day post-intervention evaluation window**.
+### A. Navigasi, Logo & Animasi Sidebar
+- **Sidebar Direktori Sektor (Kiri):** Menampilkan lambang crest **Hawthorne & Co.** dan **logo khusus masing-masing dari 9 anak perusahaan** yang dikelompokkan berdasarkan 5 sektor.
+- **Animasi Collapse / Expand:** Klik ikon panel (`Collapse sidebar` / `Open subsidiary directory`) di kiri atas untuk menutup atau membuka sidebar dengan animasi geser-lebar (`300ms` *cubic-bezier*) yang halus. Di perangkat seluler, menu laci (*mobile drawer*) juga menggunakan animasi buka/tutup serupa.
+- **Tema Adaptif:** Memilih salah satu anak perusahaan otomatis mengganti palet warna UI, identitas header, label tab etalase (*Coffeehouse, Espresso Bar, Bistro, Boutique, Dispatch Hub, Banking Hall*), dan konteks analitik ke brand tersebut.
 
-### Consolidated Holding Summary (Days 1–60)
-| Metric | 60-Day Value |
-| :--- | ---: |
-| **Total Subsidiary Activity Rows** | **56,238** |
-| **Standalone Net Revenue** | **$866,029.19** |
-| **Inter-Company Eliminations** | **-$49,794.21** |
-| **Consolidated Net Revenue** | **$816,235.00** |
-| **Consolidated Net Profit** | **-$55,499.46** |
-| **Reconciled Entity-Days (`v_holding_accounting_reconciliation`)** | **540 / 540 (`0.0000` max drift & imbalance)** |
-| **Inter-Company Elimination Variance** | **$0.0000** |
+### B. Sistem Peran & Hak Akses (RBAC)
+Portal dapat dijelajahi oleh publik secara *read-only*, sedangkan eksekusi simulasi dan perubahan parameter memerlukan login di `/login`:
 
-### Subsidiary Performance Breakdown (60 Days)
-| Entity | Sector | 60d Volume | 60d Net Revenue | 60d Net Profit | Ending Cash |
-| :--- | :--- | ---: | ---: | ---: | ---: |
-| **Hearth & Sage Bistro** (`hearth-sage`) | Restaurant | 8,693 orders | $224,865.00 | **+$55,215.75** | $130,053.65 |
-| **Bramble & Bowl Kitchen** (`bramble-bowl`) | Restaurant | 8,170 orders | $135,536.50 | **+$15,940.83** | $57,871.04 |
-| **Wren & Stitch Atelier** (`wren-stitch`) | Clothing | 1,009 orders | $133,131.00 | **+$253.64** | $70,512.14 |
-| **Rowan Espresso House** (`rowan-house`) | Coffee | 8,825 orders | $93,409.25 | **+$5,816.16** | $64,106.41 |
-| **Cairn Courier Co.** (`cairn-courier`) | Logistics | 12,997 parcels | $74,871.48 | **+$6,158.90** | $56,158.90 |
-| **Linen & Loom Goods** (`linen-loom`) | Clothing | 912 orders | $71,160.20 | -$17,491.18 | $54,408.32 |
-| **Alder & Roast Coffee Co.** (`alder-roast`) | Coffee | 7,393 orders | $62,971.65 | -$11,047.74 | $33,984.16 |
-| **Birch & Steam Coffee** (`birch-steam`) | Coffee | 7,030 orders | $40,018.71 | -$23,217.80 | $9,198.64 |
-| **Sterling & Vale Bank** (`sterling-vale`) | Banking | 1,209 ledger tx | $30,065.39 | -$87,128.03 | $162,871.97 |
-
-### Key Analytical Findings from the 3 Experiments (Days 1–30 vs. Days 31–60)
-
-1. **Commuter Coffee Repricing & Lean Staffing (`birch-steam`):**
-   - Increasing price multiplier (`1.00x -> 1.15x`), launching a targeted 10% promo, and right-sizing floor staff (`4 -> 3`) narrowed Birch & Steam's daily loss by **35.5%** (`-$470.59/day` to `-$303.33/day`) while **Alder & Roast** (`-$186.09 -> -$182.17/day`) and **Rowan Espresso House** (`+$82.46 -> +$111.41/day`) continued growing.
-2. **Apparel Margin vs. Cross-Brand Cannibalization (`linen-loom` vs. `wren-stitch`):**
-   - Cutting store staffing (`3 -> 2`) plus a 10% promo and higher marketing spend at **Linen & Loom** halved daily losses (`-$386.14/day -> -$196.90/day`), while cannibalizing sister apparel brand **Wren & Stitch Atelier** (`+$18.30/day -> -$9.85/day`).
-3. **Fleet Capacity Investment Protected Delivery SLA (`cairn-courier`):**
-   - Expanding active drivers from `12 -> 15` lifted Cairn Courier's average **On-Time SLA** from **`90.28%`** (`6,482` parcels in Days 1–30) to **`96.18%`** (`6,515` parcels in Days 31–60) and increased daily profit by **+19.1%** (`+$93.70/day -> +$111.60/day`).
-4. **Commercial Banking Credit Risk Diagnostics (`sterling-vale` Day 60):**
-   - Total Deposits reached **$2,217,589.07** against **$1,073,847.32** SME Loans (**48.42% LDR**, **3.40% NIM**), with **44.47% Fee Income Share** from group MDR.
-   - Portfolio **NPL Ratio escalated from `5.45%` (Day 30) to `9.87%` (Day 60)** (`$105,986.11` non-performing), driven **100% by the `Subprime` cohort (`54.51%` NPL rate, 2/4 loans)** vs. **`0.00%` NPL** across both `Prime` ($548,989.49) and `Standard` ($330,430.39).
-
----
-
-## Application Routes
-
-| Route | Purpose |
+| Peran (`Role`) | Hak Akses |
 | :--- | :--- |
-| `/` | Holding Command Center — Consolidated P&L, Elimination Bridge, SLA, Banking Ratios, & 9 Subsidiary Cards |
-| `/brands/[slug]` | Sector-adaptive Subsidiary Portals (POS storefront, FIFO inventory, `S/M/L/XL` lookbook, Cairn dispatch log, Sterling credit cohorts) |
-| `/ops` | Operations Control — Advance simulated days (`+1d`/`+7d`), adjust subsidiary levers (`manager`/`admin`), reconciliation audit |
-| `/decisions` | Management Decisions — 5-day Before/After KPI evaluation & cross-brand sister-entity spillover matrix |
-| `/analytics` | BI Dashboard — Consolidated/Sector/Brand slicing, daily trajectory, cannibalization matrix, & 14 CSV downloads |
-| `/sql-lab` | Public Read-Only PostgreSQL Sandbox — Direct `SELECT`/`WITH` editor (200-row cap, 4s timeout) + schema explorer |
-| `/login` | PostgreSQL Session Auth (`scrypt` + HTTP-only cookies); first registered user auto-assigned `admin` |
+| **Public (Tanpa Login)** | Melihat Holding & seluruh Storefront, membaca Analytics & mengunduh 20 CSV, serta menjalankan query `SELECT`/`WITH` di **SQL Lab** |
+| **`customer`** | Sama dengan publik + membuat simulasi transaksi langsung di etalase anak perusahaan |
+| **`analyst`** | Sama dengan `customer` (fokus eksplorasi data, analitik, & SQL) |
+| **`manager`** | Menyalakan/mematikan **Auto-Run**, mengatur kecepatan, menjalankan **Advance Days**, dan mengubah tuas harga/promo/staf/marketing |
+| **`admin`** | Seluruh hak `manager` + **Reset Dataset** ke Day 0 dan mengelola peran user di tab **`TEAM & ROLES`** |
+
+> **Catatan:** Pada instance baru/kosong, akun pertama yang mendaftar di `/login` otomatis mendapat peran `admin`.
+
+### C. Panduan 5 Tab Halaman Utama
+Baik di level Holding (`/`) maupun masing-masing anak perusahaan (`/brands/[slug]`), navigasi atas terdiri dari 5 halaman inti:
+
+1. **Holding / Storefront (`/` & `/brands/[slug]`):**
+   - Di level Holding: memantau metrik konsolidasi grup, jembatan eliminasi (*Elimination Bridge*), kesehatan kurir & bank, serta performa ringkas 9 anak perusahaan.
+   - Di level Anak Perusahaan: melihat **Digital Twin** operasional (meja kafe/bistro, stok ukuran baju, antrean dispatch kurir, atau portofolio kredit bank) + fitur input transaksi uji coba (*Counter Ticket / POS*).
+2. **Operations (`/ops` & `/brands/[slug]/ops`):**
+   - Kontrol mesin simulasi (Auto-Run, Speed, Advance Days, Reset).
+   - Di level Holding `/ops`: dilengkapi **matriks 9 toggle Auto-Run per perusahaan** (`ENABLE ALL 9` / `PAUSE ALL` atau per entitas), editor tuas 9 perusahaan, tabel *Market Share Battle*, serta audit rekonsiliasi.
+   - Di level Anak Perusahaan `/brands/[slug]/ops`: dilengkapi **8 tab horizontal carousel** yang disesuaikan per sektor (`Transactions / Shipments / Bank Ledger`, `Inventory & BOM / Size Matrix / Fleet & SLA / Loan Book`, `Supply & Waste / Restock & Returns / Routes & Late / Underwriting & Loss`, `Marketing / 3PL Growth / Acquiring & Fees`, `Events & OpEx`, `Customers / Senders / Borrowers`, `Daily P&L`, dan `Team & Roles` tepat di sebelah kanan `Daily P&L`).
+3. **Decisions (`/decisions` & `/brands/[slug]/decisions`):**
+   - Mencatat perubahan kebijakan bisnis (*Price Multiplier*, *Promo Discount %*, *Staff / Drivers*, *Daily Marketing Budget* + catatan rasional) dan langsung membandingkan metrik **5 hari sebelum vs. 5 hari sesudah** beserta dampaknya terhadap brand saudara.
+4. **Analytics (`/analytics` & `/brands/[slug]/analytics`):**
+   - Dasbor BI interaktif dengan filter lingkup (Consolidated / per Sektor / per Brand), tren P&L harian, analisis kanibalisasi, dan tombol unduh **20 CSV Star Schema**.
+5. **SQL Lab (`/sql-lab` & `/brands/[slug]/sql-lab`):**
+   - Konsol query PostgreSQL *read-only* langsung ke database Neon (maksimal 200 baris per kueri, batas waktu 4 detik, dilengkapi *Schema Explorer* 1-klik preview & tombol unduh hasil ke CSV).
+
+### D. Cara Mengoperasikan Mesin Simulasi (`/ops` & `/brands/[slug]/ops`)
+
+1. **Mode Auto-Run (Tick-on-Visit ala Alder & Roast):**
+   - Aktifkan **`START AUTO ALL`** di Holding `/ops` atau sakelar masing-masing anak perusahaan di matriks 9-toggle (atau tombol **`START AUTO`** di halaman `/brands/[slug]/ops`).
+   - Pilih kecepatan: **`1× (5m/day)`**, **`4× (75s/day)`**, atau **`12× (25s/day)`**. Selama ada halaman portal yang terbuka, mesin akan otomatis memajukan 1 hari simulasi sesuai interval kecepatan.
+   - **Keamanan Lintas Sektor:** Jika *Cairn Courier* di-pause sementara toko aktif, pesanan otomatis dialihkan ke *walk-in* tanpa memutus akuntansi; jika *Sterling & Vale* di-pause, pembayaran diselesaikan langsung (*direct settlement*) dengan **`0.0000` drift**.
+2. **Advance Days Manual & Custom (`+1 Day` dan `1–365` Hari):**
+   - Klik **`+1 DAY`** untuk maju 1 hari dengan cepat.
+   - Gunakan kotak **Custom Days Stepper (`-` `[ 7 ]` `+ DAYS | Advance`)**: ketik jumlah hari berapa pun antara **`1` hingga `365`** (atau tekan tombol `-`/`+`, tombol panah `↑`/`↓`, dan `Shift + ↑/↓` untuk loncatan `±5`), lalu tekan `Enter` atau klik **`Advance`**.
+   - Untuk loncatan lebih dari 7 hari (misalnya `30` atau `60` hari sekaligus), antarmuka otomatis membagi eksekusi menjadi batch **7 hari secara berurutan** sambil menampilkan progres (`Simulating 14/30D`) agar aman dari timeout serverless.
+3. **Reset Dataset (Khusus `admin`):**
+   - Masukkan angka *seed* deterministik (default `20260101`) di sebelah tombol **`RESET`**, lalu klik **`RESET`** dan konfirmasi dialog. Seluruh transaksi, jurnal, inventaris, pinjaman, dan P&L dari 9 perusahaan akan dikembalikan bersih ke **Day 0 (`2026-01-01`)** untuk memulai eksperimen baru.
 
 ---
 
-## Star Schema Warehouse (`analytics/exports/`)
+## 6. Panduan Data Warehouse & 20 Star Schema CSV Exports
 
-All 14 dimensions, facts, and analytical views can be exported directly from `/analytics` or via CLI (`npm run analytics:export`):
-- **Dimensions:** `dim_business`, `dim_sector`, `dim_date`, `dim_customer`, `dim_product`
-- **Facts:** `fact_holding_daily_pnl` (540 rows), `fact_intercompany_eliminations` (1,020 rows)
-- **Diagnostic Views:** `v_holding_consolidated_daily`, `v_market_share_daily`, `v_cannibalization_matrix`, `v_courier_sla_customer_impact`, `v_bank_credit_risk_cohorts`, `v_clothing_size_performance`, `v_holding_accounting_reconciliation`
+Seluruh dataset siap pakai untuk **Power BI, Tableau, Looker Studio, Python (pandas), atau Google Sheets** dapat diunduh langsung dari halaman `/analytics` atau melalui endpoint `/api/analytics/export?table=<nama_tabel>` (opsional tambah `&slug=<slug_brand>`):
+
+- **5 Tabel Dimensi (`Dimensions`):**
+  `dim_business`, `dim_sector`, `dim_date`, `dim_customer`, `dim_product`
+- **6 Tabel Fakta (`Facts`):**
+  `fact_holding_daily_pnl`, `fact_intercompany_eliminations`, `fact_orders_header`, `fact_shipments_sla`, `fact_bank_underwriting`, `fact_bank_transactions`
+- **9 View Diagnostik (`Diagnostic Views`):**
+  `v_holding_consolidated_daily`, `v_holding_accounting_reconciliation`, `v_market_share_daily`, `v_cannibalization_matrix`, `v_courier_sla_customer_impact`, `v_fnb_inventory_waste`, `v_clothing_size_performance`, `v_bank_credit_risk_cohorts`, `v_bank_credit_lifecycle`
 
 ---
 
-## Local Development
+## 7. Contoh Query SQL untuk Dicoba di `/sql-lab`
+
+Salin salah satu query PostgreSQL berikut ke https://hawthorne-holding-sim.vercel.app/sql-lab:
+
+### 1. Audit Konsolidasi Harian, Eliminasi Inter-Company & Drift
+```sql
+SELECT
+  sim_day,
+  sim_date,
+  total_orders,
+  standalone_net_revenue,
+  intercompany_eliminated_revenue,
+  elimination_variance,
+  consolidated_net_revenue,
+  consolidated_net_profit,
+  total_abs_drift
+FROM v_holding_consolidated_daily
+ORDER BY sim_day DESC
+LIMIT 20;
+```
+
+### 2. Perbandingan Pangsa Pasar Harian (Coffee, Restaurant & Clothing)
+```sql
+SELECT
+  sim_day,
+  sector,
+  brand_name,
+  orders_count,
+  net_revenue,
+  sector_revenue_share_pct
+FROM v_market_share_daily
+WHERE sim_day = (SELECT MAX(sim_day) FROM v_market_share_daily)
+ORDER BY sector, net_revenue DESC;
+```
+
+### 3. Dampak Keterlambatan Cairn Courier terhadap Kepuasan Pelanggan (CSAT)
+```sql
+SELECT
+  sender_slug,
+  COUNT(*) AS total_shipments,
+  SUM(CASE WHEN is_late THEN 1 ELSE 0 END) AS late_shipments,
+  ROUND(100.0 * AVG(CASE WHEN is_late THEN 0 ELSE 1 END), 2) AS on_time_pct,
+  ROUND(AVG(actual_min), 2) AS avg_delivery_min,
+  ROUND(AVG(order_csat), 2) AS avg_csat
+FROM fact_shipments_sla
+GROUP BY sender_slug
+ORDER BY total_shipments DESC;
+```
+
+### 4. Analisis Risiko Kredit & NPL Cohort — Sterling & Vale Bank
+```sql
+SELECT
+  loan_scope,
+  risk_tier,
+  loan_count,
+  total_principal,
+  total_outstanding,
+  avg_apy_pct,
+  npl_count,
+  npl_ratio_pct,
+  total_allowance,
+  recovery_rate_pct
+FROM v_bank_credit_risk_cohorts
+ORDER BY loan_scope, risk_tier;
+```
+
+---
+
+## 8. Tech Stack & Pengembangan Lokal
+
+- **Frontend & Serverless API:** Next.js 16 (App Router, Turbopack), React 19, TypeScript 5, Tailwind CSS v4, Lucide Icons, di-host di **Vercel**.
+- **Database & Simulation Engine:** **Neon PostgreSQL 18** (`@neondatabase/serverless` + `pg`) dengan skema migrasi `001` sampai `009`.
 
 ```bash
 npm install
-neon deploy            # provisions Postgres & pulls DATABASE_URL into .env.local
-npm run db:migrate     # applies migrations 001..007
-npm run db:seed        # seeds 9 subsidiaries, catalogs, bank book, & 300 customer pool
-npm run sim:portfolio60
-npm run analytics:export
-npm run dev
+neon deploy               # Membuat database Neon & menarik DATABASE_URL ke .env.local
+npm run db:migrate        # Menjalankan migrasi 001..009
+npm run db:seed           # Mengisi 9 anak perusahaan, katalog, buku bank, & 300 pelanggan
+npm run sim:portfolio60   # (Opsional) Simulasi cepat portofolio 60 hari + 3 eksperimen
+npm run analytics:export  # (Opsional) Ekspor 20 CSV Star Schema ke analytics/exports/
+npm run dev               # Menjalankan server lokal di http://localhost:3000
 ```
