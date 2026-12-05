@@ -2187,7 +2187,7 @@ export async function loadBrandAnalyticsExtras(
             SELECT
               customer_id,
               COUNT(*)::int AS ord_cnt,
-              COALESCE(SUM(total_paid), 0)::float8 AS rev_sum
+              COALESCE(SUM(total_paid), 0)::numeric AS rev_sum
             FROM orders
             WHERE business_id = ${brand.id} AND customer_id IS NOT NULL
             GROUP BY customer_id
@@ -2197,9 +2197,9 @@ export async function loadBrandAnalyticsExtras(
             COUNT(*)::int AS agents,
             SUM(CASE WHEN cba.churn_risk >= 0.45 THEN 1 ELSE 0 END)::int AS at_risk,
             COALESCE(SUM(br.ord_cnt), 0)::int AS total_orders,
-            ROUND(COALESCE(AVG(COALESCE(br.ord_cnt, 0)), 0), 1)::float8 AS avg_orders,
-            ROUND(COALESCE(AVG(COALESCE(br.rev_sum, 0)), 0), 2)::float8 AS avg_ltv,
-            ROUND(COALESCE(SUM(COALESCE(br.rev_sum, 0)), 0), 2)::float8 AS total_rev
+            ROUND(COALESCE(AVG(COALESCE(br.ord_cnt, 0)), 0)::numeric, 1)::float8 AS avg_orders,
+            ROUND(COALESCE(AVG(COALESCE(br.rev_sum, 0)), 0)::numeric, 2)::float8 AS avg_ltv,
+            ROUND(COALESCE(SUM(COALESCE(br.rev_sum, 0)), 0)::numeric, 2)::float8 AS total_rev
           FROM customer_brand_affinity cba
           JOIN market_customers mc ON mc.id = cba.customer_id
           LEFT JOIN brand_rev br ON br.customer_id = cba.customer_id
