@@ -1660,7 +1660,8 @@ export async function loadBrandDecisionsData(
       SELECT
         p.business_id, b.slug, b.brand_name, b.sector, p.sim_day,
         p.orders_count, p.net_revenue::float8 AS net_revenue,
-        p.net_profit::float8 AS net_profit
+        p.net_profit::float8 AS net_profit,
+        COALESCE(p.waste_and_returns_cost, 0)::float8 AS waste_and_returns_cost
       FROM daily_business_pnl p
       JOIN businesses b ON b.id = p.business_id
     `,
@@ -1675,6 +1676,7 @@ export async function loadBrandDecisionsData(
     orders_count: number;
     net_revenue: number;
     net_profit: number;
+    waste_and_returns_cost: number;
   };
   const allPnl = pnlRows as PnlEntry[];
   const avg = (arr: number[]) =>
@@ -1702,14 +1704,14 @@ export async function loadBrandDecisionsData(
     const tBefore = allPnl.filter(
       (p) =>
         p.business_id === d.business_id &&
-        p.sim_day > Math.max(0, d.sim_day - 5) &&
+        p.sim_day > Math.max(0, d.sim_day - 7) &&
         p.sim_day <= d.sim_day
     );
     const tAfter = allPnl.filter(
       (p) =>
         p.business_id === d.business_id &&
         p.sim_day > d.sim_day &&
-        p.sim_day <= d.sim_day + 5
+        p.sim_day <= d.sim_day + 7
     );
     const peerSlugs = Array.from(
       new Set(
@@ -1722,14 +1724,14 @@ export async function loadBrandDecisionsData(
       const pBefore = allPnl.filter(
         (p) =>
           p.slug === peerSlug &&
-          p.sim_day > Math.max(0, d.sim_day - 5) &&
+          p.sim_day > Math.max(0, d.sim_day - 7) &&
           p.sim_day <= d.sim_day
       );
       const pAfter = allPnl.filter(
         (p) =>
           p.slug === peerSlug &&
           p.sim_day > d.sim_day &&
-          p.sim_day <= d.sim_day + 5
+          p.sim_day <= d.sim_day + 7
       );
       const bRev = avg(pBefore.map((x) => x.net_revenue));
       const aRev = avg(pAfter.map((x) => x.net_revenue));
@@ -1753,9 +1755,134 @@ export async function loadBrandDecisionsData(
       after_avg_profit: avg(tAfter.map((x) => x.net_profit)),
       before_avg_orders: avg(tBefore.map((x) => x.orders_count)),
       after_avg_orders: avg(tAfter.map((x) => x.orders_count)),
+      before_avg_waste: avg(tBefore.map((x) => x.waste_and_returns_cost)),
+      after_avg_waste: avg(tAfter.map((x) => x.waste_and_returns_cost)),
       spillovers,
     };
   });
+}
+
+export interface BrandDecisionsExtras {
+  products: Array<{
+    id: number;
+    sku: string;
+    name: string;
+    category: string;
+    base_price: number;
+    unit_cost: number;
+    is_active: boolean;
+  }>;
+  ingredients: Array<{
+    id: number;
+    code: string;
+    name: string;
+    unit: string;
+    unit_cost: number;
+    shelf_life_days: number;
+    reorder_point: number;
+    par_level: number;
+    qty_on_hand: number;
+  }>;
+  clothingVariants: Array<{
+    id: number;
+    product_id: number;
+    product_name: string;
+    product_sku: string;
+    variant_sku: string;
+    size_label: string;
+    color_name: string;
+    qty_on_hand: number;
+    last_restock_day: number;
+    days_on_hand: number;
+  }>;
+  markdowns: Array<{
+    id: number;
+    product_id: number | null;
+    product_name: string;
+    title: string;
+    discount_pct: number;
+    start_day: number;
+    end_day: number;
+    is_active: boolean;
+  }>;
+}
+
+export async function loadBrandDecisionsExtras(
+  ctx: BrandBaseContext
+): Promise<BrandDecisionsExtras> {
+  const sql = getSql();
+  const [prodRows, ingRows, varRows, mdownRows] = await Promise.all([
+    sql`
+      SELECT
+        p.id::int AS id,
+        p.sku,
+        p.name,
+        p.category,
+        p.base_price::float8 AS base_price,
+        p.unit_cost::float8 AS unit_cost,
+        p.is_active
+      FROM products p
+      WHERE p.business_id = ${ctx.brand.id}
+      ORDER BY p.is_active DESC, p.category ASC, p.name ASC
+    `,
+    sql`
+      SELECT
+        i.id::int AS id,
+        i.code,
+        i.name,
+        i.unit,
+        i.unit_cost::float8 AS unit_cost,
+        i.shelf_life_days,
+        i.reorder_point::float8 AS reorder_point,
+        i.par_level::float8 AS par_level,
+        COALESCE(SUM(CASE WHEN l.qty_remaining > 0 THEN l.qty_remaining ELSE 0 END), 0)::float8 AS qty_on_hand
+      FROM ingredients i
+      LEFT JOIN inventory_lots l ON l.ingredient_id = i.id
+      WHERE i.business_id = ${ctx.brand.id}
+      GROUP BY i.id, i.code, i.name, i.unit, i.unit_cost, i.shelf_life_days, i.reorder_point, i.par_level
+      ORDER BY i.name ASC
+    `,
+    sql`
+      SELECT
+        pv.id::int AS id,
+        pv.product_id::int AS product_id,
+        p.name AS product_name,
+        p.sku AS product_sku,
+        pv.variant_sku,
+        pv.size_label,
+        pv.color_name,
+        vi.qty_on_hand,
+        vi.last_restock_day,
+        vi.days_on_hand
+      FROM product_variants pv
+      JOIN products p ON p.id = pv.product_id
+      JOIN variant_inventory vi ON vi.variant_id = pv.id
+      WHERE vi.business_id = ${ctx.brand.id}
+      ORDER BY vi.qty_on_hand ASC, p.name ASC, pv.size_label ASC
+    `,
+    sql`
+      SELECT
+        m.id::int AS id,
+        m.product_id::int AS product_id,
+        COALESCE(p.name, 'Storewide') AS product_name,
+        m.title,
+        m.discount_pct::float8 AS discount_pct,
+        m.start_day,
+        m.end_day,
+        m.is_active
+      FROM markdown_campaigns m
+      LEFT JOIN products p ON p.id = m.product_id
+      WHERE m.business_id = ${ctx.brand.id}
+      ORDER BY m.is_active DESC, m.end_day DESC, m.id DESC
+    `,
+  ]);
+
+  return {
+    products: prodRows as BrandDecisionsExtras["products"],
+    ingredients: ingRows as BrandDecisionsExtras["ingredients"],
+    clothingVariants: varRows as BrandDecisionsExtras["clothingVariants"],
+    markdowns: mdownRows as BrandDecisionsExtras["markdowns"],
+  };
 }
 
 export interface BrandAnalyticsExtras {

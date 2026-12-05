@@ -1,26 +1,155 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FastForward, SlidersHorizontal, Lock, LogIn } from "lucide-react";
+import {
+  FastForward,
+  GitCompare,
+  Layers,
+  Megaphone,
+  Package,
+  Plus,
+  RotateCcw,
+  ShieldAlert,
+  SlidersHorizontal,
+  Tag,
+  Users,
+} from "lucide-react";
 import type { BrandTheme } from "@/lib/brandThemes";
 import type {
   AuthUser,
   BusinessOperatingParams,
   BusinessSummary,
   HoldingClock,
+  SectorType,
 } from "@/lib/types";
 import type { DecisionEvaluation } from "@/app/api/decisions/route";
+import type { BrandDecisionsExtras } from "@/lib/brandQueries";
 
 interface BrandDecisionsViewProps {
   user: AuthUser | null;
   brand: BusinessSummary;
   clock: HoldingClock | null;
   theme: BrandTheme;
-  params: BusinessOperatingParams;
+  params: BusinessOperatingParams | null;
   decisions: DecisionEvaluation[];
+  extras: BrandDecisionsExtras;
 }
+
+type ControlTab = "pricing" | "inventory" | "marketing" | "operations";
+
+interface SectorCopy {
+  tabs: Record<ControlTab, string>;
+  subtitle: string;
+  itemNoun: string;
+  itemsPlural: string;
+  categories: string[];
+  defaultSkuPrefix: string;
+  defaultItemName: string;
+  staffLabel: string;
+  overheadLabel: string;
+  deliveryLabel: string;
+  inventoryHeading: string;
+}
+
+const SECTOR_COPY: Record<SectorType, SectorCopy> = {
+  coffee: {
+    tabs: {
+      pricing: "PRICING & MENU",
+      inventory: "INVENTORY & SUPPLIERS",
+      marketing: "MARKETING & BUDGET",
+      operations: "STAFFING & HOURS",
+    },
+    subtitle:
+      "Change beverage prices, reorder policies, promotions, menu items, or barista shifts — then advance days to observe 7-day Before vs. After consequences.",
+    itemNoun: "Drink / Pastry",
+    itemsPlural: "Menu Items",
+    categories: ["Coffee", "Signature Beverage", "Tea & Matcha", "Bakery", "Whole Bean"],
+    defaultSkuPrefix: "BEV",
+    defaultItemName: "Reserve Cold Brew",
+    staffLabel: "BARISTAS PER SHIFT",
+    overheadLabel: "DAILY ROASTERY / CAFE OVERHEAD ($)",
+    deliveryLabel: "DELIVERY APP FEE ($)",
+    inventoryHeading: "Coffee & Dairy Reorder Policies",
+  },
+  restaurant: {
+    tabs: {
+      pricing: "PRICING & MENU",
+      inventory: "PANTRY & SUPPLIERS",
+      marketing: "MARKETING & BUDGET",
+      operations: "KITCHEN & FLOOR OPS",
+    },
+    subtitle:
+      "Adjust dish pricing, seasonal plates, ingredient par levels, table campaigns, or kitchen staffing — and measure 7-day causal lift & waste reduction.",
+    itemNoun: "Menu Dish",
+    itemsPlural: "Dishes & Plates",
+    categories: ["Mains", "Appetizers", "Wood-Fired", "Desserts", "Beverages"],
+    defaultSkuPrefix: "DISH",
+    defaultItemName: "Charred Herb Flatbread",
+    staffLabel: "KITCHEN & FLOOR STAFF / SHIFT",
+    overheadLabel: "DAILY DINING & UTILITY OVERHEAD ($)",
+    deliveryLabel: "COURIER DELIVERY FEE ($)",
+    inventoryHeading: "Perishable Kitchen Par & Reorder Controls",
+  },
+  clothing: {
+    tabs: {
+      pricing: "PRICING & CATALOG",
+      inventory: "SIZES & STOCK",
+      marketing: "MARKDOWNS & PROMOS",
+      operations: "ATELIER & OVERHEAD",
+    },
+    subtitle:
+      "Reprice apparel SKUs, launch sized capsule drops, replenish low S–XL stock, or schedule clearance markdowns and evaluate 7-day margin & return effects.",
+    itemNoun: "Garment SKU",
+    itemsPlural: "Apparel Catalog",
+    categories: ["Outerwear", "Knitwear", "Tailoring", "Shirts & Tops", "Accessories"],
+    defaultSkuPrefix: "APP",
+    defaultItemName: "Merino Chore Jacket",
+    staffLabel: "ATELIER STYLISTS / SHIFT",
+    overheadLabel: "DAILY SHOWROOM & STUDIO RENT ($)",
+    deliveryLabel: "PARCEL SHIPPING FEE ($)",
+    inventoryHeading: "Size-Level Stock Replenishment (S / M / L / XL)",
+  },
+  logistics: {
+    tabs: {
+      pricing: "RATES & SERVICE TIERS",
+      inventory: "HUBS & CAPACITY",
+      marketing: "CONTRACTS & PROMOS",
+      operations: "FLEET & OVERHEAD",
+    },
+    subtitle:
+      "Tune freight tariffs, introduce express service tiers, adjust dispatch staffing, or rebalance hub charges — and track 7-day SLA, volume, and profit impact.",
+    itemNoun: "Service Tier",
+    itemsPlural: "Freight & SLA Tiers",
+    categories: ["Same-Day Express", "Inter-Company SLA", "3PL Linehaul", "Cold-Chain", "Last-Mile"],
+    defaultSkuPrefix: "LOG",
+    defaultItemName: "Priority Dawn Dispatch",
+    staffLabel: "DRIVERS & DISPATCHERS / SHIFT",
+    overheadLabel: "DAILY DEPOT & FLEET LEASE ($)",
+    deliveryLabel: "BASE SURCHARGE PER STOP ($)",
+    inventoryHeading: "Depot Throughput & Surcharge Configuration",
+  },
+  banking: {
+    tabs: {
+      pricing: "PRODUCTS & FEE RATES",
+      inventory: "INTERCHANGE & BUFFERS",
+      marketing: "ACQUISITION & OFFERS",
+      operations: "BRANCH & RISK OPS",
+    },
+    subtitle:
+      "Adjust merchant processing fees, introduce treasury & SME credit offerings, calibrate risk/branch staffing, and monitor 7-day net profit & credit loss outcomes.",
+    itemNoun: "Banking Product",
+    itemsPlural: "Treasury & Credit Products",
+    categories: ["SME Credit", "Merchant Acquiring", "Treasury Cash", "Trade Finance", "Advisory"],
+    defaultSkuPrefix: "BNK",
+    defaultItemName: "Working Capital Sweep",
+    staffLabel: "RELATIONSHIP & RISK OFFICERS",
+    overheadLabel: "DAILY COMPLIANCE & BRANCH OVERHEAD ($)",
+    deliveryLabel: "WIRE / SETTLEMENT FEE ($)",
+    inventoryHeading: "Settlement Fee & Risk Buffer Calibration",
+  },
+};
 
 function fmtUsd(val: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -31,6 +160,11 @@ function fmtUsd(val: number): string {
   }).format(val);
 }
 
+function fmtSignedUsd(val: number): string {
+  const prefix = val > 0 ? "+" : "";
+  return `${prefix}${fmtUsd(val)}`;
+}
+
 export function BrandDecisionsView({
   user,
   brand,
@@ -38,66 +172,143 @@ export function BrandDecisionsView({
   theme,
   params,
   decisions,
+  extras,
 }: BrandDecisionsViewProps) {
   const router = useRouter();
-  const [panelTab, setPanelTab] = useState<"pricing" | "staffing" | "marketing">(
-    "pricing"
+  const copy = SECTOR_COPY[brand.sector] ?? SECTOR_COPY.coffee;
+  const canManage = user?.role === "manager" || user?.role === "admin";
+  const isFnb = brand.sector === "coffee" || brand.sector === "restaurant";
+  const isClothing = brand.sector === "clothing";
+
+  const [activeTab, setActiveTab] = useState<ControlTab>("pricing");
+  const [showPeers, setShowPeers] = useState(false);
+
+  // Catalog / Pricing states
+  const [selectedProductId, setSelectedProductId] = useState<number>(
+    extras.products[0]?.id ?? 0
   );
-  const [priceMult, setPriceMult] = useState(params.price_multiplier);
-  const [promoPct, setPromoPct] = useState(params.promo_discount_pct);
-  const [staffCount, setStaffCount] = useState(params.staff_per_shift);
-  const [mktBudget, setMktBudget] = useState(params.daily_marketing_budget);
-  const [title, setTitle] = useState("");
-  const [rationale, setRationale] = useState("");
-  const [busy, setBusy] = useState(false);
+  const selectedProduct = useMemo(
+    () => extras.products.find((p) => p.id === selectedProductId) ?? extras.products[0],
+    [extras.products, selectedProductId]
+  );
+  const [newPrice, setNewPrice] = useState<string>(
+    selectedProduct ? selectedProduct.base_price.toFixed(2) : "4.50"
+  );
+  const [priceRationale, setPriceRationale] = useState("");
+
+  useEffect(() => {
+    if (selectedProduct) {
+      setNewPrice(selectedProduct.base_price.toFixed(2));
+    }
+  }, [selectedProduct?.id, selectedProduct?.base_price]);
+
+  // Introduce New Item states
+  const [newSku, setNewSku] = useState(`${copy.defaultSkuPrefix}-NEW1`);
+  const [newName, setNewName] = useState(copy.defaultItemName);
+  const [newCategory, setNewCategory] = useState(copy.categories[0]);
+  const [newItemPrice, setNewItemPrice] = useState("5.50");
+  const [newItemCost, setNewItemCost] = useState("1.85");
+  const [ing1Id, setIng1Id] = useState<number>(extras.ingredients[0]?.id ?? 0);
+  const [ing1Qty, setIng1Qty] = useState("18");
+  const [ing2Id, setIng2Id] = useState<number>(extras.ingredients[1]?.id ?? 0);
+  const [ing2Qty, setIng2Qty] = useState("1");
+  const [newColor, setNewColor] = useState("House Olive");
+  const [newVariantQty, setNewVariantQty] = useState("16");
+
+  // Inventory & Supply states
+  const [selectedIngId, setSelectedIngId] = useState<number>(
+    extras.ingredients[0]?.id ?? 0
+  );
+  const selectedIng = useMemo(
+    () => extras.ingredients.find((i) => i.id === selectedIngId) ?? extras.ingredients[0],
+    [extras.ingredients, selectedIngId]
+  );
+  const [reorderPoint, setReorderPoint] = useState<string>(
+    selectedIng ? String(selectedIng.reorder_point) : "50"
+  );
+  const [parLevel, setParLevel] = useState<string>(
+    selectedIng ? String(selectedIng.par_level) : "150"
+  );
+  const [invRationale, setInvRationale] = useState("");
+
+  useEffect(() => {
+    if (selectedIng) {
+      setReorderPoint(String(selectedIng.reorder_point));
+      setParLevel(String(selectedIng.par_level));
+    }
+  }, [selectedIng?.id, selectedIng?.reorder_point, selectedIng?.par_level]);
+
+  // Clothing Variant Restock states
+  const [selectedVariantId, setSelectedVariantId] = useState<number>(
+    extras.clothingVariants[0]?.id ?? 0
+  );
+  const [restockQty, setRestockQty] = useState("12");
+  const [restockRationale, setRestockRationale] = useState("");
+
+  // Marketing & Markdown states
+  const [priceMult, setPriceMult] = useState(params?.price_multiplier ?? 1);
+  const [promoPct, setPromoPct] = useState(params?.promo_discount_pct ?? 0);
+  const [mktBudget, setMktBudget] = useState(params?.daily_marketing_budget ?? 40);
+  const [mktTitle, setMktTitle] = useState("");
+  const [mktRationale, setMktRationale] = useState("");
+
+  // Clothing Markdown Campaign states
+  const [mdProductId, setMdProductId] = useState<number>(extras.products[0]?.id ?? 0);
+  const [mdTitle, setMdTitle] = useState("End-of-Season Capsule Markdown");
+  const [mdDiscount, setMdDiscount] = useState("20");
+  const [mdDuration, setMdDuration] = useState("7");
+
+  // Staffing, Overhead & Settlement Ops states
+  const [staffCount, setStaffCount] = useState(params?.staff_per_shift ?? 3);
+  const [hourlyWage, setHourlyWage] = useState(params?.hourly_wage ?? 18);
+  const [dailyRent, setDailyRent] = useState(params?.daily_rent_overhead ?? 150);
+  const [deliveryFee, setDeliveryFee] = useState(params?.delivery_fee_charged ?? 2.5);
+  const [mdrPct, setMdrPct] = useState(
+    Math.round(((params?.mdr_rate ?? 0.025) * 100) * 100) / 100
+  );
+  const [opsRationale, setOpsRationale] = useState("");
+
+  // Async action status
+  const [saving, setSaving] = useState(false);
+  const [advancing, setAdvancing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [showSectorPeers, setShowSectorPeers] = useState(false);
 
-  const canManage = user?.role === "manager" || user?.role === "admin";
-  const visibleDecisions = showSectorPeers
-    ? decisions
-    : decisions.filter((d) => d.business_id === brand.id);
+  const visibleDecisions = useMemo(() => {
+    return decisions.filter((d) =>
+      showPeers ? d.sector === brand.sector : d.business_id === brand.id
+    );
+  }, [decisions, showPeers, brand.sector, brand.id]);
 
-  async function applyDecision(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
+  async function postDecision(payload: Record<string, unknown>, successText: string) {
+    setSaving(true);
     setMsg(null);
     setErr(null);
     try {
       const res = await fetch("/api/decisions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          businessId: brand.id,
-          title:
-            title.trim() ||
-            `${brand.brand_name}: price ×${priceMult.toFixed(2)}, promo ${promoPct}%, staff ${staffCount}`,
-          description: rationale,
-          price_multiplier: priceMult,
-          promo_discount_pct: promoPct,
-          staff_per_shift: staffCount,
-          daily_marketing_budget: mktBudget,
-        }),
+        body: JSON.stringify({ businessId: brand.id, ...payload }),
       });
       const data = (await res.json()) as { error?: string; decisionId?: number };
       if (!res.ok) {
-        setErr(data.error ?? "Failed to apply decision.");
-        return;
+        setErr(data.error ?? "Failed to execute management decision.");
+        return false;
       }
-      setTitle("");
-      setRationale("");
-      setMsg(`Decision #${data.decisionId} logged for ${brand.brand_name}.`);
+      setMsg(`${successText} (Decision #${data.decisionId}). Advance days to measure 7-day causal impact.`);
       router.refresh();
+      return true;
     } catch {
-      setErr("Network error.");
+      setErr("Network error while saving decision.");
+      return false;
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
-  async function advanceDays(days: number) {
-    setBusy(true);
+  async function handleAdvance(days: number) {
+    if (!canManage || advancing) return;
+    setAdvancing(true);
     setMsg(null);
     setErr(null);
     try {
@@ -106,355 +317,1530 @@ export function BrandDecisionsView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "advance", days }),
       });
-      const data = (await res.json()) as { error?: string; result?: { toDay: number } };
+      const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setErr(data.error ?? "Failed to advance days.");
+        setErr(data.error ?? "Failed to advance simulation.");
         return;
       }
-      setMsg(`Simulated through Day ${data.result?.toDay} to measure impact.`);
+      setMsg(`Advanced +${days} simulation day${days > 1 ? "s" : ""}. Audit metrics updated below.`);
       router.refresh();
+    } catch {
+      setErr("Network error while advancing days.");
     } finally {
-      setBusy(false);
+      setAdvancing(false);
     }
   }
 
+  const dailyFixedCostPreview =
+    staffCount * hourlyWage * 8 + dailyRent + mktBudget;
+
   return (
-    <div>
-      <section
-        className="border-b"
-        style={{ backgroundColor: theme.headerBg, borderColor: theme.border }}
+    <div className="space-y-6 pb-12" style={{ color: theme.ink }}>
+      {/* Top Executive Band */}
+      <div
+        className="rounded-sm border p-6"
+        style={{ background: theme.surface, borderColor: theme.border }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <div
-              className="text-xs font-mono uppercase tracking-[0.14em] mb-1.5"
-              style={{ color: theme.muted }}
-            >
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-mono uppercase tracking-[0.14em]" style={{ color: theme.muted }}>
               MANAGEMENT EXPERIMENTATION LAB · {brand.brand_name.toUpperCase()} ·{" "}
-              {clock?.sim_date ?? "2026-03-02"}
+              {clock?.sim_date ?? `DAY ${clock?.current_sim_day ?? 0}`}
             </div>
-            <h1 className="font-serif text-3xl sm:text-4xl tracking-tight">
-              Management Decisions &amp; Causal Impact
+            <h1 className="text-2xl sm:text-3xl font-serif tracking-tight" style={{ color: theme.ink }}>
+              Management Decisions & Causal Impact
             </h1>
-            <p className="mt-2 text-sm" style={{ color: theme.muted }}>
-              Adjust {brand.brand_name} pricing, promotions, staffing, or marketing — then
-              advance days to measure real Before vs. After impact and sister-brand spillover.
+            <p className="text-sm max-w-3xl leading-relaxed" style={{ color: theme.muted }}>
+              {copy.subtitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
-              disabled={!canManage || busy}
-              onClick={() => void advanceDays(1)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 border bg-white disabled:opacity-50 cursor-pointer"
-              style={{ borderColor: theme.border }}
+              onClick={() => handleAdvance(1)}
+              disabled={!canManage || advancing}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition disabled:opacity-50"
+              style={{
+                background: theme.surfaceMuted,
+                borderColor: theme.border,
+                color: theme.ink,
+              }}
             >
               <FastForward className="w-3.5 h-3.5" />
               +1 DAY
             </button>
             <button
               type="button"
-              disabled={!canManage || busy}
-              onClick={() => void advanceDays(7)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-white disabled:opacity-50 cursor-pointer"
-              style={{ backgroundColor: theme.ink }}
+              onClick={() => handleAdvance(7)}
+              disabled={!canManage || advancing}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+              style={{ background: theme.ink }}
             >
               +7 DAYS (MEASURE IMPACT)
             </button>
             <Link
               href={`/brands/${brand.slug}/analytics`}
-              className="px-3 py-2 border bg-white"
-              style={{ borderColor: theme.border }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition"
+              style={{
+                background: theme.surface,
+                borderColor: theme.border,
+                color: theme.ink,
+              }}
             >
               ANALYTICS →
             </Link>
           </div>
         </div>
-      </section>
+      </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {!canManage && (
-          <div
-            className="border p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
-            style={{ backgroundColor: theme.surfaceMuted, borderColor: theme.border }}
-          >
-            <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4" style={{ color: theme.accent }} />
-              <span>
-                Sign in as <strong className="font-mono">manager</strong> or{" "}
-                <strong className="font-mono">admin</strong> to execute experiments.
-              </span>
+      {/* Feedback Banners */}
+      {!canManage && (
+        <div
+          className="rounded-sm border p-3.5 flex items-center gap-2.5 text-xs"
+          style={{
+            background: theme.surfaceMuted,
+            borderColor: theme.border,
+            color: theme.muted,
+          }}
+        >
+          <ShieldAlert className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
+          <span>
+            Signed in as <strong>{user?.role ?? "Guest"}</strong>. Sign in as a{" "}
+            <strong style={{ color: theme.ink }}>Manager</strong> or{" "}
+            <strong style={{ color: theme.ink }}>Admin</strong> to apply catalog, pricing, inventory, or staffing changes.
+          </span>
+        </div>
+      )}
+
+      {err && (
+        <div className="rounded-sm border border-red-300 bg-red-50 text-red-800 px-4 py-3 text-xs font-mono">
+          {err}
+        </div>
+      )}
+      {msg && (
+        <div className="rounded-sm border border-emerald-300 bg-emerald-50 text-emerald-900 px-4 py-3 text-xs font-mono">
+          {msg}
+        </div>
+      )}
+
+      {/* Executive Controls Card (4 Alder-Style Tabs) */}
+      <section
+        className="rounded-sm border p-6 space-y-6"
+        style={{ background: theme.surface, borderColor: theme.border }}
+      >
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4" style={{ borderColor: theme.border }}>
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4" style={{ color: theme.accent }} />
+            <h2 className="text-base font-serif tracking-tight" style={{ color: theme.ink }}>
+              Executive Controls
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {(["pricing", "inventory", "marketing", "operations"] as ControlTab[]).map((tab) => {
+              const active = activeTab === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className="px-3.5 py-2 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition"
+                  style={{
+                    background: active ? theme.ink : theme.surfaceMuted,
+                    borderColor: active ? theme.ink : theme.border,
+                    color: active ? "#FFFFFF" : theme.ink,
+                  }}
+                >
+                  {copy.tabs[tab]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* TAB 1: PRICING & CATALOG */}
+        {activeTab === "pricing" && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* Left: Adjust Price & Product Status */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-serif" style={{ color: theme.ink }}>
+                  Adjust Price & Item Status
+                </h3>
+                <span className="text-[11px] font-mono uppercase tracking-wider" style={{ color: theme.muted }}>
+                  {extras.products.length} {copy.itemsPlural}
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                  {copy.itemNoun.toUpperCase()}
+                </label>
+                <select
+                  value={selectedProduct?.id ?? ""}
+                  onChange={(e) => setSelectedProductId(Number(e.target.value))}
+                  className="w-full rounded-sm border px-3 py-2.5 text-sm font-sans"
+                  style={{
+                    background: theme.surfaceMuted,
+                    borderColor: theme.border,
+                    color: theme.ink,
+                  }}
+                >
+                  {extras.products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({fmtUsd(p.base_price)} · Cost {fmtUsd(p.unit_cost)})
+                      {!p.is_active ? " · [PAUSED]" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                    NEW PRICE / RATE ($)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0.10"
+                    value={newPrice}
+                    onChange={(e) => setNewPrice(e.target.value)}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{
+                      background: theme.surfaceMuted,
+                      borderColor: theme.border,
+                      color: theme.ink,
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                    RATIONALE
+                  </label>
+                  <input
+                    type="text"
+                    value={priceRationale}
+                    onChange={(e) => setPriceRationale(e.target.value)}
+                    placeholder="e.g. margin optimization"
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm"
+                    style={{
+                      background: theme.surfaceMuted,
+                      borderColor: theme.border,
+                      color: theme.ink,
+                    }}
+                  />
+                </div>
+              </div>
+
+              {selectedProduct && (
+                <div className="text-[11px] font-mono flex flex-wrap items-center gap-4" style={{ color: theme.muted }}>
+                  <span>SKU: <strong style={{ color: theme.ink }}>{selectedProduct.sku}</strong></span>
+                  <span>Unit Cost: <strong style={{ color: theme.ink }}>{fmtUsd(selectedProduct.unit_cost)}</strong></span>
+                  <span>
+                    Gross Margin:{" "}
+                    <strong style={{ color: theme.ink }}>
+                      {Number(newPrice) > 0
+                        ? `${(((Number(newPrice) - selectedProduct.unit_cost) / Number(newPrice)) * 100).toFixed(1)}%`
+                        : "—"}
+                    </strong>
+                  </span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={!canManage || saving || !selectedProduct}
+                  onClick={() =>
+                    selectedProduct &&
+                    postDecision(
+                      {
+                        decisionType: "change_price",
+                        productId: selectedProduct.id,
+                        newPrice: Number(newPrice),
+                        rationale: priceRationale,
+                      },
+                      `Updated ${selectedProduct.name} to ${fmtUsd(Number(newPrice))}`
+                    )
+                  }
+                  className="px-4 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                  style={{ background: theme.ink }}
+                >
+                  {saving ? "SAVING..." : "APPLY PRICE CHANGE"}
+                </button>
+
+                {selectedProduct && (
+                  <button
+                    type="button"
+                    disabled={!canManage || saving}
+                    onClick={() =>
+                      postDecision(
+                        {
+                          decisionType: "toggle_product",
+                          productId: selectedProduct.id,
+                          isActive: !selectedProduct.is_active,
+                          rationale: priceRationale,
+                        },
+                        `${selectedProduct.is_active ? "Discontinued" : "Reactivated"} ${selectedProduct.name}`
+                      )
+                    }
+                    className={`px-4 py-2.5 rounded-sm border text-[11px] font-mono uppercase tracking-wider transition disabled:opacity-50 ${
+                      selectedProduct.is_active
+                        ? "border-red-300 text-red-700 hover:bg-red-50"
+                        : "border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+                    }`}
+                  >
+                    {selectedProduct.is_active ? "DISCONTINUE ITEM" : "REACTIVATE ITEM"}
+                  </button>
+                )}
+              </div>
             </div>
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-white font-mono uppercase"
-              style={{ backgroundColor: theme.ink }}
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              Sign In
-            </Link>
+
+            {/* Right: Introduce New Catalog Product / Service */}
+            <div className="space-y-4 border-t lg:border-t-0 lg:border-l pt-6 lg:pt-0 lg:pl-8" style={{ borderColor: theme.border }}>
+              <h3 className="text-base font-serif flex items-center gap-2" style={{ color: theme.ink }}>
+                <Plus className="w-4 h-4" style={{ color: theme.accent }} />
+                Introduce New {copy.itemNoun}
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                    SKU (UNIQUE)
+                  </label>
+                  <input
+                    type="text"
+                    value={newSku}
+                    onChange={(e) => setNewSku(e.target.value)}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono uppercase"
+                    style={{
+                      background: theme.surfaceMuted,
+                      borderColor: theme.border,
+                      color: theme.ink,
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                    NAME
+                  </label>
+                  <input
+                    type="text"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm"
+                    style={{
+                      background: theme.surfaceMuted,
+                      borderColor: theme.border,
+                      color: theme.ink,
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                    CATEGORY
+                  </label>
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm"
+                    style={{
+                      background: theme.surfaceMuted,
+                      borderColor: theme.border,
+                      color: theme.ink,
+                    }}
+                  >
+                    {copy.categories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                    PRICE ($)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.25"
+                    min="0.50"
+                    value={newItemPrice}
+                    onChange={(e) => setNewItemPrice(e.target.value)}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{
+                      background: theme.surfaceMuted,
+                      borderColor: theme.border,
+                      color: theme.ink,
+                    }}
+                  />
+                </div>
+              </div>
+
+              {isFnb && extras.ingredients.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      INGREDIENT 1
+                    </label>
+                    <select
+                      value={ing1Id}
+                      onChange={(e) => setIng1Id(Number(e.target.value))}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm"
+                      style={{
+                        background: theme.surfaceMuted,
+                        borderColor: theme.border,
+                        color: theme.ink,
+                      }}
+                    >
+                      {extras.ingredients.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.name} ({i.unit})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      QTY 1
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      value={ing1Qty}
+                      onChange={(e) => setIng1Qty(e.target.value)}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                      style={{
+                        background: theme.surfaceMuted,
+                        borderColor: theme.border,
+                        color: theme.ink,
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      INGREDIENT 2
+                    </label>
+                    <select
+                      value={ing2Id}
+                      onChange={(e) => setIng2Id(Number(e.target.value))}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm"
+                      style={{
+                        background: theme.surfaceMuted,
+                        borderColor: theme.border,
+                        color: theme.ink,
+                      }}
+                    >
+                      <option value={0}>— None —</option>
+                      {extras.ingredients.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.name} ({i.unit})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      QTY 2
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      value={ing2Qty}
+                      onChange={(e) => setIng2Qty(e.target.value)}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                      style={{
+                        background: theme.surfaceMuted,
+                        borderColor: theme.border,
+                        color: theme.ink,
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : isClothing ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      UNIT COST ($)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0.5"
+                      value={newItemCost}
+                      onChange={(e) => setNewItemCost(e.target.value)}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      COLORWAY
+                    </label>
+                    <input
+                      type="text"
+                      value={newColor}
+                      onChange={(e) => setNewColor(e.target.value)}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      QTY / SIZE (S-XL)
+                    </label>
+                    <input
+                      type="number"
+                      min="2"
+                      max="200"
+                      value={newVariantQty}
+                      onChange={(e) => setNewVariantQty(e.target.value)}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                    ESTIMATED UNIT DELIVERY / PROVISION COST ($)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.25"
+                    min="0.10"
+                    value={newItemCost}
+                    onChange={(e) => setNewItemCost(e.target.value)}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                  />
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={!canManage || saving}
+                onClick={async () => {
+                  const recipes: Array<{ ingredientId: number; qtyPerUnit: number }> = [];
+                  if (isFnb) {
+                    if (ing1Id > 0 && Number(ing1Qty) > 0) {
+                      recipes.push({ ingredientId: ing1Id, qtyPerUnit: Number(ing1Qty) });
+                    }
+                    if (ing2Id > 0 && Number(ing2Qty) > 0) {
+                      recipes.push({ ingredientId: ing2Id, qtyPerUnit: Number(ing2Qty) });
+                    }
+                  }
+                  const ok = await postDecision(
+                    {
+                      decisionType: "introduce_product",
+                      sku: newSku,
+                      name: newName,
+                      category: newCategory,
+                      basePrice: Number(newItemPrice),
+                      unitCost: isFnb ? undefined : Number(newItemCost),
+                      recipes,
+                      colorName: isClothing ? newColor : undefined,
+                      initialVariantQty: isClothing ? Number(newVariantQty) : undefined,
+                    },
+                    `Launched ${newName} (${newSku.toUpperCase()})`
+                  );
+                  if (ok) {
+                    setNewSku(`${copy.defaultSkuPrefix}-${Math.floor(100 + Math.random() * 899)}`);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                style={{ background: theme.ink }}
+              >
+                {saving ? "LAUNCHING..." : `LAUNCH NEW ${copy.itemNoun.toUpperCase()}`}
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Executive Controls Card (Matches Screenshot #3) */}
-        <section
-          className="border bg-white p-6 space-y-5"
-          style={{ borderColor: theme.border }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4" style={{ borderColor: theme.border }}>
-            <div className="flex items-center gap-2 font-serif text-xl">
-              <SlidersHorizontal className="w-4 h-4" style={{ color: theme.accent }} />
-              <span>Executive Controls</span>
+        {/* TAB 2: INVENTORY & SUPPLIERS (OR CLOTHING SIZES / LOGISTICS / BANKING CAPACITY) */}
+        {activeTab === "inventory" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-serif flex items-center gap-2" style={{ color: theme.ink }}>
+                <Package className="w-4 h-4" style={{ color: theme.accent }} />
+                {copy.inventoryHeading}
+              </h3>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] uppercase">
-              {(
-                [
-                  ["pricing", "Pricing & Promos"],
-                  ["staffing", "Staffing & Capacity"],
-                  ["marketing", "Marketing & Budget"],
-                ] as const
-              ).map(([k, lbl]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setPanelTab(k)}
-                  className="px-3 py-1.5 border cursor-pointer"
-                  style={
-                    panelTab === k
-                      ? {
-                          backgroundColor: theme.ink,
-                          color: theme.bg,
-                          borderColor: theme.ink,
-                        }
-                      : {
-                          backgroundColor: theme.surfaceMuted,
-                          color: theme.muted,
-                          borderColor: theme.border,
-                        }
-                  }
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-          </div>
 
-          <form onSubmit={applyDecision} className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-            <div className="space-y-3">
-              {panelTab === "pricing" && (
-                <>
+            {extras.ingredients.length > 0 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 overflow-x-auto border rounded-sm" style={{ borderColor: theme.border }}>
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b font-mono text-[10px] uppercase tracking-wider" style={{ borderColor: theme.border, background: theme.surfaceMuted, color: theme.muted }}>
+                        <th className="py-2.5 px-3">Material</th>
+                        <th className="py-2.5 px-3 text-right">On Hand</th>
+                        <th className="py-2.5 px-3 text-right">ROP</th>
+                        <th className="py-2.5 px-3 text-right">Par Level</th>
+                        <th className="py-2.5 px-3 text-right">Shelf Life</th>
+                        <th className="py-2.5 px-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {extras.ingredients.map((ing) => {
+                        const isLow = ing.qty_on_hand <= ing.reorder_point;
+                        const isSelected = selectedIng?.id === ing.id;
+                        return (
+                          <tr
+                            key={ing.id}
+                            onClick={() => setSelectedIngId(ing.id)}
+                            className="border-b cursor-pointer transition"
+                            style={{
+                              borderColor: theme.border,
+                              background: isSelected ? theme.accentSoft : "transparent",
+                            }}
+                          >
+                            <td className="py-2.5 px-3 font-medium" style={{ color: theme.ink }}>
+                              {ing.name} <span className="font-mono text-[10px]" style={{ color: theme.muted }}>({ing.unit})</span>
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono">{ing.qty_on_hand.toFixed(1)}</td>
+                            <td className="py-2.5 px-3 text-right font-mono">{ing.reorder_point.toFixed(1)}</td>
+                            <td className="py-2.5 px-3 text-right font-mono">{ing.par_level.toFixed(1)}</td>
+                            <td className="py-2.5 px-3 text-right font-mono">{ing.shelf_life_days}d</td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`inline-block px-1.5 py-0.5 rounded-sm font-mono text-[10px] uppercase ${
+                                  isLow ? "bg-red-100 text-red-800" : "bg-emerald-100 text-emerald-800"
+                                }`}
+                              >
+                                {isLow ? "BELOW ROP" : "HEALTHY"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="lg:col-span-5 space-y-4">
                   <div>
-                    <label className="block font-mono uppercase mb-1" style={{ color: theme.muted }}>
-                      Price Multiplier (0.50 – 2.00)
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      TARGET MATERIAL
+                    </label>
+                    <select
+                      value={selectedIng?.id ?? ""}
+                      onChange={(e) => setSelectedIngId(Number(e.target.value))}
+                      className="w-full rounded-sm border px-3 py-2 text-sm"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    >
+                      {extras.ingredients.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.name} (On hand: {i.qty_on_hand.toFixed(1)} {i.unit})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                        REORDER POINT
+                      </label>
+                      <input
+                        type="number"
+                        step="5"
+                        min="0"
+                        value={reorderPoint}
+                        onChange={(e) => setReorderPoint(e.target.value)}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                        PAR LEVEL TARGET
+                      </label>
+                      <input
+                        type="number"
+                        step="5"
+                        min="0"
+                        value={parLevel}
+                        onChange={(e) => setParLevel(e.target.value)}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      RATIONALE
+                    </label>
+                    <input
+                      type="text"
+                      value={invRationale}
+                      onChange={(e) => setInvRationale(e.target.value)}
+                      placeholder="e.g. reduce spoilage vs. prevent stockouts"
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!canManage || saving || !selectedIng}
+                    onClick={() =>
+                      selectedIng &&
+                      postDecision(
+                        {
+                          decisionType: "update_inventory_policy",
+                          ingredientId: selectedIng.id,
+                          reorderPoint: Number(reorderPoint),
+                          parLevel: Number(parLevel),
+                          rationale: invRationale,
+                        },
+                        `Updated ${selectedIng.name} policy (ROP ${reorderPoint}, Par ${parLevel})`
+                      )
+                    }
+                    className="w-full px-4 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                    style={{ background: theme.ink }}
+                  >
+                    {saving ? "UPDATING..." : "UPDATE REORDER POLICY"}
+                  </button>
+                </div>
+              </div>
+            ) : extras.clothingVariants.length > 0 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 overflow-x-auto border rounded-sm max-h-72 overflow-y-auto" style={{ borderColor: theme.border }}>
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b font-mono text-[10px] uppercase tracking-wider sticky top-0" style={{ borderColor: theme.border, background: theme.surfaceMuted, color: theme.muted }}>
+                        <th className="py-2.5 px-3">Variant SKU</th>
+                        <th className="py-2.5 px-3">Garment</th>
+                        <th className="py-2.5 px-3">Size / Color</th>
+                        <th className="py-2.5 px-3 text-right">On Hand</th>
+                        <th className="py-2.5 px-3 text-right">DOH</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {extras.clothingVariants.map((v) => {
+                        const low = v.qty_on_hand <= 6;
+                        const selected = selectedVariantId === v.id;
+                        return (
+                          <tr
+                            key={v.id}
+                            onClick={() => setSelectedVariantId(v.id)}
+                            className="border-b cursor-pointer transition"
+                            style={{
+                              borderColor: theme.border,
+                              background: selected ? theme.accentSoft : "transparent",
+                            }}
+                          >
+                            <td className="py-2 px-3 font-mono text-[11px]">{v.variant_sku}</td>
+                            <td className="py-2 px-3 font-medium">{v.product_name}</td>
+                            <td className="py-2 px-3 font-mono">{v.size_label} · {v.color_name}</td>
+                            <td className={`py-2 px-3 text-right font-mono font-semibold ${low ? "text-red-700" : ""}`}>
+                              {v.qty_on_hand}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono">{v.days_on_hand}d</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="lg:col-span-5 space-y-4">
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      SELECT SIZE VARIANT TO RESTOCK
+                    </label>
+                    <select
+                      value={selectedVariantId}
+                      onChange={(e) => setSelectedVariantId(Number(e.target.value))}
+                      className="w-full rounded-sm border px-3 py-2 text-sm"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    >
+                      {extras.clothingVariants.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.product_name} [{v.size_label} · {v.color_name}] — {v.qty_on_hand} left
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      REPLENISH QUANTITY (UNITS)
                     </label>
                     <input
                       type="number"
-                      step="0.05"
-                      min="0.5"
-                      max="2.0"
+                      min="1"
+                      max="500"
+                      value={restockQty}
+                      onChange={(e) => setRestockQty(e.target.value)}
                       disabled={!canManage}
-                      value={priceMult}
-                      onChange={(e) => setPriceMult(Number(e.target.value))}
-                      className="w-full px-3 py-2 border bg-[#F7F4EE] font-mono"
-                      style={{ borderColor: theme.border }}
+                      className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
                     />
                   </div>
+
                   <div>
-                    <label className="block font-mono uppercase mb-1" style={{ color: theme.muted }}>
-                      Promotional Discount (%)
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                      RATIONALE
                     </label>
                     <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      max="50"
+                      type="text"
+                      value={restockRationale}
+                      onChange={(e) => setRestockRationale(e.target.value)}
+                      placeholder="e.g. prevent size M stockout on outerwear"
                       disabled={!canManage}
-                      value={promoPct}
-                      onChange={(e) => setPromoPct(Number(e.target.value))}
-                      className="w-full px-3 py-2 border bg-[#F7F4EE] font-mono"
-                      style={{ borderColor: theme.border }}
+                      className="w-full rounded-sm border px-3 py-2 text-sm"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
                     />
                   </div>
-                </>
-              )}
 
-              {panelTab === "staffing" && (
+                  <button
+                    type="button"
+                    disabled={!canManage || saving || !selectedVariantId}
+                    onClick={() =>
+                      postDecision(
+                        {
+                          decisionType: "restock_variant",
+                          variantId: selectedVariantId,
+                          addQty: Number(restockQty),
+                          rationale: restockRationale,
+                        },
+                        `Replenished +${restockQty} units on variant #${selectedVariantId}`
+                      )
+                    }
+                    className="w-full px-4 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                    style={{ background: theme.ink }}
+                  >
+                    {saving ? "RESTOCKING..." : "REPLENISH SIZE STOCK"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* Logistics & Banking Capacity / Settlement Calibration */
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-mono uppercase mb-1" style={{ color: theme.muted }}>
-                    {brand.sector === "logistics"
-                      ? "Active Fleet Drivers"
-                      : "Staff per Shift (Headcount)"}
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                    {copy.deliveryLabel}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.25"
+                    min="0"
+                    max="50"
+                    value={deliveryFee}
+                    onChange={(e) => setDeliveryFee(Number(e.target.value))}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                    INTERCHANGE / CARD MDR (%)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0.5"
+                    max="10"
+                    value={mdrPct}
+                    onChange={(e) => setMdrPct(Number(e.target.value))}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                    {copy.staffLabel}
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="30"
+                    value={staffCount}
+                    onChange={(e) => setStaffCount(Number(e.target.value))}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                    RATIONALE
+                  </label>
+                  <input
+                    type="text"
+                    value={opsRationale}
+                    onChange={(e) => setOpsRationale(e.target.value)}
+                    placeholder={`Adjust ${brand.brand_name} capacity & fee buffers`}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    disabled={!canManage || saving}
+                    onClick={() =>
+                      postDecision(
+                        {
+                          decisionType: "update_operating_params",
+                          title: `Recalibrate capacity & fee policy (${brand.brand_name})`,
+                          rationale: opsRationale,
+                          delivery_fee_charged: deliveryFee,
+                          mdr_rate: mdrPct / 100,
+                          staff_per_shift: staffCount,
+                        },
+                        "Saved capacity & settlement fee calibration"
+                      )
+                    }
+                    className="w-full px-4 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                    style={{ background: theme.ink }}
+                  >
+                    {saving ? "SAVING..." : "APPLY CAPACITY POLICY"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: MARKETING & BUDGET (+ CLOTHING MARKDOWNS) */}
+        {activeTab === "marketing" && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div className="space-y-4">
+              <h3 className="text-base font-serif flex items-center gap-2" style={{ color: theme.ink }}>
+                <Megaphone className="w-4 h-4" style={{ color: theme.accent }} />
+                Marketing Spend & Promotional Multiplier
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                    PRICE MULTIPLIER
+                  </label>
+                  <input
+                    type="number"
+                    step="0.02"
+                    min="0.5"
+                    max="2.0"
+                    value={priceMult}
+                    onChange={(e) => setPriceMult(Number(e.target.value))}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                    PROMO DISCOUNT (%)
                   </label>
                   <input
                     type="number"
                     step="1"
-                    min="1"
-                    max="25"
+                    min="0"
+                    max="50"
+                    value={promoPct}
+                    onChange={(e) => setPromoPct(Number(e.target.value))}
                     disabled={!canManage}
-                    value={staffCount}
-                    onChange={(e) => setStaffCount(Number(e.target.value))}
-                    className="w-full px-3 py-2 border bg-[#F7F4EE] font-mono"
-                    style={{ borderColor: theme.border }}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
                   />
                 </div>
-              )}
-
-              {panelTab === "marketing" && (
                 <div>
-                  <label className="block font-mono uppercase mb-1" style={{ color: theme.muted }}>
-                    Daily Marketing Budget ($)
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                    DAILY AD BUDGET ($)
                   </label>
                   <input
                     type="number"
-                    step="5"
+                    step="10"
                     min="0"
-                    max="500"
-                    disabled={!canManage}
+                    max="2500"
                     value={mktBudget}
                     onChange={(e) => setMktBudget(Number(e.target.value))}
-                    className="w-full px-3 py-2 border bg-[#F7F4EE] font-mono"
-                    style={{ borderColor: theme.border }}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
                   />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                  CAMPAIGN TITLE
+                </label>
+                <input
+                  type="text"
+                  value={mktTitle}
+                  onChange={(e) => setMktTitle(e.target.value)}
+                  placeholder={`e.g. ${brand.brand_name} Demand Boost Campaign`}
+                  disabled={!canManage}
+                  className="w-full rounded-sm border px-3 py-2 text-sm"
+                  style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                  HYPOTHESIS / RATIONALE
+                </label>
+                <input
+                  type="text"
+                  value={mktRationale}
+                  onChange={(e) => setMktRationale(e.target.value)}
+                  placeholder="Expected lift in daily customer orders vs. peer cannibalization"
+                  disabled={!canManage}
+                  className="w-full rounded-sm border px-3 py-2 text-sm"
+                  style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                />
+              </div>
+
+              <button
+                type="button"
+                disabled={!canManage || saving}
+                onClick={() =>
+                  postDecision(
+                    {
+                      decisionType: "update_operating_params",
+                      title: mktTitle.trim() || `Update promo (${promoPct}%) & marketing (${fmtUsd(mktBudget)}/d)`,
+                      rationale: mktRationale,
+                      price_multiplier: priceMult,
+                      promo_discount_pct: promoPct,
+                      daily_marketing_budget: mktBudget,
+                    },
+                    "Applied marketing & promotional parameters"
+                  )
+                }
+                className="px-5 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                style={{ background: theme.ink }}
+              >
+                {saving ? "SAVING..." : "APPLY MARKETING DECISION"}
+              </button>
+            </div>
+
+            {/* Right: Markdown Campaigns for Clothing, or Live Yield & Elasticity Card */}
+            <div className="space-y-4 border-t lg:border-t-0 lg:border-l pt-6 lg:pt-0 lg:pl-8" style={{ borderColor: theme.border }}>
+              {isClothing ? (
+                <>
+                  <h3 className="text-base font-serif flex items-center gap-2" style={{ color: theme.ink }}>
+                    <Tag className="w-4 h-4" style={{ color: theme.accent }} />
+                    Scheduled Apparel Markdowns
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                        GARMENT SKU
+                      </label>
+                      <select
+                        value={mdProductId}
+                        onChange={(e) => setMdProductId(Number(e.target.value))}
+                        className="w-full rounded-sm border px-3 py-2 text-sm"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      >
+                        {extras.products.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({fmtUsd(p.base_price)})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                        CAMPAIGN TITLE
+                      </label>
+                      <input
+                        type="text"
+                        value={mdTitle}
+                        onChange={(e) => setMdTitle(e.target.value)}
+                        className="w-full rounded-sm border px-3 py-2 text-sm"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                        DISCOUNT (%)
+                      </label>
+                      <input
+                        type="number"
+                        min="5"
+                        max="60"
+                        value={mdDiscount}
+                        onChange={(e) => setMdDiscount(e.target.value)}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1" style={{ color: theme.muted }}>
+                        DURATION (DAYS)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        value={mdDuration}
+                        onChange={(e) => setMdDuration(e.target.value)}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!canManage || saving || !mdProductId}
+                    onClick={() =>
+                      postDecision(
+                        {
+                          decisionType: "create_markdown",
+                          productId: mdProductId,
+                          title: mdTitle,
+                          discountPct: Number(mdDiscount),
+                          durationDays: Number(mdDuration),
+                        },
+                        `Scheduled ${mdDiscount}% markdown (${mdDuration}d)`
+                      )
+                    }
+                    className="px-4 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                    style={{ background: theme.ink }}
+                  >
+                    LAUNCH MARKDOWN CAMPAIGN
+                  </button>
+
+                  {extras.markdowns.length > 0 && (
+                    <div className="space-y-2 pt-2">
+                      {extras.markdowns.slice(0, 4).map((m) => (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between gap-2 rounded-sm border px-3 py-2 text-xs"
+                          style={{ borderColor: theme.border, background: theme.surfaceMuted }}
+                        >
+                          <div>
+                            <span className="font-medium">{m.title}</span>{" "}
+                            <span className="font-mono text-[11px]" style={{ color: theme.muted }}>
+                              ({m.product_name} · -{m.discount_pct}% · D{m.start_day}–D{m.end_day})
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={!canManage || saving}
+                            onClick={() =>
+                              postDecision(
+                                {
+                                  decisionType: "toggle_markdown",
+                                  campaignId: m.id,
+                                  isActive: !m.is_active,
+                                },
+                                `${m.is_active ? "Paused" : "Resumed"} markdown ${m.title}`
+                              )
+                            }
+                            className="px-2 py-1 rounded-sm border font-mono text-[10px] uppercase"
+                            style={{ borderColor: theme.border, color: theme.ink }}
+                          >
+                            {m.is_active ? "PAUSE" : "RESUME"}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-3">
+                  <h3 className="text-base font-serif flex items-center gap-2" style={{ color: theme.ink }}>
+                    <Layers className="w-4 h-4" style={{ color: theme.accent }} />
+                    Effective Pricing & Demand Preview
+                  </h3>
+                  <div className="rounded-sm border p-4 space-y-2.5 text-xs" style={{ borderColor: theme.border, background: theme.surfaceMuted }}>
+                    <div className="flex justify-between">
+                      <span style={{ color: theme.muted }}>Effective Storefront Realization</span>
+                      <span className="font-mono font-semibold" style={{ color: theme.ink }}>
+                        {(priceMult * (1 - promoPct / 100) * 100).toFixed(1)}% of catalog rate
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span style={{ color: theme.muted }}>Promo Discount Share</span>
+                      <span className="font-mono font-semibold" style={{ color: promoPct > 20 ? "#B91C1C" : theme.ink }}>
+                        -{promoPct}% on eligible volume
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span style={{ color: theme.muted }}>7-Day Ad Spend Allocation</span>
+                      <span className="font-mono font-semibold" style={{ color: theme.ink }}>
+                        {fmtUsd(mktBudget * 7)} / week
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-xs leading-relaxed" style={{ color: theme.muted }}>
+                    In sectors with multiple Hawthorne subsidiaries (Coffee, Restaurant, Clothing), aggressive promos create measurable cross-brand spillover visible in the audit log below.
+                  </p>
                 </div>
               )}
             </div>
+          </div>
+        )}
 
-            <div className="space-y-3">
+        {/* TAB 4: STAFFING & OPERATING OVERHEAD */}
+        {activeTab === "operations" && (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <h3 className="text-base font-serif flex items-center gap-2" style={{ color: theme.ink }}>
+                <Users className="w-4 h-4" style={{ color: theme.accent }} />
+                Staffing, Facility Overhead & Payment Rails
+              </h3>
+              <span className="text-xs font-mono" style={{ color: theme.muted }}>
+                Projected Daily Fixed Burn:{" "}
+                <strong style={{ color: theme.ink }}>{fmtUsd(dailyFixedCostPreview)}/day</strong>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               <div>
-                <label className="block font-mono uppercase mb-1" style={{ color: theme.muted }}>
-                  Decision Title
+                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                  {copy.staffLabel}
                 </label>
                 <input
-                  type="text"
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={staffCount}
+                  onChange={(e) => setStaffCount(Number(e.target.value))}
                   disabled={!canManage}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={`e.g. Margin adjustment on ${brand.brand_name}`}
-                  className="w-full px-3 py-2 border bg-[#F7F4EE]"
-                  style={{ borderColor: theme.border }}
+                  className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                  style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
                 />
               </div>
               <div>
-                <label className="block font-mono uppercase mb-1" style={{ color: theme.muted }}>
-                  Rationale / Hypothesis
+                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                  HOURLY WAGE ($)
                 </label>
                 <input
-                  type="text"
+                  type="number"
+                  step="0.5"
+                  min="8"
+                  max="75"
+                  value={hourlyWage}
+                  onChange={(e) => setHourlyWage(Number(e.target.value))}
                   disabled={!canManage}
-                  value={rationale}
-                  onChange={(e) => setRationale(e.target.value)}
-                  placeholder="Expected net profit impact & sister-brand cannibalization"
-                  className="w-full px-3 py-2 border bg-[#F7F4EE]"
-                  style={{ borderColor: theme.border }}
+                  className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                  style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
                 />
               </div>
+              <div>
+                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                  {copy.overheadLabel}
+                </label>
+                <input
+                  type="number"
+                  step="10"
+                  min="20"
+                  max="2500"
+                  value={dailyRent}
+                  onChange={(e) => setDailyRent(Number(e.target.value))}
+                  disabled={!canManage}
+                  className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                  style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                  {copy.deliveryLabel}
+                </label>
+                <input
+                  type="number"
+                  step="0.25"
+                  min="0"
+                  max="50"
+                  value={deliveryFee}
+                  onChange={(e) => setDeliveryFee(Number(e.target.value))}
+                  disabled={!canManage}
+                  className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                  style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                  CARD MDR RATE (%)
+                </label>
+                <input
+                  type="number"
+                  step="0.05"
+                  min="0.5"
+                  max="10"
+                  value={mdrPct}
+                  onChange={(e) => setMdrPct(Number(e.target.value))}
+                  disabled={!canManage}
+                  className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                  style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="text"
+                value={opsRationale}
+                onChange={(e) => setOpsRationale(e.target.value)}
+                placeholder="Rationale (e.g. add peak capacity or trim fixed overhead)"
+                disabled={!canManage}
+                className="flex-1 rounded-sm border px-3 py-2 text-sm"
+                style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+              />
               <button
-                type="submit"
-                disabled={!canManage || busy}
-                className="px-5 py-2.5 text-white font-mono uppercase tracking-wider disabled:opacity-50 cursor-pointer"
-                style={{ backgroundColor: theme.ink }}
+                type="button"
+                disabled={!canManage || saving}
+                onClick={() =>
+                  postDecision(
+                    {
+                      decisionType: "update_operating_params",
+                      title: `Adjust staffing (${staffCount} @ ${fmtUsd(hourlyWage)}/hr) & overhead (${fmtUsd(dailyRent)}/d)`,
+                      rationale: opsRationale,
+                      staff_per_shift: staffCount,
+                      hourly_wage: hourlyWage,
+                      daily_rent_overhead: dailyRent,
+                      delivery_fee_charged: deliveryFee,
+                      mdr_rate: mdrPct / 100,
+                    },
+                    "Updated staffing & facility operating parameters"
+                  )
+                }
+                className="px-5 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                style={{ background: theme.ink }}
               >
-                Apply &amp; Log Decision
+                {saving ? "SAVING..." : "APPLY OPERATING PARAMETERS"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStaffCount(params?.staff_per_shift ?? 3);
+                  setHourlyWage(params?.hourly_wage ?? 18);
+                  setDailyRent(params?.daily_rent_overhead ?? 150);
+                  setDeliveryFee(params?.delivery_fee_charged ?? 2.5);
+                  setMdrPct(Math.round(((params?.mdr_rate ?? 0.025) * 100) * 100) / 100);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-sm border text-[11px] font-mono uppercase tracking-wider"
+                style={{ borderColor: theme.border, color: theme.muted }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                RESET
               </button>
             </div>
-          </form>
+          </div>
+        )}
+      </section>
 
-          {msg && <div className="text-xs font-mono text-[#235E45]">{msg}</div>}
-          {err && <div className="text-xs font-mono text-[#B5382A]">{err}</div>}
-        </section>
-
-        {/* Decision Audit Log (Matches Screenshot #3) */}
-        <section
-          className="border bg-white p-6 space-y-4"
-          style={{ borderColor: theme.border }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-serif text-xl">
-                Decision Audit Log &amp; 5-Day Before / After Impact
+      {/* Decision Audit Log & 7-Day Before / After Impact */}
+      <section
+        className="rounded-sm border p-6 space-y-4"
+        style={{ background: theme.surface, borderColor: theme.border }}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <GitCompare className="w-4 h-4" style={{ color: theme.accent }} />
+              <h2 className="text-lg font-serif tracking-tight" style={{ color: theme.ink }}>
+                Decision Audit Log & 7-Day Before / After Impact
               </h2>
-              <p className="text-xs" style={{ color: theme.muted }}>
-                Comparing up to 5 days prior vs. up to 5 days after intervention.
-              </p>
             </div>
-            <label className="inline-flex items-center gap-2 text-xs font-mono cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showSectorPeers}
-                onChange={(e) => setShowSectorPeers(e.target.checked)}
-              />
-              Show sector peers ({brand.sector})
-            </label>
+            <p className="text-xs mt-0.5" style={{ color: theme.muted }}>
+              Comparing up to 7 days prior vs. up to 7 days after intervention across volume, revenue, waste/loss, and net profit.
+            </p>
           </div>
 
-          {visibleDecisions.length === 0 ? (
-            <div className="py-6 text-xs font-mono" style={{ color: theme.muted }}>
-              No logged decisions for {brand.brand_name} yet. Adjust Executive Controls above or toggle sector peers.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
-                    <th className="py-2 pr-3">Day</th>
-                    <th className="py-2 pr-3">Decision &amp; Rationale</th>
-                    <th className="py-2 pr-3">Window</th>
-                    <th className="py-2 pr-3 text-right">Orders/Day</th>
-                    <th className="py-2 pr-3 text-right">Rev/Day</th>
-                    <th className="py-2 pr-3 text-right">Profit/Day</th>
-                    <th className="py-2">Peer Spillover</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleDecisions.map((d) => {
-                    const pDelta = d.after_avg_profit - d.before_avg_profit;
-                    return (
-                      <tr key={d.id} className="border-b" style={{ borderColor: theme.headerBg }}>
-                        <td className="py-3 pr-3 font-mono">
-                          D{String(d.sim_day).padStart(3, "0")}
-                        </td>
-                        <td className="py-3 pr-3">
-                          <div className="font-medium">{d.title}</div>
-                          <div className="text-[11px]" style={{ color: theme.muted }}>
-                            {d.brand_name} · {d.description}
+          <label className="inline-flex items-center gap-2 text-xs cursor-pointer select-none" style={{ color: theme.ink }}>
+            <input
+              type="checkbox"
+              checked={showPeers}
+              onChange={(e) => setShowPeers(e.target.checked)}
+              className="rounded-sm"
+            />
+            Show sector peers ({brand.sector})
+          </label>
+        </div>
+
+        {visibleDecisions.length === 0 ? (
+          <div
+            className="rounded-sm border border-dashed p-6 text-center text-xs font-mono"
+            style={{ borderColor: theme.border, color: theme.muted }}
+          >
+            No logged decisions for {brand.brand_name} yet. Adjust Executive Controls above or toggle sector peers.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr
+                  className="border-b font-mono text-[10px] uppercase tracking-wider"
+                  style={{ borderColor: theme.border, color: theme.muted }}
+                >
+                  <th className="py-2.5 pr-4">Day</th>
+                  <th className="py-2.5 pr-4">Decision & Rationale</th>
+                  <th className="py-2.5 pr-4">Window</th>
+                  <th className="py-2.5 pr-4 text-right">Orders/Day</th>
+                  <th className="py-2.5 pr-4 text-right">Rev/Day</th>
+                  <th className="py-2.5 pr-4 text-right">Waste/Loss/Day</th>
+                  <th className="py-2.5 pr-4 text-right">Net Profit/Day</th>
+                  <th className="py-2.5 text-left">Peer Spillover</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleDecisions.map((d) => {
+                  const orderDelta = d.after_avg_orders - d.before_avg_orders;
+                  const revDelta = d.after_avg_rev - d.before_avg_rev;
+                  const revPct =
+                    d.before_avg_rev > 0 ? (revDelta / d.before_avg_rev) * 100 : 0;
+                  const wasteDelta = d.after_avg_waste - d.before_avg_waste;
+                  const profitDelta = d.after_avg_profit - d.before_avg_profit;
+
+                  return (
+                    <tr
+                      key={d.id}
+                      className="border-b align-top"
+                      style={{ borderColor: theme.border }}
+                    >
+                      <td className="py-3 pr-4 whitespace-nowrap">
+                        <div className="font-mono font-semibold" style={{ color: theme.ink }}>
+                          D{d.sim_day}
+                        </div>
+                        <div className="font-mono text-[10px] uppercase" style={{ color: theme.accent }}>
+                          {d.decision_type.replaceAll("_", " ")}
+                        </div>
+                        <div className="text-[10px]" style={{ color: theme.muted }}>
+                          {d.brand_name}
+                        </div>
+                      </td>
+
+                      <td className="py-3 pr-4 min-w-[230px] max-w-sm">
+                        <div className="font-medium" style={{ color: theme.ink }}>
+                          {d.title}
+                        </div>
+                        {d.description && (
+                          <div className="text-[11px] mt-0.5" style={{ color: theme.muted }}>
+                            {d.description}
                           </div>
-                        </td>
-                        <td className="py-3 pr-3 font-mono">
-                          {d.before_days}d / {d.after_days}d
-                        </td>
-                        <td className="py-3 pr-3 text-right font-mono tabular-nums">
-                          {d.before_avg_orders.toFixed(0)} → {d.after_avg_orders.toFixed(0)}
-                        </td>
-                        <td className="py-3 pr-3 text-right font-mono tabular-nums">
-                          {fmtUsd(d.before_avg_rev)} → {fmtUsd(d.after_avg_rev)}
-                        </td>
-                        <td
-                          className={`py-3 pr-3 text-right font-mono font-semibold tabular-nums ${
-                            pDelta >= 0 ? "text-[#235E45]" : "text-[#B5382A]"
-                          }`}
-                        >
-                          {fmtUsd(d.before_avg_profit)} → {fmtUsd(d.after_avg_profit)}
-                        </td>
-                        <td className="py-3 font-mono text-[11px]">
-                          {d.spillovers.length === 0
-                            ? "—"
-                            : d.spillovers
-                                .map(
-                                  (sp) =>
-                                    `${sp.slug} (${sp.delta_pct >= 0 ? "+" : ""}${sp.delta_pct.toFixed(1)}%)`
-                                )
-                                .join(" · ")}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
+                        )}
+                        <div className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-[10px]" style={{ color: theme.muted }}>
+                          <span className="px-1.5 py-0.5 rounded-sm border" style={{ borderColor: theme.border, background: theme.surfaceMuted }}>
+                            By {d.actor_email ?? "manager"}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="py-3 pr-4 font-mono whitespace-nowrap text-[11px]" style={{ color: theme.muted }}>
+                        <div>Before ({d.before_days}d)</div>
+                        <div>After ({d.after_days}d)</div>
+                      </td>
+
+                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                        <div style={{ color: theme.muted }}>
+                          {d.before_avg_orders.toFixed(1)} →{" "}
+                          <strong style={{ color: theme.ink }}>{d.after_avg_orders.toFixed(1)}</strong>
+                        </div>
+                        {d.after_days > 0 && (
+                          <div className={orderDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                            {orderDelta >= 0 ? "+" : ""}
+                            {orderDelta.toFixed(1)}/d
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                        <div style={{ color: theme.muted }}>
+                          {fmtUsd(d.before_avg_rev)} →{" "}
+                          <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_rev)}</strong>
+                        </div>
+                        {d.after_days > 0 && (
+                          <div className={revDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                            {fmtSignedUsd(revDelta)} ({revPct >= 0 ? "+" : ""}
+                            {revPct.toFixed(1)}%)
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                        <div style={{ color: theme.muted }}>
+                          {fmtUsd(d.before_avg_waste)} →{" "}
+                          <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_waste)}</strong>
+                        </div>
+                        {d.after_days > 0 && (
+                          <div className={wasteDelta <= 0 ? "text-emerald-700" : "text-red-700"}>
+                            {fmtSignedUsd(wasteDelta)}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                        <div style={{ color: theme.muted }}>
+                          {fmtUsd(d.before_avg_profit)} →{" "}
+                          <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_profit)}</strong>
+                        </div>
+                        {d.after_days > 0 && (
+                          <div className={profitDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                            {fmtSignedUsd(profitDelta)}/d
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 min-w-[160px]">
+                        {d.spillovers.length === 0 ? (
+                          <span className="font-mono text-[10px]" style={{ color: theme.muted }}>
+                            Monopoly sector
+                          </span>
+                        ) : (
+                          <div className="space-y-1 font-mono text-[10px]">
+                            {d.spillovers.map((s) => (
+                              <div key={s.slug} className="flex items-center justify-between gap-2">
+                                <span className="truncate" style={{ color: theme.muted }}>
+                                  {s.brand_name}
+                                </span>
+                                <span
+                                  className={
+                                    s.delta_pct > 0
+                                      ? "text-emerald-700"
+                                      : s.delta_pct < 0
+                                        ? "text-red-700"
+                                        : ""
+                                  }
+                                >
+                                  {s.delta_pct >= 0 ? "+" : ""}
+                                  {s.delta_pct.toFixed(1)}%
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

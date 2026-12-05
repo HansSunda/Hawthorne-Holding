@@ -3,6 +3,7 @@ import { getBrandTheme } from "@/lib/brandThemes";
 import {
   loadBrandBaseContext,
   loadBrandDecisionsData,
+  loadBrandDecisionsExtras,
 } from "@/lib/brandQueries";
 import { AppShell } from "@/components/AppShell";
 import { BrandDecisionsView } from "@/components/BrandDecisionsView";
@@ -17,7 +18,10 @@ export default async function BrandDecisionsPage(context: {
     getCurrentUser(),
     loadBrandBaseContext(slug),
   ]);
-  const decisions = await loadBrandDecisionsData(ctx);
+  const [decisions, extras] = await Promise.all([
+    loadBrandDecisionsData(ctx),
+    loadBrandDecisionsExtras(ctx),
+  ]);
   const theme = getBrandTheme(ctx.brand.slug);
 
   return (
@@ -34,6 +38,7 @@ export default async function BrandDecisionsPage(context: {
         theme={theme}
         params={ctx.params}
         decisions={decisions}
+        extras={extras}
       />
     </AppShell>
   );

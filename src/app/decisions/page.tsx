@@ -53,7 +53,8 @@ export default async function DecisionsPage() {
       SELECT
         p.business_id, b.slug, b.brand_name, b.sector, p.sim_day,
         p.orders_count, p.net_revenue::float8 AS net_revenue,
-        p.net_profit::float8 AS net_profit
+        p.net_profit::float8 AS net_profit,
+        COALESCE(p.waste_and_returns_cost, 0)::float8 AS waste_and_returns_cost
       FROM daily_business_pnl p
       JOIN businesses b ON b.id = p.business_id
     `,
@@ -72,6 +73,7 @@ export default async function DecisionsPage() {
     orders_count: number;
     net_revenue: number;
     net_profit: number;
+    waste_and_returns_cost: number;
   };
   const allPnl = pnlRows as PnlEntry[];
   const avg = (arr: number[]) =>
@@ -99,14 +101,14 @@ export default async function DecisionsPage() {
     const tBefore = allPnl.filter(
       (p) =>
         p.business_id === d.business_id &&
-        p.sim_day > Math.max(0, d.sim_day - 5) &&
+        p.sim_day > Math.max(0, d.sim_day - 7) &&
         p.sim_day <= d.sim_day
     );
     const tAfter = allPnl.filter(
       (p) =>
         p.business_id === d.business_id &&
         p.sim_day > d.sim_day &&
-        p.sim_day <= d.sim_day + 5
+        p.sim_day <= d.sim_day + 7
     );
     const peerSlugs = Array.from(
       new Set(
@@ -119,14 +121,14 @@ export default async function DecisionsPage() {
       const pBefore = allPnl.filter(
         (p) =>
           p.slug === peerSlug &&
-          p.sim_day > Math.max(0, d.sim_day - 5) &&
+          p.sim_day > Math.max(0, d.sim_day - 7) &&
           p.sim_day <= d.sim_day
       );
       const pAfter = allPnl.filter(
         (p) =>
           p.slug === peerSlug &&
           p.sim_day > d.sim_day &&
-          p.sim_day <= d.sim_day + 5
+          p.sim_day <= d.sim_day + 7
       );
       const bRev = avg(pBefore.map((x) => x.net_revenue));
       const aRev = avg(pAfter.map((x) => x.net_revenue));
@@ -151,6 +153,8 @@ export default async function DecisionsPage() {
       after_avg_profit: avg(tAfter.map((x) => x.net_profit)),
       before_avg_orders: avg(tBefore.map((x) => x.orders_count)),
       after_avg_orders: avg(tAfter.map((x) => x.orders_count)),
+      before_avg_waste: avg(tBefore.map((x) => x.waste_and_returns_cost)),
+      after_avg_waste: avg(tAfter.map((x) => x.waste_and_returns_cost)),
       spillovers,
     };
   });
