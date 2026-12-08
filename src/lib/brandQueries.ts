@@ -9,6 +9,7 @@ import type {
   SqlTableMeta,
 } from "@/lib/types";
 import type { DecisionEvaluation } from "@/app/api/decisions/route";
+import { loadEvaluatedDecisions } from "@/lib/decisionEval";
 
 export interface BrandBaseContext {
   clock: HoldingClock | null;
@@ -54,7 +55,15 @@ export async function loadBrandBaseContext(
         daily_marketing_budget::float8 AS daily_marketing_budget,
         daily_rent_overhead::float8 AS daily_rent_overhead,
         delivery_fee_charged::float8 AS delivery_fee_charged,
-        mdr_rate::float8 AS mdr_rate
+        mdr_rate::float8 AS mdr_rate,
+        COALESCE(open_hour, 7) AS open_hour,
+        COALESCE(close_hour, 20) AS close_hour,
+        COALESCE(min_credit_score, 585) AS min_credit_score,
+        COALESCE(origination_fee_rate, 0.015)::float8 AS origination_fee_rate,
+        COALESCE(deposit_apy_spread, 0)::float8 AS deposit_apy_spread,
+        COALESCE(sla_target_multiplier, 1)::float8 AS sla_target_multiplier,
+        COALESCE(fuel_surcharge_per_km, 0.48)::float8 AS fuel_surcharge_per_km,
+        COALESCE(max_stops_per_driver, 24) AS max_stops_per_driver
       FROM business_operating_params
       WHERE business_id = ${brand.id}
       LIMIT 1
@@ -104,6 +113,14 @@ export async function loadBrandBaseContext(
     daily_rent_overhead: 180,
     delivery_fee_charged: 4.5,
     mdr_rate: 0.018,
+    open_hour: 7,
+    close_hour: 20,
+    min_credit_score: 585,
+    origination_fee_rate: 0.015,
+    deposit_apy_spread: 0,
+    sla_target_multiplier: 1,
+    fuel_surcharge_per_km: 0.48,
+    max_stops_per_driver: 24,
   };
 
   const recon = (reconRows[0] as
@@ -1643,123 +1660,7 @@ export async function loadBrandOpsExtras(
 export async function loadBrandDecisionsData(
   ctx: BrandBaseContext
 ): Promise<DecisionEvaluation[]> {
-  const sql = getSql();
-  const [decRows, pnlRows] = await Promise.all([
-    sql`
-      SELECT
-        d.id::int AS id, d.business_id, b.slug, b.brand_name, b.sector,
-        d.sim_day, d.decision_type, d.title, d.description,
-        d.parameter_before, d.parameter_after, d.actor_email,
-        d.created_at::text AS created_at
-      FROM management_decisions d
-      JOIN businesses b ON b.id = d.business_id
-      WHERE d.business_id = ${ctx.brand.id} OR b.sector = ${ctx.brand.sector}
-      ORDER BY d.sim_day DESC, d.id DESC
-    `,
-    sql`
-      SELECT
-        p.business_id, b.slug, b.brand_name, b.sector, p.sim_day,
-        p.orders_count, p.net_revenue::float8 AS net_revenue,
-        p.net_profit::float8 AS net_profit,
-        COALESCE(p.waste_and_returns_cost, 0)::float8 AS waste_and_returns_cost
-      FROM daily_business_pnl p
-      JOIN businesses b ON b.id = p.business_id
-    `,
-  ]);
-
-  type PnlEntry = {
-    business_id: number;
-    slug: string;
-    brand_name: string;
-    sector: string;
-    sim_day: number;
-    orders_count: number;
-    net_revenue: number;
-    net_profit: number;
-    waste_and_returns_cost: number;
-  };
-  const allPnl = pnlRows as PnlEntry[];
-  const avg = (arr: number[]) =>
-    arr.length > 0
-      ? Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 100) / 100
-      : 0;
-
-  return (
-    decRows as Array<{
-      id: number;
-      business_id: number;
-      slug: string;
-      brand_name: string;
-      sector: string;
-      sim_day: number;
-      decision_type: string;
-      title: string;
-      description: string;
-      parameter_before: Record<string, unknown>;
-      parameter_after: Record<string, unknown>;
-      actor_email: string | null;
-      created_at: string;
-    }>
-  ).map((d) => {
-    const tBefore = allPnl.filter(
-      (p) =>
-        p.business_id === d.business_id &&
-        p.sim_day > Math.max(0, d.sim_day - 7) &&
-        p.sim_day <= d.sim_day
-    );
-    const tAfter = allPnl.filter(
-      (p) =>
-        p.business_id === d.business_id &&
-        p.sim_day > d.sim_day &&
-        p.sim_day <= d.sim_day + 7
-    );
-    const peerSlugs = Array.from(
-      new Set(
-        allPnl
-          .filter((p) => p.sector === d.sector && p.business_id !== d.business_id)
-          .map((p) => p.slug)
-      )
-    );
-    const spillovers = peerSlugs.map((peerSlug) => {
-      const pBefore = allPnl.filter(
-        (p) =>
-          p.slug === peerSlug &&
-          p.sim_day > Math.max(0, d.sim_day - 7) &&
-          p.sim_day <= d.sim_day
-      );
-      const pAfter = allPnl.filter(
-        (p) =>
-          p.slug === peerSlug &&
-          p.sim_day > d.sim_day &&
-          p.sim_day <= d.sim_day + 7
-      );
-      const bRev = avg(pBefore.map((x) => x.net_revenue));
-      const aRev = avg(pAfter.map((x) => x.net_revenue));
-      return {
-        slug: peerSlug,
-        brand_name: pBefore[0]?.brand_name ?? pAfter[0]?.brand_name ?? peerSlug,
-        before_avg_rev: bRev,
-        after_avg_rev: aRev,
-        delta_pct:
-          bRev > 0 ? Math.round(((aRev - bRev) / bRev) * 10000) / 100 : 0,
-      };
-    });
-
-    return {
-      ...d,
-      before_days: tBefore.length,
-      after_days: tAfter.length,
-      before_avg_rev: avg(tBefore.map((x) => x.net_revenue)),
-      after_avg_rev: avg(tAfter.map((x) => x.net_revenue)),
-      before_avg_profit: avg(tBefore.map((x) => x.net_profit)),
-      after_avg_profit: avg(tAfter.map((x) => x.net_profit)),
-      before_avg_orders: avg(tBefore.map((x) => x.orders_count)),
-      after_avg_orders: avg(tAfter.map((x) => x.orders_count)),
-      before_avg_waste: avg(tBefore.map((x) => x.waste_and_returns_cost)),
-      after_avg_waste: avg(tAfter.map((x) => x.waste_and_returns_cost)),
-      spillovers,
-    };
-  });
+  return loadEvaluatedDecisions({ sector: ctx.brand.sector });
 }
 
 export interface BrandDecisionsExtras {

@@ -179,6 +179,8 @@ export function BrandDecisionsView({
   const canManage = user?.role === "manager" || user?.role === "admin";
   const isFnb = brand.sector === "coffee" || brand.sector === "restaurant";
   const isClothing = brand.sector === "clothing";
+  const isLogistics = brand.sector === "logistics";
+  const isBanking = brand.sector === "banking";
 
   const [activeTab, setActiveTab] = useState<ControlTab>("pricing");
   const [showPeers, setShowPeers] = useState(false);
@@ -258,7 +260,7 @@ export function BrandDecisionsView({
   const [mdDiscount, setMdDiscount] = useState("20");
   const [mdDuration, setMdDuration] = useState("7");
 
-  // Staffing, Overhead & Settlement Ops states
+  // Staffing, Overhead, Hours & Sector Risk/Fleet Ops states
   const [staffCount, setStaffCount] = useState(params?.staff_per_shift ?? 3);
   const [hourlyWage, setHourlyWage] = useState(params?.hourly_wage ?? 18);
   const [dailyRent, setDailyRent] = useState(params?.daily_rent_overhead ?? 150);
@@ -266,6 +268,18 @@ export function BrandDecisionsView({
   const [mdrPct, setMdrPct] = useState(
     Math.round(((params?.mdr_rate ?? 0.025) * 100) * 100) / 100
   );
+  const [openHour, setOpenHour] = useState(params?.open_hour ?? (isClothing ? 10 : 7));
+  const [closeHour, setCloseHour] = useState(params?.close_hour ?? 20);
+  const [minCreditScore, setMinCreditScore] = useState(params?.min_credit_score ?? 585);
+  const [origFeePct, setOrigFeePct] = useState(
+    Math.round(((params?.origination_fee_rate ?? 0.015) * 100) * 100) / 100
+  );
+  const [depositSpreadPct, setDepositSpreadPct] = useState(
+    Math.round(((params?.deposit_apy_spread ?? 0) * 100) * 100) / 100
+  );
+  const [slaMult, setSlaMult] = useState(params?.sla_target_multiplier ?? 1.0);
+  const [fuelSurcharge, setFuelSurcharge] = useState(params?.fuel_surcharge_per_km ?? 0.48);
+  const [maxStopsPerDriver, setMaxStopsPerDriver] = useState(params?.max_stops_per_driver ?? 24);
   const [opsRationale, setOpsRationale] = useState("");
 
   // Async action status
@@ -1146,93 +1160,240 @@ export function BrandDecisionsView({
                 </div>
               </div>
             ) : (
-              /* Logistics & Banking Capacity / Settlement Calibration */
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
-                    {copy.deliveryLabel}
-                  </label>
-                  <input
-                    type="number"
-                    step="0.25"
-                    min="0"
-                    max="50"
-                    value={deliveryFee}
-                    onChange={(e) => setDeliveryFee(Number(e.target.value))}
-                    disabled={!canManage}
-                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
-                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
-                  />
+              /* Logistics Fleet & SLA Calibration vs. Banking Underwriting & Treasury Buffers */
+              isLogistics ? (
+                <div className="space-y-4">
+                  <div className="text-xs font-mono flex flex-wrap items-center gap-4 px-3 py-2 rounded-sm border" style={{ borderColor: theme.border, background: theme.surfaceMuted, color: theme.muted }}>
+                    <span>Fleet Capacity: <strong style={{ color: theme.ink }}>{staffCount * maxStopsPerDriver} stops/day</strong> ({staffCount} drivers × {maxStopsPerDriver})</span>
+                    <span>3PL Tariff Formula: <strong style={{ color: theme.ink }}>{fmtUsd(deliveryFee)} + {fmtUsd(fuelSurcharge)}/km</strong></span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                        ACTIVE DRIVERS / SHIFT
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        value={staffCount}
+                        onChange={(e) => setStaffCount(Number(e.target.value))}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                        MAX STOPS / DRIVER (12–40)
+                      </label>
+                      <input
+                        type="number"
+                        min="12"
+                        max="40"
+                        value={maxStopsPerDriver}
+                        onChange={(e) => setMaxStopsPerDriver(Number(e.target.value))}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                        3PL BASE TARIFF ($)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.25"
+                        min="1"
+                        max="50"
+                        value={deliveryFee}
+                        onChange={(e) => setDeliveryFee(Number(e.target.value))}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                        FUEL SURCHARGE ($/KM)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.02"
+                        min="0.15"
+                        max="1.5"
+                        value={fuelSurcharge}
+                        onChange={(e) => setFuelSurcharge(Number(e.target.value))}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                        SLA WINDOW MULTIPLIER (0.70–1.40×)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.05"
+                        min="0.7"
+                        max="1.4"
+                        value={slaMult}
+                        onChange={(e) => setSlaMult(Number(e.target.value))}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div className="sm:col-span-2 flex flex-col justify-end">
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <input
+                          type="text"
+                          value={opsRationale}
+                          onChange={(e) => setOpsRationale(e.target.value)}
+                          placeholder="Rationale (e.g. raise stops/driver during holiday surge or adjust fuel surcharge)"
+                          disabled={!canManage}
+                          className="flex-1 rounded-sm border px-3 py-2 text-sm"
+                          style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                        />
+                        <button
+                          type="button"
+                          disabled={!canManage || saving}
+                          onClick={() =>
+                            postDecision(
+                              {
+                                decisionType: "update_operating_params",
+                                title: `Logistics capacity & tariff (${staffCount} drivers × ${maxStopsPerDriver} stops, SLA ${slaMult.toFixed(2)}×)`,
+                                rationale: opsRationale,
+                                staff_per_shift: staffCount,
+                                max_stops_per_driver: maxStopsPerDriver,
+                                delivery_fee_charged: deliveryFee,
+                                fuel_surcharge_per_km: fuelSurcharge,
+                                sla_target_multiplier: slaMult,
+                              },
+                              "Updated fleet capacity, SLA window, and fuel tariff"
+                            )
+                          }
+                          className="px-4 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                          style={{ background: theme.ink }}
+                        >
+                          {saving ? "SAVING..." : "APPLY FLEET POLICY"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
-                    INTERCHANGE / CARD MDR (%)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.05"
-                    min="0.5"
-                    max="10"
-                    value={mdrPct}
-                    onChange={(e) => setMdrPct(Number(e.target.value))}
-                    disabled={!canManage}
-                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
-                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
-                  />
+              ) : (
+                <div className="space-y-4">
+                  <div className="text-xs font-mono flex flex-wrap items-center gap-4 px-3 py-2 rounded-sm border" style={{ borderColor: theme.border, background: theme.surfaceMuted, color: theme.muted }}>
+                    <span>Underwriting Cutoff: <strong style={{ color: theme.ink }}>Score ≥ {minCreditScore}</strong></span>
+                    <span>Origination Fee: <strong style={{ color: theme.ink }}>{origFeePct.toFixed(2)}%</strong></span>
+                    <span>Deposit APY Spread: <strong style={{ color: theme.ink }}>{depositSpreadPct >= 0 ? "+" : ""}{depositSpreadPct.toFixed(2)}%</strong></span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                        MIN CREDIT SCORE (500–760)
+                      </label>
+                      <input
+                        type="number"
+                        step="5"
+                        min="500"
+                        max="760"
+                        value={minCreditScore}
+                        onChange={(e) => setMinCreditScore(Number(e.target.value))}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                        ORIGINATION FEE (%)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0.2"
+                        max="5.0"
+                        value={origFeePct}
+                        onChange={(e) => setOrigFeePct(Number(e.target.value))}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                        DEPOSIT APY SPREAD (%)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="-2.0"
+                        max="3.0"
+                        value={depositSpreadPct}
+                        onChange={(e) => setDepositSpreadPct(Number(e.target.value))}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                        INTERCHANGE / CARD MDR (%)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.05"
+                        min="0.5"
+                        max="10"
+                        value={mdrPct}
+                        onChange={(e) => setMdrPct(Number(e.target.value))}
+                        disabled={!canManage}
+                        className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                        style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      value={opsRationale}
+                      onChange={(e) => setOpsRationale(e.target.value)}
+                      placeholder="Rationale (e.g. tighten credit underwriting cutoff to curb NPLs or raise deposit spread)"
+                      disabled={!canManage}
+                      className="flex-1 rounded-sm border px-3 py-2 text-sm"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    />
+                    <button
+                      type="button"
+                      disabled={!canManage || saving}
+                      onClick={() =>
+                        postDecision(
+                          {
+                            decisionType: "update_operating_params",
+                            title: `Banking risk & treasury policy (Cutoff ${minCreditScore}, Orig ${origFeePct.toFixed(2)}%, Dep ${depositSpreadPct >= 0 ? "+" : ""}${depositSpreadPct.toFixed(2)}%)`,
+                            rationale: opsRationale,
+                            min_credit_score: minCreditScore,
+                            origination_fee_rate: origFeePct / 100,
+                            deposit_apy_spread: depositSpreadPct / 100,
+                            mdr_rate: mdrPct / 100,
+                          },
+                          "Saved underwriting risk & treasury buffer calibration"
+                        )
+                      }
+                      className="px-4 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
+                      style={{ background: theme.ink }}
+                    >
+                      {saving ? "SAVING..." : "APPLY RISK & TREASURY POLICY"}
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
-                    {copy.staffLabel}
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="30"
-                    value={staffCount}
-                    onChange={(e) => setStaffCount(Number(e.target.value))}
-                    disabled={!canManage}
-                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
-                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
-                    RATIONALE
-                  </label>
-                  <input
-                    type="text"
-                    value={opsRationale}
-                    onChange={(e) => setOpsRationale(e.target.value)}
-                    placeholder={`Adjust ${brand.brand_name} capacity & fee buffers`}
-                    disabled={!canManage}
-                    className="w-full rounded-sm border px-3 py-2 text-sm"
-                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
-                  />
-                </div>
-                <div className="flex items-end">
-                  <button
-                    type="button"
-                    disabled={!canManage || saving}
-                    onClick={() =>
-                      postDecision(
-                        {
-                          decisionType: "update_operating_params",
-                          title: `Recalibrate capacity & fee policy (${brand.brand_name})`,
-                          rationale: opsRationale,
-                          delivery_fee_charged: deliveryFee,
-                          mdr_rate: mdrPct / 100,
-                          staff_per_shift: staffCount,
-                        },
-                        "Saved capacity & settlement fee calibration"
-                      )
-                    }
-                    className="w-full px-4 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
-                    style={{ background: theme.ink }}
-                  >
-                    {saving ? "SAVING..." : "APPLY CAPACITY POLICY"}
-                  </button>
-                </div>
-              </div>
+              )
             )}
           </div>
         )}
@@ -1510,17 +1671,24 @@ export function BrandDecisionsView({
           </div>
         )}
 
-        {/* TAB 4: STAFFING & OPERATING OVERHEAD */}
+        {/* TAB 4: STAFFING, OPERATING HOURS & OVERHEAD */}
         {activeTab === "operations" && (
           <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <h3 className="text-base font-serif flex items-center gap-2" style={{ color: theme.ink }}>
                 <Users className="w-4 h-4" style={{ color: theme.accent }} />
-                Staffing, Facility Overhead & Payment Rails
+                {isLogistics
+                  ? "Fleet Staffing, Depot Lease & Settlement"
+                  : isBanking
+                    ? "Branch Staffing, Risk Ops & Settlement Overhead"
+                    : "Staffing, Operating Hours & Facility Overhead"}
               </h3>
               <span className="text-xs font-mono" style={{ color: theme.muted }}>
                 Projected Daily Fixed Burn:{" "}
                 <strong style={{ color: theme.ink }}>{fmtUsd(dailyFixedCostPreview)}/day</strong>
+                {(isFnb || isClothing) && (
+                  <> · Window <strong style={{ color: theme.ink }}>{String(openHour).padStart(2, "0")}:00–{String(closeHour).padStart(2, "0")}:00</strong></>
+                )}
               </span>
             </div>
 
@@ -1572,46 +1740,120 @@ export function BrandDecisionsView({
                   style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
                 />
               </div>
-              <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
-                  {copy.deliveryLabel}
-                </label>
-                <input
-                  type="number"
-                  step="0.25"
-                  min="0"
-                  max="50"
-                  value={deliveryFee}
-                  onChange={(e) => setDeliveryFee(Number(e.target.value))}
-                  disabled={!canManage}
-                  className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
-                  style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
-                  CARD MDR RATE (%)
-                </label>
-                <input
-                  type="number"
-                  step="0.05"
-                  min="0.5"
-                  max="10"
-                  value={mdrPct}
-                  onChange={(e) => setMdrPct(Number(e.target.value))}
-                  disabled={!canManage}
-                  className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
-                  style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
-                />
-              </div>
+              {(isFnb || isClothing) ? (
+                <>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                      OPEN HOUR (05:00–13:00)
+                    </label>
+                    <input
+                      type="number"
+                      min="5"
+                      max="13"
+                      value={openHour}
+                      onChange={(e) => setOpenHour(Number(e.target.value))}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                      CLOSE HOUR (15:00–23:00)
+                    </label>
+                    <input
+                      type="number"
+                      min="15"
+                      max="23"
+                      value={closeHour}
+                      onChange={(e) => setCloseHour(Number(e.target.value))}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                      {copy.deliveryLabel}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.25"
+                      min="0"
+                      max="50"
+                      value={deliveryFee}
+                      onChange={(e) => setDeliveryFee(Number(e.target.value))}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                      CARD MDR RATE (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.05"
+                      min="0.5"
+                      max="10"
+                      value={mdrPct}
+                      onChange={(e) => setMdrPct(Number(e.target.value))}
+                      disabled={!canManage}
+                      className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                      style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                    />
+                  </div>
+                </>
+              )}
             </div>
+
+            {(isFnb || isClothing) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                    {copy.deliveryLabel}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.25"
+                    min="0"
+                    max="50"
+                    value={deliveryFee}
+                    onChange={(e) => setDeliveryFee(Number(e.target.value))}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider mb-1.5" style={{ color: theme.muted }}>
+                    CARD MDR RATE (%)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0.5"
+                    max="10"
+                    value={mdrPct}
+                    onChange={(e) => setMdrPct(Number(e.target.value))}
+                    disabled={!canManage}
+                    className="w-full rounded-sm border px-3 py-2 text-sm font-mono"
+                    style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-col sm:flex-row gap-3">
               <input
                 type="text"
                 value={opsRationale}
                 onChange={(e) => setOpsRationale(e.target.value)}
-                placeholder="Rationale (e.g. add peak capacity or trim fixed overhead)"
+                placeholder="Rationale (e.g. extend evening hours, adjust staffing, or tune fixed overhead)"
                 disabled={!canManage}
                 className="flex-1 rounded-sm border px-3 py-2 text-sm"
                 style={{ background: theme.surfaceMuted, borderColor: theme.border, color: theme.ink }}
@@ -1623,15 +1865,20 @@ export function BrandDecisionsView({
                   postDecision(
                     {
                       decisionType: "update_operating_params",
-                      title: `Adjust staffing (${staffCount} @ ${fmtUsd(hourlyWage)}/hr) & overhead (${fmtUsd(dailyRent)}/d)`,
+                      title:
+                        isFnb || isClothing
+                          ? `Adjust staffing (${staffCount}) & hours (${openHour}:00–${closeHour}:00, overhead ${fmtUsd(dailyRent)}/d)`
+                          : `Adjust staffing (${staffCount} @ ${fmtUsd(hourlyWage)}/hr) & overhead (${fmtUsd(dailyRent)}/d)`,
                       rationale: opsRationale,
                       staff_per_shift: staffCount,
                       hourly_wage: hourlyWage,
                       daily_rent_overhead: dailyRent,
                       delivery_fee_charged: deliveryFee,
                       mdr_rate: mdrPct / 100,
+                      open_hour: openHour,
+                      close_hour: closeHour,
                     },
-                    "Updated staffing & facility operating parameters"
+                    "Updated staffing, hours, and facility operating parameters"
                   )
                 }
                 className="px-5 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
@@ -1647,6 +1894,8 @@ export function BrandDecisionsView({
                   setDailyRent(params?.daily_rent_overhead ?? 150);
                   setDeliveryFee(params?.delivery_fee_charged ?? 2.5);
                   setMdrPct(Math.round(((params?.mdr_rate ?? 0.025) * 100) * 100) / 100);
+                  setOpenHour(params?.open_hour ?? (isClothing ? 10 : 7));
+                  setCloseHour(params?.close_hour ?? 20);
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-sm border text-[11px] font-mono uppercase tracking-wider"
                 style={{ borderColor: theme.border, color: theme.muted }}
@@ -1692,7 +1941,19 @@ export function BrandDecisionsView({
             </label>
           </div>
 
-          <div className="p-6">
+          <div className="p-6 space-y-4">
+            <div
+              className="rounded-sm border px-3.5 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2"
+              style={{ borderColor: theme.border, background: theme.surfaceMuted, color: theme.muted }}
+            >
+              <span>
+                <strong style={{ color: theme.ink }}>Observed Change vs. Causal Attribution:</strong> 7-day pre/post deltas reflect observed simulation averages and may also be influenced by weather, payday timing, seasonal drops, or overlapping peer interventions.
+              </span>
+              <span className="font-mono uppercase text-[10px]" style={{ color: theme.accent }}>
+                7D BEFORE vs. 7D AFTER
+              </span>
+            </div>
+
         {visibleDecisions.length === 0 ? (
           <div
             className="rounded-sm border border-dashed p-6 text-center text-xs font-mono"
@@ -1711,21 +1972,48 @@ export function BrandDecisionsView({
                   <th className="py-2.5 pr-4">Day</th>
                   <th className="py-2.5 pr-4">Decision & Rationale</th>
                   <th className="py-2.5 pr-4">Window</th>
-                  <th className="py-2.5 pr-4 text-right">Orders/Day</th>
-                  <th className="py-2.5 pr-4 text-right">Rev/Day</th>
-                  <th className="py-2.5 pr-4 text-right">Waste/Loss/Day</th>
-                  <th className="py-2.5 pr-4 text-right">Net Profit/Day</th>
-                  <th className="py-2.5 text-left">Peer Spillover</th>
+                  {isBanking ? (
+                    <>
+                      <th className="py-2.5 pr-4 text-right">Tx/Day</th>
+                      <th className="py-2.5 pr-4 text-right">NII/Day</th>
+                      <th className="py-2.5 pr-4 text-right">Fee Inc/Day</th>
+                      <th className="py-2.5 pr-4 text-right">Provisions/Day</th>
+                      <th className="py-2.5 pr-4 text-right">NPL %</th>
+                      <th className="py-2.5 text-right">Net Profit/Day</th>
+                    </>
+                  ) : isLogistics ? (
+                    <>
+                      <th className="py-2.5 pr-4 text-right">Shipments/Day</th>
+                      <th className="py-2.5 pr-4 text-right">Rev/Day</th>
+                      <th className="py-2.5 pr-4 text-right">On-Time SLA</th>
+                      <th className="py-2.5 pr-4 text-right">Fleet Util</th>
+                      <th className="py-2.5 pr-4 text-right">Delivery Cost</th>
+                      <th className="py-2.5 text-right">Net Profit/Day</th>
+                    </>
+                  ) : (
+                    <>
+                      <th className="py-2.5 pr-4 text-right">Orders/Day</th>
+                      <th className="py-2.5 pr-4 text-right">AOV</th>
+                      <th className="py-2.5 pr-4 text-right">Rev/Day</th>
+                      <th className="py-2.5 pr-4 text-right">Waste/Ret/Day</th>
+                      <th className="py-2.5 pr-4 text-right">Gross Profit/Day</th>
+                      <th className="py-2.5 pr-4 text-right">Net Profit/Day</th>
+                      <th className="py-2.5 text-left">Peer Spillover</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {visibleDecisions.map((d) => {
+                  const sm = d.sector_metrics;
                   const orderDelta = d.after_avg_orders - d.before_avg_orders;
                   const revDelta = d.after_avg_rev - d.before_avg_rev;
                   const revPct =
                     d.before_avg_rev > 0 ? (revDelta / d.before_avg_rev) * 100 : 0;
                   const wasteDelta = d.after_avg_waste - d.before_avg_waste;
                   const profitDelta = d.after_avg_profit - d.before_avg_profit;
+                  const gpDelta = (sm?.after_avg_gross_profit ?? 0) - (sm?.before_avg_gross_profit ?? 0);
+                  const aovDelta = (sm?.after_avg_aov ?? 0) - (sm?.before_avg_aov ?? 0);
 
                   return (
                     <tr
@@ -1745,7 +2033,7 @@ export function BrandDecisionsView({
                         </div>
                       </td>
 
-                      <td className="py-3 pr-4 min-w-[230px] max-w-sm">
+                      <td className="py-3 pr-4 min-w-[220px] max-w-sm">
                         <div className="font-medium" style={{ color: theme.ink }}>
                           {d.title}
                         </div>
@@ -1766,85 +2054,212 @@ export function BrandDecisionsView({
                         <div>After ({d.after_days}d)</div>
                       </td>
 
-                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
-                        <div style={{ color: theme.muted }}>
-                          {d.before_avg_orders.toFixed(1)} →{" "}
-                          <strong style={{ color: theme.ink }}>{d.after_avg_orders.toFixed(1)}</strong>
-                        </div>
-                        {d.after_days > 0 && (
-                          <div className={orderDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
-                            {orderDelta >= 0 ? "+" : ""}
-                            {orderDelta.toFixed(1)}/d
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
-                        <div style={{ color: theme.muted }}>
-                          {fmtUsd(d.before_avg_rev)} →{" "}
-                          <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_rev)}</strong>
-                        </div>
-                        {d.after_days > 0 && (
-                          <div className={revDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
-                            {fmtSignedUsd(revDelta)} ({revPct >= 0 ? "+" : ""}
-                            {revPct.toFixed(1)}%)
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
-                        <div style={{ color: theme.muted }}>
-                          {fmtUsd(d.before_avg_waste)} →{" "}
-                          <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_waste)}</strong>
-                        </div>
-                        {d.after_days > 0 && (
-                          <div className={wasteDelta <= 0 ? "text-emerald-700" : "text-red-700"}>
-                            {fmtSignedUsd(wasteDelta)}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
-                        <div style={{ color: theme.muted }}>
-                          {fmtUsd(d.before_avg_profit)} →{" "}
-                          <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_profit)}</strong>
-                        </div>
-                        {d.after_days > 0 && (
-                          <div className={profitDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
-                            {fmtSignedUsd(profitDelta)}/d
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-3 min-w-[160px]">
-                        {d.spillovers.length === 0 ? (
-                          <span className="font-mono text-[10px]" style={{ color: theme.muted }}>
-                            Monopoly sector
-                          </span>
-                        ) : (
-                          <div className="space-y-1 font-mono text-[10px]">
-                            {d.spillovers.map((s) => (
-                              <div key={s.slug} className="flex items-center justify-between gap-2">
-                                <span className="truncate" style={{ color: theme.muted }}>
-                                  {s.brand_name}
-                                </span>
-                                <span
-                                  className={
-                                    s.delta_pct > 0
-                                      ? "text-emerald-700"
-                                      : s.delta_pct < 0
-                                        ? "text-red-700"
-                                        : ""
-                                  }
-                                >
-                                  {s.delta_pct >= 0 ? "+" : ""}
-                                  {s.delta_pct.toFixed(1)}%
-                                </span>
+                      {isBanking ? (
+                        <>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {d.before_avg_orders.toFixed(1)} → <strong style={{ color: theme.ink }}>{d.after_avg_orders.toFixed(1)}</strong>
+                            </div>
+                          </td>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(sm?.before_avg_nii ?? 0)} → <strong style={{ color: theme.ink }}>{fmtUsd(sm?.after_avg_nii ?? 0)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={(sm?.after_avg_nii ?? 0) - (sm?.before_avg_nii ?? 0) >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd((sm?.after_avg_nii ?? 0) - (sm?.before_avg_nii ?? 0))}
                               </div>
-                            ))}
-                          </div>
-                        )}
-                      </td>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(sm?.before_avg_fee_income ?? 0)} → <strong style={{ color: theme.ink }}>{fmtUsd(sm?.after_avg_fee_income ?? 0)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={(sm?.after_avg_fee_income ?? 0) - (sm?.before_avg_fee_income ?? 0) >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd((sm?.after_avg_fee_income ?? 0) - (sm?.before_avg_fee_income ?? 0))}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(d.before_avg_waste)} → <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_waste)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={wasteDelta <= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd(wasteDelta)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {(sm?.before_avg_npl_pct ?? 0).toFixed(2)}% → <strong style={{ color: theme.ink }}>{(sm?.after_avg_npl_pct ?? 0).toFixed(2)}%</strong>
+                            </div>
+                          </td>
+                          <td className="py-3 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(d.before_avg_profit)} → <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_profit)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={profitDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd(profitDelta)}/d
+                              </div>
+                            )}
+                          </td>
+                        </>
+                      ) : isLogistics ? (
+                        <>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {d.before_avg_orders.toFixed(1)} → <strong style={{ color: theme.ink }}>{d.after_avg_orders.toFixed(1)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={orderDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {orderDelta >= 0 ? "+" : ""}{orderDelta.toFixed(1)}/d
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(d.before_avg_rev)} → <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_rev)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={revDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd(revDelta)} ({revPct >= 0 ? "+" : ""}{revPct.toFixed(1)}%)
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {(sm?.before_avg_on_time_pct ?? 100).toFixed(1)}% → <strong style={{ color: theme.ink }}>{(sm?.after_avg_on_time_pct ?? 100).toFixed(1)}%</strong>
+                            </div>
+                          </td>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {(sm?.before_avg_util_pct ?? 0).toFixed(1)}% → <strong style={{ color: theme.ink }}>{(sm?.after_avg_util_pct ?? 0).toFixed(1)}%</strong>
+                            </div>
+                          </td>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(sm?.before_avg_delivery_cost ?? 0)} → <strong style={{ color: theme.ink }}>{fmtUsd(sm?.after_avg_delivery_cost ?? 0)}</strong>
+                            </div>
+                          </td>
+                          <td className="py-3 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(d.before_avg_profit)} → <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_profit)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={profitDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd(profitDelta)}/d
+                              </div>
+                            )}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {d.before_avg_orders.toFixed(1)} →{" "}
+                              <strong style={{ color: theme.ink }}>{d.after_avg_orders.toFixed(1)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={orderDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {orderDelta >= 0 ? "+" : ""}
+                                {orderDelta.toFixed(1)}/d
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(sm?.before_avg_aov ?? 0)} → <strong style={{ color: theme.ink }}>{fmtUsd(sm?.after_avg_aov ?? 0)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={aovDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd(aovDelta)}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(d.before_avg_rev)} →{" "}
+                              <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_rev)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={revDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd(revDelta)} ({revPct >= 0 ? "+" : ""}
+                                {revPct.toFixed(1)}%)
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(d.before_avg_waste)} →{" "}
+                              <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_waste)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={wasteDelta <= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd(wasteDelta)}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(sm?.before_avg_gross_profit ?? 0)} → <strong style={{ color: theme.ink }}>{fmtUsd(sm?.after_avg_gross_profit ?? 0)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={gpDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd(gpDelta)}/d
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 pr-4 text-right font-mono whitespace-nowrap">
+                            <div style={{ color: theme.muted }}>
+                              {fmtUsd(d.before_avg_profit)} →{" "}
+                              <strong style={{ color: theme.ink }}>{fmtUsd(d.after_avg_profit)}</strong>
+                            </div>
+                            {d.after_days > 0 && (
+                              <div className={profitDelta >= 0 ? "text-emerald-700" : "text-red-700"}>
+                                {fmtSignedUsd(profitDelta)}/d
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 min-w-[150px]">
+                            {d.spillovers.length === 0 ? (
+                              <span className="font-mono text-[10px]" style={{ color: theme.muted }}>
+                                Monopoly sector
+                              </span>
+                            ) : (
+                              <div className="space-y-1 font-mono text-[10px]">
+                                {d.spillovers.map((s) => (
+                                  <div key={s.slug} className="flex items-center justify-between gap-2">
+                                    <span className="truncate" style={{ color: theme.muted }}>
+                                      {s.brand_name}
+                                    </span>
+                                    <span
+                                      className={
+                                        s.delta_pct > 0
+                                          ? "text-emerald-700"
+                                          : s.delta_pct < 0
+                                            ? "text-red-700"
+                                            : ""
+                                      }
+                                    >
+                                      {s.delta_pct >= 0 ? "+" : ""}
+                                      {s.delta_pct.toFixed(1)}%
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        </>
+                      )}
                     </tr>
                   );
                 })}

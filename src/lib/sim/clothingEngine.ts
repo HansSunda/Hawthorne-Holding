@@ -35,6 +35,8 @@ interface ClothingBiz {
   daily_rent_overhead: number;
   delivery_fee_charged: number;
   mdr_rate: number;
+  open_hour: number;
+  close_hour: number;
 }
 
 interface VariantStock {
@@ -76,6 +78,8 @@ export async function simulateClothingDay(
     daily_rent_overhead: string | null;
     delivery_fee_charged: string | null;
     mdr_rate: string | null;
+    open_hour: number | null;
+    close_hour: number | null;
   }>(`
     SELECT
       b.id, b.slug, b.brand_name, b.sector, b.seed,
@@ -83,7 +87,8 @@ export async function simulateClothingDay(
       p.price_multiplier::text, p.promo_discount_pct::text,
       p.staff_per_shift, p.hourly_wage::text,
       p.daily_marketing_budget::text, p.daily_rent_overhead::text,
-      p.delivery_fee_charged::text, p.mdr_rate::text
+      p.delivery_fee_charged::text, p.mdr_rate::text,
+      p.open_hour, p.close_hour
     FROM businesses b
     LEFT JOIN business_operating_params p ON p.business_id = b.id
     ORDER BY b.id ASC
@@ -116,6 +121,8 @@ export async function simulateClothingDay(
       daily_rent_overhead: Number(b.daily_rent_overhead ?? 245),
       delivery_fee_charged: Number(b.delivery_fee_charged ?? 6.5),
       mdr_rate: Number(b.mdr_rate ?? 0.018),
+      open_hour: Math.max(7, Math.min(13, b.open_hour ?? 10)),
+      close_hour: Math.max(15, Math.min(23, b.close_hour ?? 20)),
     }));
 
   if (clothingBrands.length === 0) {
@@ -158,7 +165,7 @@ export async function simulateClothingDay(
     FROM product_variants pv
     JOIN products p ON p.id = pv.product_id
     JOIN variant_inventory vi ON vi.variant_id = pv.id
-    WHERE p.business_id = ANY($1::int[]) AND pv.is_active = true
+    WHERE p.business_id = ANY($1::int[]) AND pv.is_active = true AND p.is_active = true
     ORDER BY pv.id ASC
     `,
     [brandIds]
@@ -185,6 +192,34 @@ export async function simulateClothingDay(
     `SELECT customer_id::text, business_id, affinity_score::text, satisfaction_ema::text, total_orders, last_visit_day, churn_risk::text FROM customer_brand_affinity WHERE business_id = ANY($1::int[])`,
     [brandIds]
   );
+
+  // Active scheduled SKU markdown campaigns for simDay
+  const mdRes = await client.query<{
+    product_id: string | null;
+    business_id: number;
+    discount_pct: string;
+  }>(
+    `SELECT product_id::text, business_id, discount_pct::text
+     FROM markdown_campaigns
+     WHERE business_id = ANY($1::int[])
+       AND is_active = true
+       AND $2 >= start_day
+       AND $2 <= end_day`,
+    [brandIds, simDay]
+  );
+  const productMarkdownMap = new Map<number, number>();
+  const brandHasMarkdown = new Map<number, number>();
+  for (const m of mdRes.rows) {
+    const pct = Number(m.discount_pct ?? 0);
+    if (m.product_id) {
+      const pid = Number(m.product_id);
+      productMarkdownMap.set(pid, Math.max(productMarkdownMap.get(pid) ?? 0, pct));
+    }
+    brandHasMarkdown.set(
+      m.business_id,
+      Math.max(brandHasMarkdown.get(m.business_id) ?? 0, pct)
+    );
+  }
 
   const variantsByBiz = new Map<number, VariantStock[]>();
   const variantById = new Map<number, VariantStock>();
@@ -323,13 +358,19 @@ export async function simulateClothingDay(
     const weights = clothingBrands.map((b) => {
       const aff = affinityMap.get(`${cust.id}:${b.id}`)?.affinity_score ?? 0.5;
       const dropLift = b.slug === "wren-stitch" && isDropDay ? 1.85 : 1.0;
+      const activeMd = brandHasMarkdown.get(b.id) ?? 0;
+      const effectivePromo = Math.max(b.promo_discount_pct, activeMd * 0.6);
       const promoLift =
-        1 + (b.promo_discount_pct / 100) * (0.9 + cust.price_sensitivity * 1.5);
+        1 + (effectivePromo / 100) * (0.9 + cust.price_sensitivity * 1.5);
+      const hoursFactor = Math.max(
+        0.7,
+        Math.min(1.25, (b.close_hour - b.open_hour) / 10)
+      );
       const pricePenalty = Math.max(
         0.4,
         1 - (b.price_multiplier - 1) * (0.6 + cust.price_sensitivity)
       );
-      return Math.max(0.1, aff * dropLift * promoLift * pricePenalty);
+      return Math.max(0.1, aff * dropLift * promoLift * pricePenalty * hoursFactor);
     });
     const sumW = weights.reduce((a, b) => a + b, 0);
     let roll = rand() * sumW;
@@ -392,10 +433,13 @@ export async function simulateClothingDay(
       chosenVar.dirty = true;
 
       bizOrders++;
-      const orderHour = Math.floor(10 + rand() * 11);
+      const openSpan = Math.max(2, biz.close_hour - biz.open_hour);
+      const orderHour = Math.min(23, Math.floor(biz.open_hour + rand() * openSpan));
       const unitPrice = round4(chosenVar.base_price * biz.price_multiplier);
       const unitCost = round4(chosenVar.unit_cost);
-      const discount = round4(unitPrice * (biz.promo_discount_pct / 100));
+      const skuMdPct = productMarkdownMap.get(chosenVar.product_id) ?? 0;
+      const effectiveDiscountPct = Math.max(biz.promo_discount_pct, skuMdPct);
+      const discount = round4(unitPrice * (effectiveDiscountPct / 100));
       const isDelivery = cairnActive
         ? rand() < (macro.weather === "rainy" ? 0.84 : 0.7)
         : false;
@@ -527,7 +571,9 @@ export async function simulateClothingDay(
     const wasteAndReturnsCost = round4(
       returnCashRefunds + nonRestockableWriteoff
     );
-    const laborCost = round4(biz.staff_per_shift * 9 * biz.hourly_wage);
+    const openSpanHours = Math.max(4, Math.min(16, biz.close_hour - biz.open_hour));
+    const shiftHours = Math.max(4, Math.round(openSpanHours * 0.9));
+    const laborCost = round4(biz.staff_per_shift * shiftHours * biz.hourly_wage);
     const rentAndOverhead = round4(biz.daily_rent_overhead);
     const marketingCost = round4(biz.daily_marketing_budget);
     const shippingExpense = round4(

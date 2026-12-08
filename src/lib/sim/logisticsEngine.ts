@@ -35,17 +35,26 @@ export async function simulateLogisticsDay(
     slug: string;
     cash_balance: string;
     credit_limit: string;
+    price_multiplier: string | null;
+    promo_discount_pct: string | null;
     staff_per_shift: number | null;
     hourly_wage: string | null;
     daily_marketing_budget: string | null;
     daily_rent_overhead: string | null;
+    delivery_fee_charged: string | null;
     mdr_rate: string | null;
+    sla_target_multiplier: string | null;
+    fuel_surcharge_per_km: string | null;
+    max_stops_per_driver: number | null;
   }>(`
     SELECT
       b.id, b.slug, b.cash_balance::text, b.credit_limit::text,
+      p.price_multiplier::text, p.promo_discount_pct::text,
       p.staff_per_shift, p.hourly_wage::text,
       p.daily_marketing_budget::text, p.daily_rent_overhead::text,
-      p.mdr_rate::text
+      p.delivery_fee_charged::text, p.mdr_rate::text,
+      p.sla_target_multiplier::text, p.fuel_surcharge_per_km::text,
+      p.max_stops_per_driver
     FROM businesses b
     LEFT JOIN business_operating_params p ON p.business_id = b.id
     WHERE b.slug IN ('cairn-courier', 'sterling-vale')
@@ -61,22 +70,33 @@ export async function simulateLogisticsDay(
   const bankId = bank?.id ?? null;
   const macro = getDayMacroSignals(simDay, simDate);
   const activeDrivers = cairn.staff_per_shift ?? 12;
-  const maxDeliveriesPerDay = activeDrivers * 24;
+  const maxStopsPerDriver = Math.max(12, Math.min(40, cairn.max_stops_per_driver ?? 24));
+  const maxDeliveriesPerDay = activeDrivers * maxStopsPerDriver;
   const hourlyWage = Number(cairn.hourly_wage ?? 19);
   const rentAndOverhead = round4(Number(cairn.daily_rent_overhead ?? 190));
   const marketingCost = round4(Number(cairn.daily_marketing_budget ?? 30));
   const mdrRate = Number(cairn.mdr_rate ?? 0.018);
+  const priceMult = Number(cairn.price_multiplier ?? 1);
+  const promoPct = Number(cairn.promo_discount_pct ?? 0);
+  const base3plTariff = Number(cairn.delivery_fee_charged ?? 7.4);
+  const fuelSurchargePerKm = Number(cairn.fuel_surcharge_per_km ?? 0.48);
+  const slaMult = Math.max(0.7, Math.min(1.4, Number(cairn.sla_target_multiplier ?? 1)));
 
+  const mktDemandFactor = 1 + Math.min(0.28, Math.max(-0.08, (marketingCost - 30) / 220));
+  const priceDemandFactor = Math.max(0.6, 1 - (priceMult - 1) * 0.45 + (promoPct / 100) * 0.5);
   const externalCount = Math.round(
     (62 + rand() * 24) *
       (macro.weather === "rainy" ? 1.16 : 1.0) *
-      (macro.isPaydayWindow ? 1.08 : 1.0)
+      (macro.isPaydayWindow ? 1.08 : 1.0) *
+      mktDemandFactor *
+      priceDemandFactor
   );
   const totalShipments = internalDeliveries.length + externalCount;
   const utilization = totalShipments / Math.max(1, maxDeliveriesPerDay);
+  const slaPressure = slaMult < 1 ? (1 - slaMult) * 0.25 : -(slaMult - 1) * 0.08;
   const lateProbability = Math.min(
-    0.42,
-    Math.max(0.025, 0.03 + Math.max(0, utilization - 0.78) * 0.65)
+    0.48,
+    Math.max(0.02, 0.03 + Math.max(0, utilization - 0.78) * 0.65 + slaPressure)
   );
 
   interface PendingShipment {
@@ -106,7 +126,8 @@ export async function simulateLogisticsDay(
   // Internal inter-company shipments from F&B and Clothing orders
   for (const d of internalDeliveries) {
     const isClothing = d.sector === "clothing";
-    const slaTarget = isClothing ? 120 : 35;
+    const baseSla = isClothing ? 120 : 35;
+    const slaTarget = Math.max(15, Math.round(baseSla * slaMult));
     const distanceKm = round2(
       isClothing ? 4.5 + rand() * 8.5 : 1.5 + rand() * 4.5
     );
@@ -150,8 +171,12 @@ export async function simulateLogisticsDay(
   // External 3PL shipments
   for (let i = 0; i < externalCount; i++) {
     const distanceKm = round2(2.5 + rand() * 11.5);
-    const shippingFee = round4(7.4 + distanceKm * 0.48);
-    const slaTarget = 90;
+    const shippingFee = round4(
+      (base3plTariff + distanceKm * fuelSurchargePerKm) *
+        priceMult *
+        (1 - promoPct / 100)
+    );
+    const slaTarget = Math.max(30, Math.round(90 * slaMult));
     const isLate = rand() < lateProbability;
     const actualMin = isLate
       ? Math.round(slaTarget + 10 + rand() * 25)

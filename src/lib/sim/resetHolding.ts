@@ -155,6 +155,14 @@ export async function resetHoldingDataset(options?: {
           WHEN 'sterling-vale' THEN 320.00
           ELSE p.daily_rent_overhead
         END,
+        open_hour = COALESCE((b.hourly_profile->>'open')::INT, 7),
+        close_hour = COALESCE((b.hourly_profile->>'close')::INT, 20),
+        min_credit_score = 585,
+        origination_fee_rate = 0.0150,
+        deposit_apy_spread = 0.0000,
+        sla_target_multiplier = 1.0000,
+        fuel_surcharge_per_km = 0.4800,
+        max_stops_per_driver = 24,
         updated_at = now()
       FROM businesses b
       WHERE p.business_id = b.id;

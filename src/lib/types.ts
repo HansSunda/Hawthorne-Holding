@@ -40,6 +40,14 @@ export interface BusinessOperatingParams {
   daily_rent_overhead: number;
   delivery_fee_charged: number;
   mdr_rate: number;
+  open_hour?: number;
+  close_hour?: number;
+  min_credit_score?: number;
+  origination_fee_rate?: number;
+  deposit_apy_spread?: number;
+  sla_target_multiplier?: number;
+  fuel_surcharge_per_km?: number;
+  max_stops_per_driver?: number;
 }
 
 export interface HoldingClock {

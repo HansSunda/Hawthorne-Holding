@@ -54,16 +54,23 @@ export async function simulateBankingDay(
     id: number;
     cash_balance: string;
     price_multiplier: string | null;
+    promo_discount_pct: string | null;
     staff_per_shift: number | null;
     hourly_wage: string | null;
     daily_marketing_budget: string | null;
     daily_rent_overhead: string | null;
+    min_credit_score: number | null;
+    origination_fee_rate: string | null;
+    deposit_apy_spread: string | null;
   }>(`
     SELECT
       b.id, b.cash_balance::text,
       p.price_multiplier::text,
+      p.promo_discount_pct::text,
       p.staff_per_shift, p.hourly_wage::text,
-      p.daily_marketing_budget::text, p.daily_rent_overhead::text
+      p.daily_marketing_budget::text, p.daily_rent_overhead::text,
+      p.min_credit_score, p.origination_fee_rate::text,
+      p.deposit_apy_spread::text
     FROM businesses b
     LEFT JOIN business_operating_params p ON p.business_id = b.id
     WHERE b.slug = 'sterling-vale'
@@ -77,10 +84,14 @@ export async function simulateBankingDay(
 
   const bankId = bank.id;
   const spreadMult = Number(bank.price_multiplier ?? 1.0);
+  const promoPct = Number(bank.promo_discount_pct ?? 0);
   const staffCount = bank.staff_per_shift ?? 6;
   const hourlyWage = Number(bank.hourly_wage ?? 32);
   const rentAndOverhead = round4(Number(bank.daily_rent_overhead ?? 320));
   const marketingCost = round4(Number(bank.daily_marketing_budget ?? 60));
+  const minCreditScore = Math.max(500, Math.min(760, bank.min_credit_score ?? 585));
+  const origFeeRate = Math.max(0.002, Math.min(0.05, Number(bank.origination_fee_rate ?? 0.015)));
+  const depositApySpread = Math.max(-0.02, Math.min(0.03, Number(bank.deposit_apy_spread ?? 0)));
 
   // 1. Deposits (internal subsidiary 0% treasury + external retail/SME deposits)
   const accRes = await client.query<{
@@ -152,9 +163,11 @@ export async function simulateBankingDay(
         nextBal = round4(Math.max(0, subCash));
       }
     } else {
-      const dailyNetFlow = 1 + (rand() - 0.475) * 0.004;
+      const effectiveApy = Math.max(0.001, apy + depositApySpread);
+      const depositGrowthBias = 0.475 - Math.min(0.05, Math.max(-0.04, depositApySpread * 1.4));
+      const dailyNetFlow = 1 + (rand() - depositGrowthBias) * 0.004;
       nextBal = round4(Math.max(5000, nextBal * dailyNetFlow));
-      const dailyInterest = round4((nextBal * apy) / 365);
+      const dailyInterest = round4((nextBal * effectiveApy) / 365);
       depositInterestExpense = round4(depositInterestExpense + dailyInterest);
     }
 
@@ -419,7 +432,9 @@ export async function simulateBankingDay(
   }
 
   // 3. New Credit Underwriting & Loan Disbursement Funnel
-  const appSeqCount = simDay % 2 === 1 ? (simDay % 6 === 1 ? 2 : 1) : 0;
+  const baseApps = simDay % 2 === 1 ? (simDay % 6 === 1 ? 2 : 1) : 0;
+  const extraAppFromMkt = marketingCost >= 120 && simDay % 2 === 0 && rand() < 0.45 ? 1 : 0;
+  const appSeqCount = baseApps + extraAppFromMkt;
   for (let idx = 0; idx < appSeqCount; idx++) {
     const prospect =
       UNDERWRITING_PROSPECTS[(simDay * 3 + idx * 5) % UNDERWRITING_PROSPECTS.length];
@@ -468,7 +483,7 @@ export async function simulateBankingDay(
 
     let decision: "approved" | "rejected" = "approved";
     let rejectionReason: string | null = null;
-    if (creditScore < 585) {
+    if (creditScore < minCreditScore) {
       decision = "rejected";
       rejectionReason = "credit_score_cutoff";
     } else if (dscr < minDscr) {
@@ -487,7 +502,8 @@ export async function simulateBankingDay(
     let origFee = 0;
 
     if (decision === "approved") {
-      origFee = round4(requestedAmount * 0.015);
+      const effectiveOrigRate = round4(origFeeRate * (1 - promoPct / 200));
+      origFee = round4(requestedAmount * Math.max(0.001, effectiveOrigRate));
       const initAllowance = round4(requestedAmount * 0.005);
       const loanCode = `SV-LN-D${String(simDay).padStart(3, "0")}-${idx + 1}`;
 

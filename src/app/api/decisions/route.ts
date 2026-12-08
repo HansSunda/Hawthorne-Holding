@@ -1,181 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { getSql } from "@/lib/db";
+import {
+  loadEvaluatedDecisions,
+  type DecisionEvaluation,
+  type SectorAuditMetrics,
+} from "@/lib/decisionEval";
+
+export type { DecisionEvaluation, SectorAuditMetrics };
 
 export const dynamic = "force-dynamic";
 
-export interface DecisionEvaluation {
-  id: number;
-  business_id: number;
-  slug: string;
-  brand_name: string;
-  sector: string;
-  sim_day: number;
-  decision_type: string;
-  title: string;
-  description: string;
-  parameter_before: Record<string, unknown>;
-  parameter_after: Record<string, unknown>;
-  actor_email: string | null;
-  created_at: string;
-  before_days: number;
-  after_days: number;
-  before_avg_rev: number;
-  after_avg_rev: number;
-  before_avg_profit: number;
-  after_avg_profit: number;
-  before_avg_orders: number;
-  after_avg_orders: number;
-  before_avg_waste: number;
-  after_avg_waste: number;
-  spillovers: Array<{
-    slug: string;
-    brand_name: string;
-    before_avg_rev: number;
-    after_avg_rev: number;
-    delta_pct: number;
-  }>;
-}
-
 export async function GET() {
   try {
-    const sql = getSql();
-    const decisionsRows = await sql`
-      SELECT
-        d.id::int AS id,
-        d.business_id,
-        b.slug,
-        b.brand_name,
-        b.sector,
-        d.sim_day,
-        d.decision_type,
-        d.title,
-        d.description,
-        d.parameter_before,
-        d.parameter_after,
-        d.actor_email,
-        d.created_at::text AS created_at
-      FROM management_decisions d
-      JOIN businesses b ON b.id = d.business_id
-      ORDER BY d.sim_day DESC, d.id DESC
-    `;
-
-    const pnlRows = await sql`
-      SELECT
-        p.business_id,
-        b.slug,
-        b.brand_name,
-        b.sector,
-        p.sim_day,
-        p.orders_count,
-        p.net_revenue::float8 AS net_revenue,
-        p.net_profit::float8 AS net_profit,
-        COALESCE(p.waste_and_returns_cost, 0)::float8 AS waste_and_returns_cost
-      FROM daily_business_pnl p
-      JOIN businesses b ON b.id = p.business_id
-    `;
-
-    type PnlEntry = {
-      business_id: number;
-      slug: string;
-      brand_name: string;
-      sector: string;
-      sim_day: number;
-      orders_count: number;
-      net_revenue: number;
-      net_profit: number;
-      waste_and_returns_cost: number;
-    };
-
-    const allPnl = pnlRows as PnlEntry[];
-    const evaluations: DecisionEvaluation[] = [];
-
-    for (const d of decisionsRows as Array<{
-      id: number;
-      business_id: number;
-      slug: string;
-      brand_name: string;
-      sector: string;
-      sim_day: number;
-      decision_type: string;
-      title: string;
-      description: string;
-      parameter_before: Record<string, unknown>;
-      parameter_after: Record<string, unknown>;
-      actor_email: string | null;
-      created_at: string;
-    }>) {
-      const targetBefore = allPnl.filter(
-        (p) =>
-          p.business_id === d.business_id &&
-          p.sim_day > Math.max(0, d.sim_day - 7) &&
-          p.sim_day <= d.sim_day
-      );
-      const targetAfter = allPnl.filter(
-        (p) =>
-          p.business_id === d.business_id &&
-          p.sim_day > d.sim_day &&
-          p.sim_day <= d.sim_day + 7
-      );
-
-      const avg = (arr: number[]) =>
-        arr.length > 0
-          ? Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 100) / 100
-          : 0;
-
-      // Cross-brand spillover in same sector
-      const peerSlugs = Array.from(
-        new Set(
-          allPnl
-            .filter((p) => p.sector === d.sector && p.business_id !== d.business_id)
-            .map((p) => p.slug)
-        )
-      );
-
-      const spillovers = peerSlugs.map((peerSlug) => {
-        const pBefore = allPnl.filter(
-          (p) =>
-            p.slug === peerSlug &&
-            p.sim_day > Math.max(0, d.sim_day - 7) &&
-            p.sim_day <= d.sim_day
-        );
-        const pAfter = allPnl.filter(
-          (p) =>
-            p.slug === peerSlug &&
-            p.sim_day > d.sim_day &&
-            p.sim_day <= d.sim_day + 7
-        );
-        const bRev = avg(pBefore.map((x) => x.net_revenue));
-        const aRev = avg(pAfter.map((x) => x.net_revenue));
-        const deltaPct =
-          bRev > 0 ? Math.round(((aRev - bRev) / bRev) * 10000) / 100 : 0;
-        const brandName =
-          pBefore[0]?.brand_name ?? pAfter[0]?.brand_name ?? peerSlug;
-        return {
-          slug: peerSlug,
-          brand_name: brandName,
-          before_avg_rev: bRev,
-          after_avg_rev: aRev,
-          delta_pct: deltaPct,
-        };
-      });
-
-      evaluations.push({
-        ...d,
-        before_days: targetBefore.length,
-        after_days: targetAfter.length,
-        before_avg_rev: avg(targetBefore.map((x) => x.net_revenue)),
-        after_avg_rev: avg(targetAfter.map((x) => x.net_revenue)),
-        before_avg_profit: avg(targetBefore.map((x) => x.net_profit)),
-        after_avg_profit: avg(targetAfter.map((x) => x.net_profit)),
-        before_avg_orders: avg(targetBefore.map((x) => x.orders_count)),
-        after_avg_orders: avg(targetAfter.map((x) => x.orders_count)),
-        before_avg_waste: avg(targetBefore.map((x) => x.waste_and_returns_cost)),
-        after_avg_waste: avg(targetAfter.map((x) => x.waste_and_returns_cost)),
-        spillovers,
-      });
-    }
-
+    const evaluations = await loadEvaluatedDecisions();
     return NextResponse.json({ decisions: evaluations });
   } catch (error) {
     const message =
@@ -207,6 +45,14 @@ export async function POST(req: NextRequest) {
       daily_rent_overhead?: number;
       delivery_fee_charged?: number;
       mdr_rate?: number;
+      open_hour?: number;
+      close_hour?: number;
+      min_credit_score?: number;
+      origination_fee_rate?: number;
+      deposit_apy_spread?: number;
+      sla_target_multiplier?: number;
+      fuel_surcharge_per_km?: number;
+      max_stops_per_driver?: number;
       // Pricing & Catalog
       productId?: number;
       newPrice?: number;
@@ -687,7 +533,15 @@ export async function POST(req: NextRequest) {
         p.daily_marketing_budget::float8 AS daily_marketing_budget,
         p.daily_rent_overhead::float8 AS daily_rent_overhead,
         p.delivery_fee_charged::float8 AS delivery_fee_charged,
-        p.mdr_rate::float8 AS mdr_rate
+        p.mdr_rate::float8 AS mdr_rate,
+        COALESCE(p.open_hour, 7) AS open_hour,
+        COALESCE(p.close_hour, 20) AS close_hour,
+        COALESCE(p.min_credit_score, 585) AS min_credit_score,
+        COALESCE(p.origination_fee_rate, 0.015)::float8 AS origination_fee_rate,
+        COALESCE(p.deposit_apy_spread, 0)::float8 AS deposit_apy_spread,
+        COALESCE(p.sla_target_multiplier, 1)::float8 AS sla_target_multiplier,
+        COALESCE(p.fuel_surcharge_per_km, 0.48)::float8 AS fuel_surcharge_per_km,
+        COALESCE(p.max_stops_per_driver, 24) AS max_stops_per_driver
       FROM business_operating_params p
       WHERE p.business_id = ${businessId}
       LIMIT 1
@@ -703,6 +557,14 @@ export async function POST(req: NextRequest) {
           daily_rent_overhead: number;
           delivery_fee_charged: number;
           mdr_rate: number;
+          open_hour: number;
+          close_hour: number;
+          min_credit_score: number;
+          origination_fee_rate: number;
+          deposit_apy_spread: number;
+          sla_target_multiplier: number;
+          fuel_surcharge_per_km: number;
+          max_stops_per_driver: number;
         }
       | undefined;
 
@@ -745,6 +607,38 @@ export async function POST(req: NextRequest) {
       0.005,
       Math.min(0.1, Number(body.mdr_rate ?? before.mdr_rate))
     );
+    const nextOpenHour = Math.max(
+      5,
+      Math.min(13, Math.round(Number(body.open_hour ?? before.open_hour)))
+    );
+    const nextCloseHour = Math.max(
+      nextOpenHour + 4,
+      Math.min(23, Math.round(Number(body.close_hour ?? before.close_hour)))
+    );
+    const nextMinCredit = Math.max(
+      500,
+      Math.min(760, Math.round(Number(body.min_credit_score ?? before.min_credit_score)))
+    );
+    const nextOrigFee = Math.max(
+      0.002,
+      Math.min(0.05, Number(body.origination_fee_rate ?? before.origination_fee_rate))
+    );
+    const nextDepositSpread = Math.max(
+      -0.02,
+      Math.min(0.03, Number(body.deposit_apy_spread ?? before.deposit_apy_spread))
+    );
+    const nextSlaMult = Math.max(
+      0.7,
+      Math.min(1.4, Number(body.sla_target_multiplier ?? before.sla_target_multiplier))
+    );
+    const nextFuelSurcharge = Math.max(
+      0.15,
+      Math.min(1.5, Number(body.fuel_surcharge_per_km ?? before.fuel_surcharge_per_km))
+    );
+    const nextMaxStops = Math.max(
+      12,
+      Math.min(40, Math.round(Number(body.max_stops_per_driver ?? before.max_stops_per_driver)))
+    );
 
     await sql`
       UPDATE business_operating_params
@@ -757,6 +651,14 @@ export async function POST(req: NextRequest) {
         daily_rent_overhead = ${nextRent},
         delivery_fee_charged = ${nextDeliveryFee},
         mdr_rate = ${nextMdr},
+        open_hour = ${nextOpenHour},
+        close_hour = ${nextCloseHour},
+        min_credit_score = ${nextMinCredit},
+        origination_fee_rate = ${nextOrigFee},
+        deposit_apy_spread = ${nextDepositSpread},
+        sla_target_multiplier = ${nextSlaMult},
+        fuel_surcharge_per_km = ${nextFuelSurcharge},
+        max_stops_per_driver = ${nextMaxStops},
         updated_at = now()
       WHERE business_id = ${businessId}
     `;
@@ -770,6 +672,14 @@ export async function POST(req: NextRequest) {
       daily_rent_overhead: before.daily_rent_overhead,
       delivery_fee_charged: before.delivery_fee_charged,
       mdr_rate: before.mdr_rate,
+      open_hour: before.open_hour,
+      close_hour: before.close_hour,
+      min_credit_score: before.min_credit_score,
+      origination_fee_rate: before.origination_fee_rate,
+      deposit_apy_spread: before.deposit_apy_spread,
+      sla_target_multiplier: before.sla_target_multiplier,
+      fuel_surcharge_per_km: before.fuel_surcharge_per_km,
+      max_stops_per_driver: before.max_stops_per_driver,
     };
     const paramAfter = {
       price_multiplier: nextPrice,
@@ -780,6 +690,14 @@ export async function POST(req: NextRequest) {
       daily_rent_overhead: nextRent,
       delivery_fee_charged: nextDeliveryFee,
       mdr_rate: nextMdr,
+      open_hour: nextOpenHour,
+      close_hour: nextCloseHour,
+      min_credit_score: nextMinCredit,
+      origination_fee_rate: nextOrigFee,
+      deposit_apy_spread: nextDepositSpread,
+      sla_target_multiplier: nextSlaMult,
+      fuel_surcharge_per_km: nextFuelSurcharge,
+      max_stops_per_driver: nextMaxStops,
     };
 
     const decisionId = await insertDecisionLog(

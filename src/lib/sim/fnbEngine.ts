@@ -187,6 +187,8 @@ export async function simulateFnbDay(
     daily_rent_overhead: string | null;
     delivery_fee_charged: string | null;
     mdr_rate: string | null;
+    open_hour: number | null;
+    close_hour: number | null;
   }>(`
     SELECT
       b.id,
@@ -204,7 +206,9 @@ export async function simulateFnbDay(
       p.daily_marketing_budget::text,
       p.daily_rent_overhead::text,
       p.delivery_fee_charged::text,
-      p.mdr_rate::text
+      p.mdr_rate::text,
+      p.open_hour,
+      p.close_hour
     FROM businesses b
     LEFT JOIN business_operating_params p ON p.business_id = b.id
     ORDER BY b.id ASC
@@ -232,11 +236,15 @@ export async function simulateFnbDay(
       seed: b.seed,
       cash_balance: Number(b.cash_balance),
       credit_limit: Number(b.credit_limit),
-      hourly_profile: {
-        open: b.hourly_profile?.open ?? 7,
-        close: b.hourly_profile?.close ?? 20,
-        peak_hours: b.hourly_profile?.peak_hours ?? [8, 12],
-      },
+      hourly_profile: (() => {
+        const openH = Math.max(5, Math.min(12, b.open_hour ?? b.hourly_profile?.open ?? 7));
+        const closeH = Math.max(openH + 4, Math.min(23, b.close_hour ?? b.hourly_profile?.close ?? 20));
+        return {
+          open: openH,
+          close: closeH,
+          peak_hours: b.hourly_profile?.peak_hours ?? [8, 12],
+        };
+      })(),
       price_multiplier: Number(b.price_multiplier ?? 1),
       promo_discount_pct: Number(b.promo_discount_pct ?? 0),
       staff_per_shift: b.staff_per_shift ?? 3,
