@@ -317,6 +317,61 @@ export async function simulateFnbDay(
     [fnbIds]
   );
 
+  const newCustCodes = [1, 2, 3].map((k) => `CUST-D${simDay}-${k}`);
+  const segList = [
+    "commuter",
+    "craft_enthusiast",
+    "premium_lounge",
+    "family_diner",
+    "style_minimalist",
+    "drop_collector",
+    "sme_owner",
+  ];
+  const sizeList = ["S", "M", "L", "XL"];
+  const insertedNewCusts = await client.query<{ id: string }>(
+    `
+    INSERT INTO market_customers (
+      customer_code, full_name, customer_segment, price_sensitivity,
+      wait_tolerance_min, delivery_preference, apparel_size_pref,
+      credit_score_tier, acquired_day
+    )
+    SELECT * FROM UNNEST(
+      $1::text[], $2::text[], $3::text[], $4::numeric[], $5::int[],
+      $6::numeric[], $7::text[], $8::text[], $9::int[]
+    )
+    ON CONFLICT (customer_code) DO NOTHING
+    RETURNING id::text
+    `,
+    [
+      newCustCodes,
+      newCustCodes.map((c, idx) => `Guest ${c} (#${idx + 1})`),
+      newCustCodes.map((_, idx) => segList[(simDay + idx) % segList.length]),
+      newCustCodes.map(() => round4(0.2 + rand() * 0.7)),
+      newCustCodes.map(() => Math.round(6 + rand() * 10)),
+      newCustCodes.map(() => round4(0.15 + rand() * 0.75)),
+      newCustCodes.map((_, idx) => sizeList[(simDay + idx) % sizeList.length]),
+      newCustCodes.map((_, idx) => (idx === 0 ? "Prime" : idx === 1 ? "Standard" : "Subprime")),
+      newCustCodes.map(() => simDay),
+    ]
+  );
+
+  if (insertedNewCusts.rows.length > 0) {
+    const newIds = insertedNewCusts.rows.map((r) => Number(r.id));
+    await client.query(
+      `
+      INSERT INTO customer_brand_affinity (
+        customer_id, business_id, affinity_score, satisfaction_ema, total_orders, last_visit_day, churn_risk
+      )
+      SELECT cid, b.id, 0.5500, 4.3000, 0, NULL, 0.1500
+      FROM UNNEST($1::bigint[]) AS cid
+      CROSS JOIN businesses b
+      WHERE b.sector IN ('coffee', 'restaurant', 'clothing')
+      ON CONFLICT (customer_id, business_id) DO NOTHING
+      `,
+      [newIds]
+    );
+  }
+
   const custRes = await client.query<{
     id: string;
     customer_segment: string;
@@ -460,7 +515,14 @@ export async function simulateFnbDay(
       );
 
       for (let i = 0; i < arrivalCount; i++) {
-        const cust = customers[Math.floor(rand() * customers.length)];
+        let cust = customers[Math.floor(rand() * customers.length)];
+        // Prefer lower-churn active customers slightly so inactive segments stay inactive organically
+        const cand2 = customers[Math.floor(rand() * customers.length)];
+        const c1Risk = affinityMap.get(`${cust.id}:${openBrands[0].id}`)?.churn_risk ?? 0.25;
+        const c2Risk = affinityMap.get(`${cand2.id}:${openBrands[0].id}`)?.churn_risk ?? 0.25;
+        if (c2Risk < c1Risk && rand() < 0.65) {
+          cust = cand2;
+        }
         const weights = openBrands.map((b) => {
           const aff =
             affinityMap.get(`${cust.id}:${b.id}`)?.affinity_score ?? 0.5;

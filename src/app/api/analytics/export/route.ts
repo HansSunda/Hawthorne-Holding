@@ -116,6 +116,26 @@ const ALLOWED_EXPORT_QUERIES: Record<
   v_bank_repayment_schedule_health: {
     base: "SELECT * FROM v_bank_repayment_schedule_health ORDER BY branch_code, risk_tier, schedule_status",
   },
+  v_brand_cohort_retention: {
+    base: "SELECT * FROM v_brand_cohort_retention ORDER BY slug, cohort_week, week_offset",
+    filteredBySlug:
+      "SELECT * FROM v_brand_cohort_retention WHERE slug = $1 ORDER BY cohort_week, week_offset",
+  },
+  v_brand_customer_rfm: {
+    base: "SELECT * FROM v_brand_customer_rfm ORDER BY slug, total_revenue DESC",
+    filteredBySlug:
+      "SELECT * FROM v_brand_customer_rfm WHERE slug = $1 ORDER BY total_revenue DESC",
+  },
+  v_brand_purchase_frequency: {
+    base: "SELECT * FROM v_brand_purchase_frequency ORDER BY slug, bucket_order",
+    filteredBySlug:
+      "SELECT * FROM v_brand_purchase_frequency WHERE slug = $1 ORDER BY bucket_order",
+  },
+  v_brand_product_profitability: {
+    base: "SELECT * FROM v_brand_product_profitability ORDER BY slug, contribution_profit DESC",
+    filteredBySlug:
+      "SELECT * FROM v_brand_product_profitability WHERE slug = $1 ORDER BY contribution_profit DESC",
+  },
 };
 
 function escapeCsvCell(val: unknown): string {

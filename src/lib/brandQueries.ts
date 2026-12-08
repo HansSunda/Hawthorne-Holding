@@ -1865,6 +1865,42 @@ export interface BrandAnalyticsExtras {
   frequencyBuckets: Array<{
     label: string;
     count: number;
+    share_pct?: number;
+    total_revenue?: number;
+    revenue_share_pct?: number;
+  }>;
+  rfmSegments: Array<{
+    rfm_segment: string;
+    customer_count: number;
+    avg_orders: number;
+    avg_ltv: number;
+    total_revenue: number;
+    revenue_share_pct: number;
+    avg_recency_days: number;
+    at_risk_pct: number;
+  }>;
+  weeklyAcquisition: Array<{
+    cohort_week: number;
+    new_customers: number;
+    cumulative_customers: number;
+  }>;
+  bankCashflowSummary: Array<{
+    tx_type: string;
+    tx_count: number;
+    total_amount: number;
+  }>;
+  productProfitability: Array<{
+    sku: string;
+    product_name: string;
+    category: string;
+    base_price: number;
+    unit_cost: number;
+    units_sold: number;
+    gross_sales: number;
+    total_cogs: number;
+    contribution_profit: number;
+    realized_margin_pct: number;
+    revenue_share_pct: number;
   }>;
   retentionSummary: {
     totalTracked: number;
@@ -2081,6 +2117,9 @@ export async function loadBrandAnalyticsExtras(
     fleetMaintRows,
     bankBranchRows,
     bankSchedRows,
+    rfmRows,
+    prodProfRows,
+    bankCashflowRows,
   ] = await Promise.all([
     sql`
       SELECT
@@ -2214,37 +2253,16 @@ export async function loadBrandAnalyticsExtras(
       : Promise.resolve([]),
     isCommerce
       ? sql`
-          WITH cust_orders AS (
-            SELECT
-              customer_id,
-              ((sim_day - 1) / 7) + 1 AS act_week,
-              total_paid
-            FROM orders
-            WHERE business_id = ${brand.id} AND customer_id IS NOT NULL AND sim_day >= 1
-          ),
-          first_seen AS (
-            SELECT customer_id, MIN(act_week) AS cohort_week
-            FROM cust_orders
-            GROUP BY customer_id
-          ),
-          cohort_sizes AS (
-            SELECT cohort_week, COUNT(*)::int AS cohort_size
-            FROM first_seen
-            GROUP BY cohort_week
-          )
           SELECT
-            f.cohort_week::int AS cohort_week,
-            cs.cohort_size::int AS cohort_size,
-            (co.act_week - f.cohort_week)::int AS week_offset,
-            COUNT(DISTINCT co.customer_id)::int AS active_customers,
-            ROUND(100.0 * COUNT(DISTINCT co.customer_id) / GREATEST(1, cs.cohort_size), 1)::float8 AS retention_rate_pct,
-            ROUND(COALESCE(SUM(co.total_paid), 0), 2)::float8 AS cohort_revenue
-          FROM cust_orders co
-          JOIN first_seen f ON f.customer_id = co.customer_id
-          JOIN cohort_sizes cs ON cs.cohort_week = f.cohort_week
-          WHERE (co.act_week - f.cohort_week) BETWEEN 0 AND 8
-          GROUP BY f.cohort_week, cs.cohort_size, (co.act_week - f.cohort_week)
-          ORDER BY f.cohort_week, week_offset
+            cohort_week::int AS cohort_week,
+            cohort_size::int AS cohort_size,
+            week_offset::int AS week_offset,
+            active_customers::int AS active_customers,
+            retention_rate_pct::float8 AS retention_rate_pct,
+            cohort_revenue::float8 AS cohort_revenue
+          FROM v_brand_cohort_retention
+          WHERE business_id = ${brand.id}
+          ORDER BY cohort_week, week_offset
         `
       : brand.sector === "logistics"
       ? sql`
@@ -2302,7 +2320,7 @@ export async function loadBrandAnalyticsExtras(
             ROUND(COALESCE(SUM(COALESCE(br.rev_sum, 0)), 0)::numeric, 2)::float8 AS total_rev
           FROM customer_brand_affinity cba
           JOIN market_customers mc ON mc.id = cba.customer_id
-          LEFT JOIN brand_rev br ON br.customer_id = cba.customer_id
+          JOIN brand_rev br ON br.customer_id = cba.customer_id
           WHERE cba.business_id = ${brand.id}
           GROUP BY mc.customer_segment
           ORDER BY total_rev DESC
@@ -2310,39 +2328,15 @@ export async function loadBrandAnalyticsExtras(
       : Promise.resolve([]),
     isCommerce
       ? sql`
-          WITH brand_counts AS (
-            SELECT
-              cba.customer_id,
-              COALESCE(COUNT(o.id), 0)::int AS cnt
-            FROM customer_brand_affinity cba
-            LEFT JOIN orders o
-              ON o.customer_id = cba.customer_id
-             AND o.business_id = cba.business_id
-            WHERE cba.business_id = ${brand.id}
-            GROUP BY cba.customer_id
-          ),
-          bucketed AS (
-            SELECT
-              CASE
-                WHEN cnt = 0 THEN '0 orders'
-                WHEN cnt <= 3 THEN '1–3 orders'
-                WHEN cnt <= 9 THEN '4–9 orders'
-                WHEN cnt <= 19 THEN '10–19 orders'
-                ELSE '20+ orders'
-              END AS label,
-              CASE
-                WHEN cnt = 0 THEN 1
-                WHEN cnt <= 3 THEN 2
-                WHEN cnt <= 9 THEN 3
-                WHEN cnt <= 19 THEN 4
-                ELSE 5
-              END AS ord_sort
-            FROM brand_counts
-          )
-          SELECT label, COUNT(*)::int AS count, ord_sort
-          FROM bucketed
-          GROUP BY label, ord_sort
-          ORDER BY ord_sort
+          SELECT
+            bucket_label AS label,
+            customer_count::int AS count,
+            customer_share_pct::float8 AS share_pct,
+            total_revenue::float8 AS total_revenue,
+            revenue_share_pct::float8 AS revenue_share_pct
+          FROM v_brand_purchase_frequency
+          WHERE business_id = ${brand.id}
+          ORDER BY bucket_order
         `
       : brand.sector === "logistics"
       ? sql`
@@ -2654,6 +2648,53 @@ export async function loadBrandAnalyticsExtras(
           ORDER BY risk_tier, schedule_status
         `
       : Promise.resolve([]),
+    isCommerce
+      ? sql`
+          SELECT
+            rfm_segment,
+            customer_count,
+            avg_orders::float8 AS avg_orders,
+            avg_ltv::float8 AS avg_ltv,
+            total_revenue::float8 AS total_revenue,
+            revenue_share_pct::float8 AS revenue_share_pct,
+            avg_recency_days::float8 AS avg_recency_days,
+            at_risk_pct::float8 AS at_risk_pct
+          FROM v_brand_customer_rfm
+          WHERE business_id = ${brand.id}
+          ORDER BY total_revenue DESC
+        `
+      : Promise.resolve([]),
+    isCommerce
+      ? sql`
+          SELECT
+            sku,
+            product_name,
+            category,
+            base_price::float8 AS base_price,
+            unit_cost::float8 AS unit_cost,
+            units_sold,
+            gross_sales::float8 AS gross_sales,
+            total_cogs::float8 AS total_cogs,
+            contribution_profit::float8 AS contribution_profit,
+            realized_margin_pct::float8 AS realized_margin_pct,
+            revenue_share_pct::float8 AS revenue_share_pct
+          FROM v_brand_product_profitability
+          WHERE business_id = ${brand.id}
+          ORDER BY contribution_profit DESC
+        `
+      : Promise.resolve([]),
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            tx_type,
+            COUNT(*)::int AS tx_count,
+            ROUND(COALESCE(SUM(amount), 0), 2)::float8 AS total_amount
+          FROM bank_daily_transactions
+          WHERE bank_business_id = ${brand.id}
+          GROUP BY tx_type
+          ORDER BY total_amount DESC
+        `
+      : Promise.resolve([]),
   ]);
 
   const productBreakdown = prodRows as BrandAnalyticsExtras["productBreakdown"];
@@ -2764,6 +2805,20 @@ export async function loadBrandAnalyticsExtras(
     recoveries: 0,
   };
 
+  const cohortRetention = cohortRows as BrandAnalyticsExtras["cohortRetention"];
+  const acqRows = cohortRetention.filter((c) => c.week_offset === 0);
+  let cumCust = 0;
+  const weeklyAcquisition = acqRows
+    .sort((a, b) => a.cohort_week - b.cohort_week)
+    .map((r) => {
+      cumCust += r.cohort_size;
+      return {
+        cohort_week: r.cohort_week,
+        new_customers: r.cohort_size,
+        cumulative_customers: cumCust,
+      };
+    });
+
   return {
     latestSectorSharePct:
       (shareRows[0] as { share_pct: number } | undefined)?.share_pct ?? null,
@@ -2777,11 +2832,29 @@ export async function loadBrandAnalyticsExtras(
     hourlyDemand,
     dayTypeSummary,
     categoryBreakdown,
-    cohortRetention: cohortRows as BrandAnalyticsExtras["cohortRetention"],
+    cohortRetention,
     segmentLtv,
     frequencyBuckets: (
-      freqRows as Array<{ label: string; count: number }>
-    ).map((r) => ({ label: r.label, count: r.count })),
+      freqRows as Array<{
+        label: string;
+        count: number;
+        share_pct?: number;
+        total_revenue?: number;
+        revenue_share_pct?: number;
+      }>
+    ).map((r) => ({
+      label: r.label,
+      count: r.count,
+      share_pct: r.share_pct,
+      total_revenue: r.total_revenue,
+      revenue_share_pct: r.revenue_share_pct,
+    })),
+    rfmSegments: rfmRows as BrandAnalyticsExtras["rfmSegments"],
+    weeklyAcquisition,
+    bankCashflowSummary:
+      bankCashflowRows as BrandAnalyticsExtras["bankCashflowSummary"],
+    productProfitability:
+      prodProfRows as BrandAnalyticsExtras["productProfitability"],
     retentionSummary,
     fnbWasteRows: fnbWasteRaw as BrandAnalyticsExtras["fnbWasteRows"],
     clothingSizeRows: clothingRows as BrandAnalyticsExtras["clothingSizeRows"],

@@ -74,6 +74,22 @@ const STAR_SCHEMA_EXPORTS = [
     name: "v_bank_repayment_schedule_health",
     label: "v_bank_repayment_schedule_health (Loan Installments)",
   },
+  {
+    name: "v_brand_cohort_retention",
+    label: "v_brand_cohort_retention (Weekly Cohort Retention)",
+  },
+  {
+    name: "v_brand_customer_rfm",
+    label: "v_brand_customer_rfm (RFM Segmentation)",
+  },
+  {
+    name: "v_brand_purchase_frequency",
+    label: "v_brand_purchase_frequency (Order Buckets)",
+  },
+  {
+    name: "v_brand_product_profitability",
+    label: "v_brand_product_profitability (SKU Profit & Margin)",
+  },
 ];
 
 function fmtUsd(val: number): string {
