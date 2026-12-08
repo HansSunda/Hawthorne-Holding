@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Download, BarChart3, Layers } from "lucide-react";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type { BusinessSummary, DailyPnlRow } from "@/lib/types";
 
 interface ConsolidatedDayRow {
@@ -73,6 +74,7 @@ export function AnalyticsClient({
   consolidatedDaily,
   cannibalization,
 }: AnalyticsClientProps) {
+  const { t, locale, fmtUsd: formatUsd, fmtPct } = useI18n();
   const [scope, setScope] = useState<string>("all");
 
   const filteredPnl = useMemo(() => {
@@ -165,33 +167,32 @@ export function AnalyticsClient({
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#262D3B] pb-5">
         <div className="space-y-1">
           <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#C8A252]">
-            Holding Intelligence &amp; Star Schema BI Warehouse
+            {t.analytics.eyebrowHolding}
           </div>
           <h1 className="font-serif text-3xl tracking-tight text-[#F2ECE1]">
-            Holding &amp; Sector Analytics
+            {t.analytics.titleHolding}
           </h1>
           <p className="text-sm text-[#9AA4B2]">
-            Slice financial performance across consolidated Holding, sectors, or
-            individual subsidiaries and download Power BI / Google Sheets CSVs.
+            {t.analytics.subtitleHolding}
           </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="font-mono uppercase text-[#9AA4B2]">Scope:</span>
+          <span className="font-mono uppercase text-[#9AA4B2]">{locale === "id" ? "Cakupan:" : "Scope:"}</span>
           <select
             value={scope}
             onChange={(e) => setScope(e.target.value)}
             className="px-3 py-2 border border-[#262D3B] bg-[#141820] text-[#F2ECE1] font-mono focus:outline-none focus:border-[#C8A252]"
           >
-            <option value="all">All Holding (Consolidated)</option>
-            <option value="sector:coffee">Sector: Coffee (3)</option>
-            <option value="sector:restaurant">Sector: Restaurant (2)</option>
-            <option value="sector:clothing">Sector: Clothing (2)</option>
-            <option value="sector:logistics">Sector: Logistics (1)</option>
-            <option value="sector:banking">Sector: Commercial Bank (1)</option>
+            <option value="all">{locale === "id" ? "Semua Holding (Konsolidasi)" : "All Holding (Consolidated)"}</option>
+            <option value="sector:coffee">{t.sectors.short.coffee} (3)</option>
+            <option value="sector:restaurant">{t.sectors.short.restaurant} (2)</option>
+            <option value="sector:clothing">{t.sectors.short.clothing} (2)</option>
+            <option value="sector:logistics">{t.sectors.short.logistics} (1)</option>
+            <option value="sector:banking">{t.sectors.short.banking} (1)</option>
             {businesses.map((b) => (
               <option key={b.slug} value={b.slug}>
-                Brand: {b.brand_name}
+                {b.brand_name}
               </option>
             ))}
           </select>
@@ -202,38 +203,38 @@ export function AnalyticsClient({
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="border border-[#262D3B] bg-[#141820] p-4">
           <div className="text-[11px] font-mono uppercase text-[#9AA4B2]">
-            {scope === "all" ? "Consolidated Revenue" : "Filtered Net Revenue"}
+            {scope === "all" ? t.home.consolidatedRev : t.common.netRevenue}
           </div>
           <div className="mt-1 font-serif text-2xl tabular-nums text-[#F2ECE1]">
-            {fmtUsd(totals.rev)}
+            {formatUsd(totals.rev, 0)}
           </div>
         </div>
         <div className="border border-[#262D3B] bg-[#141820] p-4">
           <div className="text-[11px] font-mono uppercase text-[#9AA4B2]">
-            Net Profit
+            {t.common.netProfit}
           </div>
           <div
             className={`mt-1 font-serif text-2xl tabular-nums ${
               totals.prof >= 0 ? "text-emerald-400" : "text-rose-400"
             }`}
           >
-            {fmtUsd(totals.prof)}
+            {formatUsd(totals.prof, 0)}
           </div>
         </div>
         <div className="border border-[#262D3B] bg-[#141820] p-4">
           <div className="text-[11px] font-mono uppercase text-[#9AA4B2]">
-            Operating Margin
+            {t.common.netMargin}
           </div>
           <div className="mt-1 font-serif text-2xl tabular-nums text-[#F2ECE1]">
-            {totals.margin.toFixed(1)}%
+            {fmtPct(totals.margin, 1)}
           </div>
         </div>
         <div className="border border-[#262D3B] bg-[#141820] p-4">
           <div className="text-[11px] font-mono uppercase text-[#9AA4B2]">
-            Inter-Company Eliminated
+            {t.home.intercompanyElim}
           </div>
           <div className="mt-1 font-serif text-2xl tabular-nums text-[#E5C57B]">
-            {fmtUsd(totals.ic)}
+            {formatUsd(totals.ic, 0)}
           </div>
         </div>
       </section>
@@ -242,7 +243,7 @@ export function AnalyticsClient({
       <section className="border border-[#262D3B] bg-[#141820] p-5 space-y-4">
         <div className="flex items-center gap-2 font-serif text-xl text-[#F2ECE1]">
           <BarChart3 className="w-5 h-5 text-[#C8A252]" />
-          <span>Daily Revenue &amp; Profit Trajectory ({dailyTrend.length} Days)</span>
+          <span>{t.analytics.dailyRevVsProfit} ({dailyTrend.length} {t.common.day})</span>
         </div>
 
         <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
@@ -282,17 +283,17 @@ export function AnalyticsClient({
       <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div className="border border-[#262D3B] bg-[#141820] p-5 space-y-3">
           <h2 className="font-serif text-xl text-[#F2ECE1]">
-            Subsidiary Leaderboard (Cumulative)
+            {locale === "id" ? "Peringkat Anak Perusahaan (Kumulatif)" : "Subsidiary Leaderboard (Cumulative)"}
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-[#262D3B] font-mono uppercase text-[#9AA4B2]">
-                  <th className="py-2 pr-3">Entity</th>
-                  <th className="py-2 pr-3">Sector</th>
-                  <th className="py-2 pr-3 text-right">Net Rev</th>
-                  <th className="py-2 pr-3 text-right">Net Profit</th>
-                  <th className="py-2 text-right">Margin</th>
+                  <th className="py-2 pr-3">{locale === "id" ? "Entitas" : "Entity"}</th>
+                  <th className="py-2 pr-3">{locale === "id" ? "Sektor" : "Sector"}</th>
+                  <th className="py-2 pr-3 text-right">{t.common.netRevenue}</th>
+                  <th className="py-2 pr-3 text-right">{t.common.netProfit}</th>
+                  <th className="py-2 text-right">{t.common.margin}</th>
                 </tr>
               </thead>
               <tbody>
@@ -375,7 +376,9 @@ export function AnalyticsClient({
         <div className="flex items-center gap-2 font-serif text-xl text-[#F2ECE1]">
           <Layers className="w-5 h-5 text-[#C8A252]" />
           <span>
-            Power BI &amp; Google Sheets CSV Export Deck ({STAR_SCHEMA_EXPORTS.length} Tables &amp; Views)
+            {locale === "id"
+              ? `Ekspor CSV Power BI & Google Sheets (${STAR_SCHEMA_EXPORTS.length} Tabel & View)`
+              : `Power BI & Google Sheets CSV Export Deck (${STAR_SCHEMA_EXPORTS.length} Tables & Views)`}
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">

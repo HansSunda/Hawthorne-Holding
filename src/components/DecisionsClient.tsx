@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { GitCompare, PlusCircle, ShieldAlert } from "lucide-react";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type {
   AuthUser,
   BusinessOperatingParams,
@@ -34,6 +35,7 @@ export function DecisionsClient({
   decisions,
 }: DecisionsClientProps) {
   const router = useRouter();
+  const { t, fmtUsd: localeUsd } = useI18n();
   const [businessId, setBusinessId] = useState<number>(businesses[0]?.id ?? 1);
   const initialP = params.find((p) => p.business_id === businessId);
 
@@ -104,15 +106,13 @@ export function DecisionsClient({
     <div className="space-y-8">
       <section className="border-b border-[#262D3B] pb-5 space-y-1">
         <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#C8A252]">
-          Controlled Causal Experiments · 5-Day Pre vs. Post Windows
+          {t.decisions.eyebrow} · {t.decisions.beforeLabel} vs. {t.decisions.afterLabel}
         </div>
         <h1 className="font-serif text-3xl tracking-tight text-[#F2ECE1]">
-          Management Decisions &amp; Spillover Analysis
+          {t.decisions.holdingTitle}
         </h1>
         <p className="text-sm text-[#9AA4B2] max-w-3xl">
-          Record strategic changes on any subsidiary and evaluate both the
-          entity&apos;s own Before/After KPIs and cross-brand cannibalization on
-          competing sister entities.
+          {t.decisions.holdingSubtitle}
         </p>
       </section>
 
@@ -121,15 +121,14 @@ export function DecisionsClient({
           <div className="flex items-center gap-2 text-[#F2ECE1]">
             <ShieldAlert className="w-4 h-4 text-[#C8A252] shrink-0" />
             <span>
-              Public viewers can inspect all Before/After results. Manager or
-              Admin authentication is required to record new decisions.
+              {t.common.readOnlyRole}
             </span>
           </div>
           <Link
             href="/login"
             className="px-3 py-1.5 bg-[#C8A252] text-[#0B0D11] font-semibold font-mono uppercase whitespace-nowrap self-start sm:self-auto"
           >
-            Sign In
+            {t.nav.signIn}
           </Link>
         </div>
       )}
@@ -138,7 +137,7 @@ export function DecisionsClient({
       <section className="border border-[#262D3B] bg-[#141820] p-6 space-y-4">
         <div className="flex items-center gap-2 font-serif text-xl text-[#F2ECE1]">
           <PlusCircle className="w-5 h-5 text-[#C8A252]" />
-          <span>Record New Management Decision</span>
+          <span>{t.decisions.executiveControls}</span>
         </div>
 
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
@@ -262,7 +261,7 @@ export function DecisionsClient({
               disabled={!canManage || saving}
               className="ml-auto px-5 py-2 bg-[#C8A252] text-[#0B0D11] font-semibold font-mono uppercase tracking-wider hover:bg-[#D8B464] disabled:opacity-50 cursor-pointer transition-colors"
             >
-              {saving ? "Recording..." : "Apply & Record Decision"}
+              {saving ? t.common.saving : t.decisions.applyOpsBtn}
             </button>
           </div>
         </form>
@@ -272,12 +271,12 @@ export function DecisionsClient({
       <section className="space-y-4">
         <div className="flex items-center gap-2 font-serif text-2xl text-[#F2ECE1]">
           <GitCompare className="w-5 h-5 text-[#C8A252]" />
-          <span>Logged Decisions ({decisions.length})</span>
+          <span>{t.decisions.auditLogHeading} ({decisions.length})</span>
         </div>
 
         {decisions.length === 0 ? (
           <div className="border border-[#262D3B] bg-[#141820] p-6 text-xs font-mono text-[#9AA4B2]">
-            No decisions logged yet. Record one above or adjust levers in Operations.
+            {t.decisions.emptyDecisions}
           </div>
         ) : (
           <div className="space-y-4">
@@ -292,7 +291,7 @@ export function DecisionsClient({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="text-xs font-mono uppercase text-[#C8A252]">
-                        DAY {String(d.sim_day).padStart(3, "0")} · {d.brand_name} ({d.sector})
+                        {t.nav.dayPrefix} {String(d.sim_day).padStart(3, "0")} · {d.brand_name} ({d.sector})
                       </div>
                       <h3 className="font-serif text-xl text-[#F2ECE1] mt-0.5">
                         {d.title}
@@ -302,16 +301,16 @@ export function DecisionsClient({
                       )}
                     </div>
                     <div className="text-[11px] font-mono text-[#9AA4B2]">
-                      Actor: {d.actor_email ?? "system"}
+                      {d.actor_email ?? "system"}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
                     <div className="border border-[#262D3B] bg-[#191F29] p-3">
-                      <div className="text-[#9AA4B2]">AVG DAILY REVENUE</div>
+                      <div className="text-[#9AA4B2]">{t.decisions.colRevDay.toUpperCase()}</div>
                       <div className="mt-1 text-[#F2ECE1] tabular-nums">
-                        Before ({d.before_days}d): {fmtUsd(d.before_avg_rev)} → After (
-                        {d.after_days}d): {fmtUsd(d.after_avg_rev)}
+                        {t.decisions.beforeLabel} ({d.before_days}d): {localeUsd(d.before_avg_rev)} → {t.decisions.afterLabel} (
+                        {d.after_days}d): {localeUsd(d.after_avg_rev)}
                       </div>
                       <div
                         className={`mt-1 font-semibold ${
@@ -319,15 +318,15 @@ export function DecisionsClient({
                         }`}
                       >
                         Delta: {revDelta >= 0 ? "+" : ""}
-                        {fmtUsd(revDelta)}/day
+                        {localeUsd(revDelta)}
                       </div>
                     </div>
 
                     <div className="border border-[#262D3B] bg-[#191F29] p-3">
-                      <div className="text-[#9AA4B2]">AVG DAILY PROFIT</div>
+                      <div className="text-[#9AA4B2]">{t.decisions.colNetProfitDay.toUpperCase()}</div>
                       <div className="mt-1 text-[#F2ECE1] tabular-nums">
-                        Before: {fmtUsd(d.before_avg_profit)} → After:{" "}
-                        {fmtUsd(d.after_avg_profit)}
+                        {t.decisions.beforeLabel}: {localeUsd(d.before_avg_profit)} → {t.decisions.afterLabel}:{" "}
+                        {localeUsd(d.after_avg_profit)}
                       </div>
                       <div
                         className={`mt-1 font-semibold ${
@@ -335,14 +334,14 @@ export function DecisionsClient({
                         }`}
                       >
                         Delta: {profitDelta >= 0 ? "+" : ""}
-                        {fmtUsd(profitDelta)}/day
+                        {localeUsd(profitDelta)}
                       </div>
                     </div>
 
                     <div className="border border-[#262D3B] bg-[#191F29] p-3">
-                      <div className="text-[#9AA4B2]">SISTER-BRAND SPILLOVER</div>
+                      <div className="text-[#9AA4B2]">{t.decisions.colPeerSpillover.toUpperCase()}</div>
                       {d.spillovers.length === 0 ? (
-                        <div className="mt-1 text-[#9AA4B2]">Single-entity sector</div>
+                        <div className="mt-1 text-[#9AA4B2]">{t.decisions.monopolySector}</div>
                       ) : (
                         <div className="mt-1 space-y-0.5 text-[#F2ECE1]">
                           {d.spillovers.map((sp) => (

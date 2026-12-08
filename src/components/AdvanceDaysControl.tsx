@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FastForward, Loader2, Minus, Play, Plus } from "lucide-react";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 
 interface AdvanceDaysControlProps {
   disabled?: boolean;
@@ -28,6 +29,7 @@ export function AdvanceDaysControl({
   defaultDays = 7,
   dark = false,
 }: AdvanceDaysControlProps) {
+  const { t } = useI18n();
   const [rawDays, setRawDays] = useState<string>(String(defaultDays));
 
   function clampDays(val: string): number {
@@ -67,7 +69,7 @@ export function AdvanceDaysControl({
         style={dark ? undefined : { borderColor: effBorder, color: effInk }}
       >
         <Play className="w-3 h-3" />
-        +1 Day
+        {t.ops.advancePlus1}
       </button>
 
       <div
@@ -136,7 +138,7 @@ export function AdvanceDaysControl({
           className="self-center pr-2 text-[10px] font-mono uppercase tracking-wider select-none"
           style={{ color: effMuted }}
         >
-          DAYS
+          {t.ops.advanceDaysUnit}
         </span>
 
         <button
@@ -153,12 +155,12 @@ export function AdvanceDaysControl({
           {advancing ? (
             <>
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              {progressLabel ? `Simulating ${progressLabel}` : "Simulating..."}
+              {progressLabel ? `${t.ops.simulating} ${progressLabel}` : `${t.ops.simulating}...`}
             </>
           ) : (
             <>
               <FastForward className="w-3.5 h-3.5" />
-              Advance
+              {t.ops.advanceCustomPrefix}
             </>
           )}
         </button>

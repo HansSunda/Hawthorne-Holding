@@ -16,6 +16,7 @@ import {
 import { BrandLogo } from "@/components/BrandLogo";
 import { SectorDigitalTwin } from "@/components/SectorDigitalTwin";
 import { getBrandTheme } from "@/lib/brandThemes";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type { LiveFloorEntity } from "@/lib/liveFloorQueries";
 import type { HoldingClock, SectorType } from "@/lib/types";
 
@@ -46,6 +47,7 @@ const SECTOR_PILLS: Array<{ key: SectorFilter; label: string }> = [
 
 export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
   const router = useRouter();
+  const { t, fmtUsd: formatUsd, fmtNum, fmtDate } = useI18n();
   const [isPlaying, setIsPlaying] = useState(true);
   const [speedMult, setSpeedMult] = useState<1 | 2>(1);
   const [replayVersion, setReplayVersion] = useState(0);
@@ -92,14 +94,13 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
           <div className="space-y-1">
             <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#C8A252] flex items-center gap-2">
               <Radio className="w-3.5 h-3.5" />
-              Hawthorne &amp; Co. Holdings · Live Multi-Sector Digital Twin Wall
+              {t.liveFloor.eyebrow}
             </div>
             <h1 className="font-serif text-3xl tracking-tight text-[#F2ECE1]">
-              All-Subsidiary Live Operations Floor
+              {t.liveFloor.title}
             </h1>
             <p className="text-sm text-[#9AA4B2]">
-              Day {simDay} ({simDate}) · Monitoring {entities.length} live
-              subsidiary floor animations synced directly from Neon PostgreSQL.
+              {t.common.day} {simDay} ({fmtDate(simDate)}) · {t.liveFloor.subtitle}
             </p>
           </div>
 
@@ -115,11 +116,11 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
             >
               {isPlaying ? (
                 <>
-                  <Pause className="w-3.5 h-3.5" /> Pause All
+                  <Pause className="w-3.5 h-3.5" /> {t.liveFloor.pauseAll}
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5" /> Play All
+                  <Play className="w-3.5 h-3.5" /> {t.liveFloor.playAll}
                 </>
               )}
             </button>
@@ -130,7 +131,7 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
               className="px-3 py-2 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] hover:border-[#C8A252] cursor-pointer transition-colors"
               title="Toggle global playback speed"
             >
-              {speedMult}× Speed
+              {speedMult === 1 ? t.liveFloor.speed1x : t.liveFloor.speed2x}
             </button>
 
             <button
@@ -142,7 +143,7 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
               className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#262D3B] bg-[#191F29] text-[#F2ECE1] hover:border-[#C8A252] cursor-pointer transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Replay All
+              {t.liveFloor.replayDay}
             </button>
 
             <div className="h-6 w-px bg-[#262D3B] mx-0.5 hidden sm:block" />
@@ -158,7 +159,7 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
-                3×3 Wall
+                {t.liveFloor.grid3}
               </button>
               <button
                 type="button"
@@ -170,7 +171,7 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
                 }`}
               >
                 <Columns2 className="w-3.5 h-3.5" />
-                2×2 Wide
+                {t.liveFloor.grid2}
               </button>
               <button
                 type="button"
@@ -182,7 +183,7 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
                 }`}
               >
                 <Maximize2 className="w-3.5 h-3.5" />
-                Spotlight
+                {t.liveFloor.spotlight}
               </button>
             </div>
           </div>
@@ -192,7 +193,7 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
         {layoutMode !== "spotlight" && (
           <div className="pt-3 border-t border-[#1E2430] flex flex-wrap items-center gap-2 font-mono text-[11px]">
             <span className="text-[#6E7887] uppercase tracking-wider mr-1">
-              Sector Filter:
+              {t.common.status}:
             </span>
             {SECTOR_PILLS.map((pill) => {
               const count =
@@ -200,6 +201,10 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
                   ? entities.length
                   : entities.filter((e) => e.brand.sector === pill.key).length;
               const active = sectorFilter === pill.key;
+              const pillLabel =
+                pill.key === "all"
+                  ? t.liveFloor.allSectors
+                  : t.sectors.short[pill.key];
               return (
                 <button
                   key={pill.key}
@@ -211,7 +216,7 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
                       : "bg-[#191F29] text-[#9AA4B2] border-[#262D3B] hover:border-[#C8A252] hover:text-[#F2ECE1]"
                   }`}
                 >
-                  {pill.label} ({count})
+                  {pillLabel} ({count})
                 </button>
               );
             })}
@@ -277,7 +282,7 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
 
                   <div className="text-right font-mono text-[11px] tabular-nums shrink-0">
                     <div className="font-semibold text-[#F2ECE1]">
-                      {fmtUsd(entity.cumNetRevenue)}
+                      {formatUsd(entity.cumNetRevenue, 0)}
                     </div>
                     <div
                       className={
@@ -287,7 +292,7 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
                       }
                     >
                       {entity.cumNetProfit >= 0 ? "+" : ""}
-                      {fmtUsd(entity.cumNetProfit)}
+                      {formatUsd(entity.cumNetProfit, 0)}
                     </div>
                   </div>
                 </div>
@@ -333,13 +338,13 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
                       href={`/brands/${entity.brand.slug}/ops`}
                       className="text-[#9AA4B2] hover:text-[#F2ECE1]"
                     >
-                      Ops →
+                      {t.nav.operations} →
                     </Link>
                     <Link
                       href={`/brands/${entity.brand.slug}`}
                       className="inline-flex items-center gap-1 font-semibold text-[#E5C57B] hover:text-[#F2ECE1]"
                     >
-                      Storefront
+                      {t.liveFloor.openTwin}
                       <ArrowRight className="w-3 h-3" />
                     </Link>
                   </div>
@@ -389,9 +394,9 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
                     {spotlightEntity.brand.brand_name}
                   </h2>
                   <p className="text-xs font-mono uppercase text-[#9AA4B2]">
-                    {spotlightEntity.brand.sector} · {spotlightEntity.brand.sub_sector} ·
-                    Rev {fmtUsd(spotlightEntity.cumNetRevenue)} · P&amp;L{" "}
-                    {fmtUsd(spotlightEntity.cumNetProfit)}
+                    {t.sectors.short[spotlightEntity.brand.sector]} · {spotlightEntity.brand.sub_sector} ·
+                    {t.liveFloor.revLabel} {formatUsd(spotlightEntity.cumNetRevenue, 0)} ·{" "}
+                    {t.common.netProfit} {formatUsd(spotlightEntity.cumNetProfit, 0)}
                   </p>
                 </div>
               </div>
@@ -400,13 +405,13 @@ export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {
                   href={`/brands/${spotlightEntity.brand.slug}`}
                   className="px-3 py-1.5 border border-[#3A4354] bg-[#191F29] text-[#F2ECE1] hover:border-[#C8A252]"
                 >
-                  Open Storefront →
+                  {t.liveFloor.openTwin} →
                 </Link>
                 <Link
                   href={`/brands/${spotlightEntity.brand.slug}/ops`}
                   className="px-3 py-1.5 bg-[#C8A252] text-[#0B0D11] font-semibold hover:bg-[#D8B464]"
                 >
-                  Operations Console →
+                  {t.nav.operations} →
                 </Link>
               </div>
             </div>

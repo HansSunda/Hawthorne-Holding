@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, Database, Lightbulb, CheckCircle2 } from "lucide-react";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
+import type { Locale } from "@/lib/i18n/types";
 import type { BrandTheme } from "@/lib/brandThemes";
 import type { BrandAnalyticsExtras } from "@/lib/brandQueries";
 import type {
@@ -76,48 +78,49 @@ function getExportViews(sector: SectorType) {
   ];
 }
 
-function getTabLabels(sector: SectorType): Array<[AnalyticsTab, string]> {
+function getTabLabels(sector: SectorType, locale: Locale): Array<[AnalyticsTab, string]> {
+  const isId = locale === "id";
   if (sector === "banking") {
     return [
-      ["executive", "Executive Overview"],
-      ["sales", "Revenue Streams"],
-      ["customers", "Borrowers & Risk"],
-      ["products", "Credit Book"],
-      ["inventory", "Underwriting & Loss"],
-      ["marketing", "Acquiring & Fees"],
-      ["financial", "Financials"],
+      ["executive", isId ? "Ringkasan Eksekutif" : "Executive Overview"],
+      ["sales", isId ? "Arus Pendapatan" : "Revenue Streams"],
+      ["customers", isId ? "Debitur & Risiko" : "Borrowers & Risk"],
+      ["products", isId ? "Portofolio Kredit" : "Credit Book"],
+      ["inventory", isId ? "Underwriting & Rugi" : "Underwriting & Loss"],
+      ["marketing", isId ? "Acquiring & Biaya" : "Acquiring & Fees"],
+      ["financial", isId ? "Keuangan" : "Financials"],
     ];
   }
   if (sector === "logistics") {
     return [
-      ["executive", "Executive Overview"],
-      ["sales", "Dispatch Volume"],
-      ["customers", "Sender Accounts"],
-      ["products", "Sender SLA"],
-      ["inventory", "Fleet & Capacity"],
-      ["marketing", "3PL Growth & Rates"],
-      ["financial", "Financials"],
+      ["executive", isId ? "Ringkasan Eksekutif" : "Executive Overview"],
+      ["sales", isId ? "Volume Pengiriman" : "Dispatch Volume"],
+      ["customers", isId ? "Akun Pengirim" : "Sender Accounts"],
+      ["products", isId ? "SLA Pengirim" : "Sender SLA"],
+      ["inventory", isId ? "Armada & Kapasitas" : "Fleet & Capacity"],
+      ["marketing", isId ? "Pertumbuhan & Tarif 3PL" : "3PL Growth & Rates"],
+      ["financial", isId ? "Keuangan" : "Financials"],
     ];
   }
   if (sector === "clothing") {
     return [
-      ["executive", "Executive Overview"],
-      ["sales", "Sales & Channels"],
-      ["customers", "Customers & Cohorts"],
-      ["products", "Products & Sizes"],
-      ["inventory", "Stock & Returns"],
-      ["marketing", "Marketing & Promo"],
-      ["financial", "Financials"],
+      ["executive", isId ? "Ringkasan Eksekutif" : "Executive Overview"],
+      ["sales", isId ? "Penjualan & Kanal" : "Sales & Channels"],
+      ["customers", isId ? "Pelanggan & Kohort" : "Customers & Cohorts"],
+      ["products", isId ? "Produk & Ukuran" : "Products & Sizes"],
+      ["inventory", isId ? "Stok & Retur" : "Stock & Returns"],
+      ["marketing", isId ? "Pemasaran & Promo" : "Marketing & Promo"],
+      ["financial", isId ? "Keuangan" : "Financials"],
     ];
   }
   return [
-    ["executive", "Executive Overview"],
-    ["sales", "Sales"],
-    ["customers", "Customers & Cohorts"],
-    ["products", "Products"],
-    ["inventory", "Inventory & Supply"],
-    ["marketing", "Marketing ROI"],
-    ["financial", "Financials"],
+    ["executive", isId ? "Ringkasan Eksekutif" : "Executive Overview"],
+    ["sales", isId ? "Penjualan" : "Sales"],
+    ["customers", isId ? "Pelanggan & Kohort" : "Customers & Cohorts"],
+    ["products", isId ? "Produk" : "Products"],
+    ["inventory", isId ? "Persediaan & Pasokan" : "Inventory & Supply"],
+    ["marketing", isId ? "ROI Pemasaran" : "Marketing ROI"],
+    ["financial", isId ? "Keuangan" : "Financials"],
   ];
 }
 
@@ -149,12 +152,13 @@ export function BrandAnalyticsView({
   pnlHistory,
   extras,
 }: BrandAnalyticsViewProps) {
+  const { locale, t, fmtUsd: localeUsd, fmtNum: localeNum } = useI18n();
   const [tab, setTab] = useState<AnalyticsTab>("executive");
   const [exportView, setExportView] = useState("fact_holding_daily_pnl");
   const [showBiGuide, setShowBiGuide] = useState(false);
 
   const exportViews = useMemo(() => getExportViews(brand.sector), [brand.sector]);
-  const tabList = useMemo(() => getTabLabels(brand.sector), [brand.sector]);
+  const tabList = useMemo(() => getTabLabels(brand.sector, locale), [brand.sector, locale]);
 
   const isFnb = brand.sector === "coffee" || brand.sector === "restaurant";
   const isClothing = brand.sector === "clothing";
@@ -322,15 +326,15 @@ export function BrandAnalyticsView({
                 className="text-xs font-mono uppercase tracking-[0.14em] mb-1.5"
                 style={{ color: theme.muted }}
               >
-                STAR SCHEMA WAREHOUSE · {brand.brand_name.toUpperCase()} · SQL / POWER BI READY
+                {t.analytics.eyebrowBrand} · {brand.brand_name.toUpperCase()}
               </div>
               <h1 className="font-serif text-3xl sm:text-4xl tracking-tight">
-                Business Analytics Workbench
+                {t.analytics.titleBrand}
               </h1>
               <p className="mt-2 text-sm" style={{ color: theme.muted }}>
-                100% SQL-derived metrics across {pnlHistory.length} simulated days,{" "}
-                {fmtNum(totalOrders)} {isLogistics ? "shipments" : isBanking ? "ledger tx" : "orders"}, and{" "}
-                {exportViews.length} Star Schema views.
+                {locale === "id"
+                  ? `100% metrik SQL langsung di ${pnlHistory.length} hari simulasi, ${localeNum(totalOrders)} ${isLogistics ? t.common.shipments : isBanking ? t.common.ledgerTx : t.common.orders}, dan ${exportViews.length} view Star Schema.`
+                  : `100% SQL-derived metrics across ${pnlHistory.length} simulated days, ${localeNum(totalOrders)} ${isLogistics ? "shipments" : isBanking ? "ledger tx" : "orders"}, and ${exportViews.length} Star Schema views.`}
               </p>
             </div>
 
@@ -357,7 +361,7 @@ export function BrandAnalyticsView({
                   style={{ backgroundColor: theme.ink }}
                 >
                   <Download className="w-3.5 h-3.5" />
-                  CSV
+                  {t.analytics.exportBtn}
                 </a>
               </div>
 
@@ -368,7 +372,7 @@ export function BrandAnalyticsView({
                 style={{ borderColor: theme.border, color: theme.muted }}
               >
                 <Database className="w-3.5 h-3.5" />
-                Power BI / SQL
+                {t.analytics.powerBiBtn}
               </button>
             </div>
           </div>
@@ -380,20 +384,22 @@ export function BrandAnalyticsView({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-semibold uppercase">
-                  Direct Brand SQL Warehouse Connection
+                  {t.analytics.sqlGuideHeading}
                 </span>
                 <Link
                   href={`/brands/${brand.slug}/sql-lab`}
                   className="px-2.5 py-1 text-white font-mono text-[11px] uppercase"
                   style={{ backgroundColor: theme.ink }}
                 >
-                  Open {brand.slug} SQL Lab →
+                  {t.analytics.openSqlLab}
                 </Link>
               </div>
               <p style={{ color: theme.muted }}>
-                Filter Star Schema views directly on{" "}
-                <code>slug = &apos;{brand.slug}&apos;</code> in{" "}
-                <code>fact_holding_daily_pnl</code> or export any table from the selector above directly for Power BI Desktop, Tableau, or Google Sheets.
+                {locale === "id" ? "Filter view Star Schema langsung pada" : "Filter Star Schema views directly on"}{" "}
+                <code>slug = &apos;{brand.slug}&apos;</code>{" "}
+                {locale === "id"
+                  ? "di fact_holding_daily_pnl atau ekspor view apa pun ke CSV untuk Power BI / Google Sheets."
+                  : "in fact_holding_daily_pnl or export any table from the selector above directly for Power BI Desktop, Tableau, or Google Sheets."}
               </p>
             </div>
           )}
@@ -434,19 +440,19 @@ export function BrandAnalyticsView({
             >
               <div>
                 <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
-                  Net Revenue
+                  {t.common.netRevenue}
                 </div>
                 <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
-                  {fmtUsd(netRev)}
+                  {localeUsd(netRev)}
                 </div>
                 <div className="text-[11px] font-mono" style={{ color: theme.muted }}>
-                  {fmtNum(totalOrders)} {isLogistics ? "shipments" : isBanking ? "tx" : "orders"} · Avg {fmtUsd(aov)}
+                  {localeNum(totalOrders)} {isLogistics ? t.common.shipments : isBanking ? t.common.ledgerTx : t.common.orders} · Avg {localeUsd(aov)}
                 </div>
               </div>
 
               <div>
                 <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
-                  {isBanking ? "Net Operating Inc." : "Gross Profit"}
+                  {isBanking ? "Net Operating Inc." : t.common.grossProfit}
                 </div>
                 <div className="mt-1 font-mono text-2xl font-semibold tabular-nums">
                   {fmtUsd(grossProfit)}

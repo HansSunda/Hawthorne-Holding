@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Play, Pause, Save, ShieldAlert, CheckCircle2, RotateCcw } from "lucide-react";
 import { AdvanceDaysControl } from "@/components/AdvanceDaysControl";
 import { BrandLogo } from "@/components/BrandLogo";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type {
   AuthUser,
   BusinessOperatingParams,
@@ -68,6 +69,7 @@ export function OpsClient({
   latestBankRatios,
 }: OpsClientProps) {
   const router = useRouter();
+  const { locale, t, fmtDate } = useI18n();
   const [selectedSlug, setSelectedSlug] = useState(
     businesses[0]?.slug ?? "alder-roast"
   );
@@ -410,14 +412,14 @@ export function OpsClient({
       <section className="border border-[#262D3B] bg-[#141820] p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#C8A252]">
-            All-Sector Holding Simulation Engine (9 Entities · 5 Sectors)
+            {t.ops.holdingEyebrow}
           </div>
           <h1 className="font-serif text-3xl tracking-tight text-[#F2ECE1]">
-            Holding Operations Control
+            {t.ops.holdingTitle}
           </h1>
           <p className="text-sm text-[#9AA4B2]">
-            Day {clock?.current_sim_day ?? 0} ({clock?.sim_date ?? "2026-01-01"}) ·
-            Adjust any subsidiary&apos;s levers and advance the full ecosystem.
+            {t.common.day} {clock?.current_sim_day ?? 0} ({clock?.sim_date ? fmtDate(clock.sim_date) : "2026-01-01"}) ·{" "}
+            {t.ops.holdingSubtitle}
           </p>
         </div>
 
@@ -434,11 +436,11 @@ export function OpsClient({
           >
             {runningCount > 0 ? (
               <>
-                <Pause className="w-3.5 h-3.5" /> Pause All ({runningCount}/9)
+                <Pause className="w-3.5 h-3.5" /> {t.ops.pauseAll} ({runningCount}/9)
               </>
             ) : (
               <>
-                <Play className="w-3.5 h-3.5" /> Start Auto All
+                <Play className="w-3.5 h-3.5" /> {t.ops.enableAll}
               </>
             )}
           </button>
@@ -480,7 +482,7 @@ export function OpsClient({
                 title="Reset Holding dataset back to Day 0 (Admin only)"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                {resetting ? "Resetting..." : "Reset"}
+                {resetting ? t.common.loading : t.ops.resetDataset}
               </button>
             </div>
           )}
@@ -492,12 +494,12 @@ export function OpsClient({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="font-serif text-xl text-[#F2ECE1]">
-              Subsidiary Auto-Run Toggles ({runningCount}/9 Active)
+              {t.ops.autoRunMaster} ({runningCount}/9 {t.ops.activeEntities})
             </h2>
             <p className="text-xs text-[#9AA4B2]">
-              Alder-style tick-on-visit engine: active entities advance together every{" "}
-              {speed === 12 ? "25s" : speed === 4 ? "75s" : "5m"} while any portal page is open.
-              Pausing Cairn Courier or Sterling &amp; Vale safely switches stores to walk-in / direct settlement (0.0000 drift).
+              {locale === "id"
+                ? `Mesin otomatis berkala: entitas aktif berjalan bersamaan tiap ${speed === 12 ? "25 detik" : speed === 4 ? "75 detik" : "5 menit"} saat halaman terbuka (selisih akuntansi 0,0000).`
+                : `Alder-style tick-on-visit engine: active entities advance together every ${speed === 12 ? "25s" : speed === 4 ? "75s" : "5m"} while any portal page is open. Pausing Cairn Courier or Sterling & Vale safely switches stores to walk-in / direct settlement (0.0000 drift).`}
             </p>
           </div>
           <div className="flex items-center gap-2 font-mono text-[11px]">
@@ -507,7 +509,7 @@ export function OpsClient({
               onClick={() => void handleToggleAllAuto(true)}
               className="px-2.5 py-1 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/60 disabled:opacity-50 cursor-pointer"
             >
-              ENABLE ALL 9
+              {t.ops.enableAll}
             </button>
             <button
               type="button"
@@ -515,7 +517,7 @@ export function OpsClient({
               onClick={() => void handleToggleAllAuto(false)}
               className="px-2.5 py-1 border border-[#262D3B] text-[#9AA4B2] hover:border-[#C8A252] hover:text-[#F2ECE1] disabled:opacity-50 cursor-pointer"
             >
-              PAUSE ALL
+              {t.ops.pauseAll}
             </button>
           </div>
         </div>

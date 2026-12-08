@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type { AuthUser, UserRole } from "@/lib/types";
 
 interface LoginClientProps {
@@ -16,6 +17,7 @@ export function LoginClient({
   initialUsersList,
 }: LoginClientProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -87,17 +89,13 @@ export function LoginClient({
     <div className="max-w-3xl mx-auto space-y-8">
       <div className="space-y-2">
         <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#C8A252]">
-          Neon PostgreSQL Session Auth · RBAC
+          {t.login.eyebrow}
         </div>
         <h1 className="font-serif text-3xl tracking-tight text-[#F2ECE1]">
-          {initialUser ? "Account & Team Access" : "Sign In or Create Account"}
+          {initialUser ? t.login.titleSignedIn : t.login.titleSignedOut}
         </h1>
         <p className="text-sm text-[#9AA4B2]">
-          Authentication runs directly on Lakebase Postgres (scrypt + HTTP-only
-          session cookies). The very first account registered automatically
-          receives the <span className="font-mono font-semibold text-[#E5C57B]">admin</span>{" "}
-          role; subsequent members start as{" "}
-          <span className="font-mono font-semibold text-[#E5C57B]">customer</span>.
+          {t.login.subtitle}
         </p>
       </div>
 
@@ -116,7 +114,7 @@ export function LoginClient({
                   : "border-transparent text-[#9AA4B2] hover:text-[#F2ECE1]"
               }`}
             >
-              Sign In
+              {t.login.signInTab}
             </button>
             <button
               type="button"
@@ -130,7 +128,7 @@ export function LoginClient({
                   : "border-transparent text-[#9AA4B2] hover:text-[#F2ECE1]"
               }`}
             >
-              Sign Up (New Account)
+              {t.login.signUpTab}
             </button>
           </div>
 
@@ -138,7 +136,7 @@ export function LoginClient({
             {mode === "signup" && (
               <div>
                 <label className="block text-xs font-mono uppercase tracking-wider text-[#9AA4B2] mb-1">
-                  Display Name
+                  {t.login.displayNameLabel}
                 </label>
                 <input
                   type="text"
@@ -153,7 +151,7 @@ export function LoginClient({
 
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-[#9AA4B2] mb-1">
-                Email
+                {t.login.emailLabel}
               </label>
               <input
                 type="email"
@@ -167,7 +165,7 @@ export function LoginClient({
 
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-[#9AA4B2] mb-1">
-                Password (min 8 chars)
+                {t.login.passwordLabel}
               </label>
               <input
                 type="password"
@@ -192,10 +190,10 @@ export function LoginClient({
               className="w-full py-2.5 bg-[#C8A252] text-[#0B0D11] text-sm font-semibold font-mono uppercase tracking-wider hover:bg-[#D8B464] disabled:opacity-60 cursor-pointer transition-colors"
             >
               {loading
-                ? "Processing..."
+                ? t.common.loading
                 : mode === "signup"
-                ? "Create Account"
-                : "Sign In"}
+                ? t.login.createAccountBtn
+                : t.login.signInBtn}
             </button>
           </form>
         </div>
@@ -204,7 +202,7 @@ export function LoginClient({
           <div className="border border-[#262D3B] bg-[#141820] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-mono uppercase tracking-wider text-[#9AA4B2]">
-                Signed In As
+                {t.login.signedInLabel}
               </div>
               <div className="font-serif text-xl text-[#F2ECE1]">
                 {initialUser.display_name}
@@ -214,7 +212,7 @@ export function LoginClient({
               </div>
             </div>
             <div className="px-3 py-1.5 border border-[#C8A252] bg-[#C8A252] text-[#0B0D11] font-semibold text-xs font-mono uppercase">
-              ROLE: {initialUser.role}
+              {t.login.colRole}: {initialUser.role}
             </div>
           </div>
 
@@ -222,11 +220,10 @@ export function LoginClient({
             <div className="border border-[#262D3B] bg-[#141820] p-6 space-y-4">
               <div>
                 <h2 className="font-serif text-xl text-[#F2ECE1]">
-                  Team &amp; Role Management
+                  {t.login.teamHeading}
                 </h2>
                 <p className="text-xs text-[#9AA4B2]">
-                  Promote registered team members between customer, analyst,
-                  manager, and admin.
+                  {t.login.teamSubtitle}
                 </p>
               </div>
 
@@ -240,9 +237,9 @@ export function LoginClient({
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-[#262D3B] font-mono uppercase text-[#9AA4B2]">
-                      <th className="py-2 pr-4">Name</th>
-                      <th className="py-2 pr-4">Email</th>
-                      <th className="py-2">Role</th>
+                      <th className="py-2 pr-4">{t.login.colName}</th>
+                      <th className="py-2 pr-4">{t.login.colEmail}</th>
+                      <th className="py-2">{t.login.colRole}</th>
                     </tr>
                   </thead>
                   <tbody>

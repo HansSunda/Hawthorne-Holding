@@ -12,6 +12,7 @@ import {
   MonitorPlay,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 import {
   BRAND_DIRECTORY,
   SECTOR_GROUPS,
@@ -61,6 +62,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { locale, setLocale, t, fmtUsd, fmtDate } = useI18n();
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(false);
   const [hasMounted, setHasMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -97,19 +99,24 @@ export function AppShell({
 
   const navItems = activeBrandSlug
     ? [
-        { href: `/brands/${activeBrandSlug}`, label: theme.storefrontTabLabel },
-        { href: `/brands/${activeBrandSlug}/ops`, label: "Operations" },
-        { href: `/brands/${activeBrandSlug}/decisions`, label: "Decisions" },
-        { href: `/brands/${activeBrandSlug}/analytics`, label: "Analytics" },
-        { href: `/brands/${activeBrandSlug}/sql-lab`, label: "SQL Lab" },
+        {
+          href: `/brands/${activeBrandSlug}`,
+          label:
+            (activeMeta && t.nav.storefrontBySector[activeMeta.sector]) ||
+            theme.storefrontTabLabel,
+        },
+        { href: `/brands/${activeBrandSlug}/ops`, label: t.nav.operations },
+        { href: `/brands/${activeBrandSlug}/decisions`, label: t.nav.decisions },
+        { href: `/brands/${activeBrandSlug}/analytics`, label: t.nav.analytics },
+        { href: `/brands/${activeBrandSlug}/sql-lab`, label: t.nav.sqlLab },
       ]
     : [
-        { href: "/", label: "Holding" },
-        { href: "/live-floor", label: "Live Floor" },
-        { href: "/ops", label: "Operations" },
-        { href: "/decisions", label: "Decisions" },
-        { href: "/analytics", label: "Analytics" },
-        { href: "/sql-lab", label: "SQL Lab" },
+        { href: "/", label: t.nav.holding },
+        { href: "/live-floor", label: t.nav.liveFloor },
+        { href: "/ops", label: t.nav.operations },
+        { href: "/decisions", label: t.nav.decisions },
+        { href: "/analytics", label: t.nav.analytics },
+        { href: "/sql-lab", label: t.nav.sqlLab },
       ];
 
   async function handleSignOut() {
@@ -131,7 +138,7 @@ export function AppShell({
             className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em]"
             style={{ color: isHoldingDark ? "#6E7887" : theme.muted }}
           >
-            HOLDING GROUP
+            {t.nav.holdingGroup}
           </div>
           <div className="space-y-0.5">
             <Link
@@ -154,7 +161,7 @@ export function AppShell({
               }
             >
               <BrandLogo slug="holding" size={22} className="shrink-0" />
-              <span className="truncate">Hawthorne Command Center</span>
+              <span className="truncate">{t.nav.commandCenter}</span>
             </Link>
             <Link
               href="/live-floor"
@@ -179,7 +186,7 @@ export function AppShell({
                 className="w-4 h-4 shrink-0 ml-0.5"
                 style={{ color: isHoldingDark ? "#C8A252" : theme.accent }}
               />
-              <span className="truncate">Live Floor (9 Twins)</span>
+              <span className="truncate">{t.nav.liveFloorTwins}</span>
             </Link>
           </div>
         </div>
@@ -194,7 +201,7 @@ export function AppShell({
                 className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em]"
                 style={{ color: isHoldingDark ? "#6E7887" : theme.muted }}
               >
-                {group.label}
+                {t.sectors.short[group.sector]}
               </div>
               <div className="space-y-0.5">
                 {items.map((item) => {
@@ -296,7 +303,7 @@ export function AppShell({
                   className="text-[9px] font-mono uppercase tracking-[0.14em] truncate"
                   style={{ color: isHoldingDark ? "#C8A252" : theme.accent }}
                 >
-                  International Holdings
+                  {t.nav.internationalHoldings}
                 </div>
               </div>
             </Link>
@@ -304,8 +311,8 @@ export function AppShell({
               type="button"
               onClick={() => setSidebarOpenPersisted(false)}
               tabIndex={desktopSidebarOpen ? 0 : -1}
-              title="Collapse sidebar"
-              aria-label="Collapse sidebar"
+              title={t.nav.collapseSidebar}
+              aria-label={t.nav.collapseSidebar}
               className={`p-1 rounded-sm active:scale-95 transition-all duration-200 cursor-pointer ${
                 isHoldingDark
                   ? "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
@@ -350,8 +357,8 @@ export function AppShell({
                   type="button"
                   onClick={() => setSidebarOpenPersisted(true)}
                   tabIndex={desktopSidebarOpen ? -1 : 0}
-                  title="Open subsidiary directory"
-                  aria-label="Open subsidiary directory"
+                  title={t.nav.openDirectory}
+                  aria-label={t.nav.openDirectory}
                   className={`p-1.5 border active:scale-95 transition-all duration-200 cursor-pointer shrink-0 ${
                     isHoldingDark
                       ? "bg-[#141820] border-[#262D3B] text-[#F2ECE1] hover:border-[#C8A252]"
@@ -414,8 +421,49 @@ export function AppShell({
               })}
             </nav>
 
-            {/* Right: Account + Mobile Menu */}
+            {/* Right: Language Switcher (EN | ID) + Account + Mobile Menu */}
             <div className="flex items-center justify-end gap-2 min-w-0">
+              <div
+                role="group"
+                aria-label="Language selector"
+                className={`inline-flex items-center border text-[10px] font-mono uppercase shrink-0 ${
+                  isHoldingDark
+                    ? "bg-[#141820] border-[#262D3B]"
+                    : "bg-white"
+                }`}
+                style={isHoldingDark ? undefined : { borderColor: theme.border }}
+              >
+                {(["en", "id"] as const).map((lang) => {
+                  const isActiveLang = locale === lang;
+                  return (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setLocale(lang)}
+                      aria-pressed={isActiveLang}
+                      className={`px-2 py-1.5 transition-colors cursor-pointer ${
+                        isActiveLang
+                          ? isHoldingDark
+                            ? "bg-[#C8A252] text-[#0B0D11] font-semibold"
+                            : "text-white font-semibold"
+                          : isHoldingDark
+                            ? "text-[#9AA4B2] hover:text-[#F2ECE1]"
+                            : "hover:bg-black/5"
+                      }`}
+                      style={
+                        isActiveLang && !isHoldingDark
+                          ? { backgroundColor: theme.ink }
+                          : !isActiveLang && !isHoldingDark
+                            ? { color: theme.muted }
+                            : undefined
+                      }
+                    >
+                      {lang.toUpperCase()}
+                    </button>
+                  );
+                })}
+              </div>
+
               {user ? (
                 <div className="hidden sm:flex items-center gap-1.5 min-w-0">
                   <Link
@@ -442,7 +490,7 @@ export function AppShell({
                     type="button"
                     onClick={handleSignOut}
                     disabled={signingOut}
-                    title="Sign out"
+                    title={t.nav.signOut}
                     className={`p-1.5 border cursor-pointer transition-colors ${
                       isHoldingDark
                         ? "bg-[#141820] border-[#262D3B] text-[#9AA4B2] hover:border-[#C8A252] hover:text-[#F2ECE1]"
@@ -471,14 +519,14 @@ export function AppShell({
                       : { borderColor: theme.ink, color: theme.ink }
                   }
                 >
-                  Sign In
+                  {t.nav.signIn}
                 </Link>
               )}
 
               <button
                 type="button"
                 onClick={() => setMobileOpen((prev) => !prev)}
-                aria-label="Toggle navigation & subsidiaries"
+                aria-label={t.nav.toggleNav}
                 className={`lg:hidden p-2 border ${
                   isHoldingDark
                     ? "bg-[#141820] border-[#262D3B] text-[#F2ECE1]"
@@ -569,9 +617,9 @@ export function AppShell({
                     }`}
                     style={isHoldingDark ? undefined : { borderColor: theme.border }}
                   >
-                    <span style={{ color: theme.muted }}>GROUP CASH</span>
+                    <span style={{ color: theme.muted }}>{t.nav.groupCash}</span>
                     <span className="font-semibold tabular-nums">
-                      {formatUsd(consolidatedCash)}
+                      {fmtUsd(consolidatedCash, 0)}
                     </span>
                   </div>
                 )}
@@ -591,7 +639,7 @@ export function AppShell({
                         className="font-mono uppercase"
                         style={{ color: theme.muted }}
                       >
-                        {user.role} · Account
+                        {user.role} · {t.nav.accountSuffix}
                       </div>
                     </Link>
                     <button
@@ -606,7 +654,7 @@ export function AppShell({
                       }`}
                       style={isHoldingDark ? undefined : { borderColor: theme.border }}
                     >
-                      Sign Out
+                      {t.nav.signOut}
                     </button>
                   </div>
                 ) : (
@@ -620,7 +668,7 @@ export function AppShell({
                       color: isHoldingDark ? "#0B0D11" : "#FFFFFF",
                     }}
                   >
-                    Sign In / Register
+                    {t.nav.signInRegister}
                   </Link>
                 )}
               </div>
@@ -643,8 +691,8 @@ export function AppShell({
           >
             <div className="font-mono">
               {activeMeta
-                ? `${activeMeta.brand_name.toUpperCase()} · PART OF HAWTHORNE & CO. HOLDINGS`
-                : "HAWTHORNE & CO. HOLDINGS · 9 SUBSIDIARIES · 5 SECTORS"}
+                ? `${activeMeta.brand_name.toUpperCase()} · ${t.nav.partOfHolding}`
+                : t.nav.holdingFooterDesc}
             </div>
             <div className="flex flex-wrap items-center gap-3 font-mono">
               {typeof consolidatedCash === "number" && (
@@ -654,9 +702,9 @@ export function AppShell({
                   }`}
                   style={{ borderColor: theme.border, color: theme.ink }}
                 >
-                  <span style={{ color: theme.muted }}>GROUP CASH</span>
+                  <span style={{ color: theme.muted }}>{t.nav.groupCash}</span>
                   <span className="font-semibold">
-                    {formatUsd(consolidatedCash)}
+                    {fmtUsd(consolidatedCash, 0)}
                   </span>
                 </div>
               )}
@@ -677,9 +725,9 @@ export function AppShell({
                   }}
                 />
                 <span>
-                  DAY {String(clock?.current_sim_day ?? 0).padStart(3, "0")} ·{" "}
-                  {clock?.sim_date ?? "2026-01-01"} ·{" "}
-                  {clock?.is_running ? "RUNNING" : "PAUSED"}
+                  {t.nav.dayPrefix} {String(clock?.current_sim_day ?? 0).padStart(3, "0")} ·{" "}
+                  {clock?.sim_date ? fmtDate(clock.sim_date) : "2026-01-01"} ·{" "}
+                  {clock?.is_running ? t.nav.running : t.nav.paused}
                 </span>
               </div>
             </div>

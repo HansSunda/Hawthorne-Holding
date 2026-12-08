@@ -16,6 +16,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { AdvanceDaysControl } from "@/components/AdvanceDaysControl";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type { BrandTheme } from "@/lib/brandThemes";
 import type { BrandOpsExtras } from "@/lib/brandQueries";
 import type {
@@ -137,6 +138,7 @@ export function BrandOpsView({
   extras,
 }: BrandOpsViewProps) {
   const router = useRouter();
+  const { locale, t, fmtDate } = useI18n();
   const [tab, setTab] = useState<OpsTabKey>("transactions");
   const [busy, setBusy] = useState(false);
   const [advancing, setAdvancing] = useState(false);
@@ -452,11 +454,11 @@ export function BrandOpsView({
               className="text-xs font-mono uppercase tracking-[0.14em] mb-1.5"
               style={{ color: theme.muted }}
             >
-              AUTONOMOUS BUSINESS OPERATIONS · {brand.brand_name.toUpperCase()} ·{" "}
-              {clock?.sim_date ?? "2026-03-02"}
+              {t.ops.brandEyebrow} · {brand.brand_name.toUpperCase()} ·{" "}
+              {clock?.sim_date ? fmtDate(clock.sim_date) : "2026-03-02"}
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl tracking-tight">
-              Simulation Engine &amp; Operational Ledger
+              {t.ops.brandTitle}
             </h1>
           </div>
 
@@ -474,11 +476,11 @@ export function BrandOpsView({
             >
               {isAutoRunning ? (
                 <>
-                  <Pause className="w-3.5 h-3.5" /> PAUSE
+                  <Pause className="w-3.5 h-3.5" /> {t.common.paused}
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5" /> START AUTO
+                  <Play className="w-3.5 h-3.5" /> {t.ops.enableAll.split(" ")[0]}
                 </>
               )}
             </button>
@@ -526,7 +528,7 @@ export function BrandOpsView({
                   title="Reset Holding dataset back to Day 0 (Admin only)"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  RESET
+                  {t.common.reset}
                 </button>
               </div>
             )}
@@ -556,10 +558,7 @@ export function BrandOpsView({
             <div className="flex items-center gap-2">
               <Lock className="w-4 h-4" style={{ color: theme.accent }} />
               <span>
-                Read-only viewer mode. Sign in with{" "}
-                <strong className="font-mono">manager</strong> or{" "}
-                <strong className="font-mono">admin</strong> role to step the
-                simulation engine.
+                {t.common.readOnlyRole}
               </span>
             </div>
             <Link
@@ -568,7 +567,7 @@ export function BrandOpsView({
               style={{ backgroundColor: theme.ink }}
             >
               <LogIn className="w-3.5 h-3.5" />
-              Sign In
+              {t.nav.signIn}
             </Link>
           </div>
         )}

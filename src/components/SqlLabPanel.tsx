@@ -13,6 +13,7 @@ import {
   Search,
 } from "lucide-react";
 import type { SqlExecutionResult, SqlTableMeta } from "@/lib/types";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 
 interface SqlLabPanelProps {
   initialTables: SqlTableMeta[];
@@ -61,6 +62,7 @@ export function SqlLabPanel({
   brandTitle,
   dark = false,
 }: SqlLabPanelProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState(defaultQuery);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function SqlLabPanel({
 
   async function executeQuery(sqlToRun: string) {
     if (!sqlToRun.trim()) {
-      setError("Enter a SELECT or WITH query first.");
+      setError(t.sqlLab.emptyQueryErr);
       return;
     }
     setRunning(true);
@@ -174,8 +176,7 @@ export function SqlLabPanel({
             {brandTitle ? `${brandTitle} — SQL Lab` : "SQL Lab"}
           </h1>
           <p className={`text-sm ${dark ? "text-[#9AA4B2]" : "text-[#5C4B3E]"}`}>
-            Live PostgreSQL query box &amp; database explorer for Star Schema
-            views and operational tables.
+            {t.sqlLab.readOnlyHint}
           </p>
         </div>
         <div
@@ -208,7 +209,7 @@ export function SqlLabPanel({
                 dark ? "text-[#C8A252]" : "text-[#B45F24]"
               }`}
             />
-            <span>TABLES &amp; VIEWS ({initialTables.length})</span>
+            <span>{t.sqlLab.schemaTitle} ({initialTables.length})</span>
           </div>
 
           <div className="relative">
@@ -221,7 +222,7 @@ export function SqlLabPanel({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter tables or columns..."
+              placeholder={t.sqlLab.searchPlaceholder}
               className={`w-full pl-8 pr-2.5 py-1.5 border text-xs font-mono focus:outline-none ${
                 dark
                   ? "border-[#262D3B] bg-[#191F29] text-[#F2ECE1] placeholder:text-[#6E7887] focus:border-[#C8A252]"
@@ -233,9 +234,9 @@ export function SqlLabPanel({
           <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
             {(
               [
-                ["all", `All (${initialTables.length})`],
-                ["VIEW", `Views (${viewsCount})`],
-                ["BASE TABLE", `Tables (${tablesCount})`],
+                ["all", `${t.sqlLab.filterAll} (${initialTables.length})`],
+                ["VIEW", `${t.sqlLab.filterViews} (${viewsCount})`],
+                ["BASE TABLE", `${t.sqlLab.filterTables} (${tablesCount})`],
               ] as const
             ).map(([k, lbl]) => (
               <button
@@ -322,7 +323,7 @@ export function SqlLabPanel({
                       }`}
                     >
                       <Eye className="w-3 h-3" />
-                      Preview
+                      {t.sqlLab.previewLabel}
                     </button>
                   </div>
 
@@ -393,7 +394,7 @@ export function SqlLabPanel({
                   }`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Clear
+                  {t.sqlLab.clear}
                 </button>
                 <button
                   type="button"
@@ -406,7 +407,7 @@ export function SqlLabPanel({
                   }`}
                 >
                   <Play className="w-3.5 h-3.5" />
-                  {running ? "Running..." : "Run Query"}
+                  {running ? t.sqlLab.running : t.sqlLab.runQuery}
                 </button>
               </div>
             </div>
@@ -460,12 +461,10 @@ export function SqlLabPanel({
             >
               <span>
                 {result
-                  ? `${result.row_count} row${
-                      result.row_count === 1 ? "" : "s"
-                    }${result.truncated ? " (capped at 200)" : ""} · ${
+                  ? `${result.row_count} ${t.sqlLab.rowsLabel}${result.truncated ? " (max 200)" : ""} · ${
                       result.duration_ms
-                    } ms`
-                  : "Run a query or click Preview on any table/view to inspect rows"}
+                    } ${t.sqlLab.msLabel}`
+                  : t.sqlLab.readOnlyHint}
               </span>
               <button
                 type="button"
@@ -478,7 +477,7 @@ export function SqlLabPanel({
                 }`}
               >
                 <Download className="w-3.5 h-3.5" />
-                Export CSV
+                {t.sqlLab.exportResults}
               </button>
             </div>
 

@@ -16,6 +16,7 @@ import {
   Tag,
   Users,
 } from "lucide-react";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type { BrandTheme } from "@/lib/brandThemes";
 import type {
   AuthUser,
@@ -175,7 +176,54 @@ export function BrandDecisionsView({
   extras,
 }: BrandDecisionsViewProps) {
   const router = useRouter();
+  const { locale, t, fmtUsd: localeUsd, fmtDate } = useI18n();
   const copy = SECTOR_COPY[brand.sector] ?? SECTOR_COPY.coffee;
+  const localizedSubtitle =
+    brand.sector === "coffee"
+      ? t.decisions.brandSubtitleCoffee
+      : brand.sector === "restaurant"
+        ? t.decisions.brandSubtitleRestaurant
+        : brand.sector === "clothing"
+          ? t.decisions.brandSubtitleClothing
+          : brand.sector === "logistics"
+            ? t.decisions.brandSubtitleLogistics
+            : t.decisions.brandSubtitleBanking;
+  const tabLabelFor = (tab: ControlTab): string => {
+    if (locale !== "id") return copy.tabs[tab];
+    const idMap: Record<SectorType, Record<ControlTab, string>> = {
+      coffee: {
+        pricing: "HARGA & MENU",
+        inventory: "STOK & PEMASOK",
+        marketing: "PEMASARAN & ANGGARAN",
+        operations: "STAF & JAM BUKA",
+      },
+      restaurant: {
+        pricing: "HARGA & MENU",
+        inventory: "DAPUR & PEMASOK",
+        marketing: "PEMASARAN & ANGGARAN",
+        operations: "OPERASIONAL DAPUR",
+      },
+      clothing: {
+        pricing: "HARGA & KATALOG",
+        inventory: "UKURAN & STOK",
+        marketing: "MARKDOWN & PROMO",
+        operations: "BUTIK & OVERHEAD",
+      },
+      logistics: {
+        pricing: "TARIF & TIER LAYANAN",
+        inventory: "HUB & KAPASITAS",
+        marketing: "KONTRAK & PROMO",
+        operations: "ARMADA & OVERHEAD",
+      },
+      banking: {
+        pricing: "PRODUK & TARIF FEE",
+        inventory: "RISIKO & TREASURY",
+        marketing: "AKUISISI & PENAWARAN",
+        operations: "CABANG & OPS RISIKO",
+      },
+    };
+    return idMap[brand.sector][tab];
+  };
   const canManage = user?.role === "manager" || user?.role === "admin";
   const isFnb = brand.sector === "coffee" || brand.sector === "restaurant";
   const isClothing = brand.sector === "clothing";
@@ -359,14 +407,14 @@ export function BrandDecisionsView({
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="space-y-1.5">
               <div className="text-[11px] font-mono uppercase tracking-[0.14em]" style={{ color: theme.muted }}>
-                MANAGEMENT EXPERIMENTATION LAB · {brand.brand_name.toUpperCase()} ·{" "}
-                {clock?.sim_date ?? `DAY ${clock?.current_sim_day ?? 0}`}
+                {t.decisions.eyebrow} · {brand.brand_name.toUpperCase()} ·{" "}
+                {clock?.sim_date ? fmtDate(clock.sim_date) : `${t.nav.dayPrefix} ${clock?.current_sim_day ?? 0}`}
               </div>
               <h1 className="text-3xl font-serif tracking-tight" style={{ color: theme.ink }}>
-                Management Decisions & Causal Impact
+                {t.decisions.title}
               </h1>
               <p className="text-sm max-w-3xl leading-relaxed" style={{ color: theme.muted }}>
-                {copy.subtitle}
+                {localizedSubtitle}
               </p>
             </div>
 
@@ -383,7 +431,7 @@ export function BrandDecisionsView({
                 }}
               >
                 <FastForward className="w-3.5 h-3.5" />
-                +1 DAY
+                {t.decisions.plus1Day}
               </button>
               <button
                 type="button"
@@ -392,7 +440,7 @@ export function BrandDecisionsView({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
                 style={{ background: theme.ink }}
               >
-                +7 DAYS (MEASURE IMPACT)
+                {t.decisions.plus7Days}
               </button>
               <Link
                 href={`/brands/${brand.slug}/analytics`}
@@ -403,7 +451,7 @@ export function BrandDecisionsView({
                   color: theme.muted,
                 }}
               >
-                ANALYTICS →
+                {t.decisions.analyticsLink}
               </Link>
             </div>
           </div>
@@ -423,9 +471,7 @@ export function BrandDecisionsView({
           >
             <ShieldAlert className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
             <span>
-              Signed in as <strong>{user?.role ?? "Guest"}</strong>. Sign in as a{" "}
-              <strong style={{ color: theme.ink }}>Manager</strong> or{" "}
-              <strong style={{ color: theme.ink }}>Admin</strong> to apply catalog, pricing, inventory, or staffing changes.
+              {t.common.signedInAs} <strong>{user?.role ?? t.common.guest}</strong>. {t.decisions.readOnlyHint}
             </span>
           </div>
         )}
@@ -453,7 +499,7 @@ export function BrandDecisionsView({
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4" style={{ color: theme.accent }} />
               <h2 className="text-lg font-serif tracking-tight" style={{ color: theme.ink }}>
-                Executive Controls
+                {t.decisions.executiveControls}
               </h2>
             </div>
 
@@ -472,7 +518,7 @@ export function BrandDecisionsView({
                       color: active ? "#FFFFFF" : theme.muted,
                     }}
                   >
-                    {copy.tabs[tab]}
+                    {tabLabelFor(tab)}
                   </button>
                 );
               })}
@@ -487,7 +533,7 @@ export function BrandDecisionsView({
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: theme.border }}>
                 <h3 className="text-lg font-serif" style={{ color: theme.ink }}>
-                  Adjust Price & Item Status
+                  {t.decisions.adjustPriceTitle}
                 </h3>
                 <span className="text-[11px] font-mono uppercase tracking-wider" style={{ color: theme.muted }}>
                   {extras.products.length} {copy.itemsPlural}
@@ -591,7 +637,7 @@ export function BrandDecisionsView({
                   className="px-4 py-2.5 rounded-sm text-[11px] font-mono uppercase tracking-wider text-white transition disabled:opacity-50"
                   style={{ background: theme.ink }}
                 >
-                  {saving ? "SAVING..." : "APPLY PRICE CHANGE"}
+                  {saving ? t.common.saving : t.decisions.applyPriceBtn}
                 </button>
 
                 {selectedProduct && (
@@ -615,7 +661,7 @@ export function BrandDecisionsView({
                         : "border-emerald-300 text-emerald-800 hover:bg-emerald-50"
                     }`}
                   >
-                    {selectedProduct.is_active ? "DISCONTINUE ITEM" : "REACTIVATE ITEM"}
+                    {selectedProduct.is_active ? t.decisions.discontinueBtn : t.decisions.reactivateBtn}
                   </button>
                 )}
               </div>
@@ -625,7 +671,7 @@ export function BrandDecisionsView({
             <div className="space-y-4">
               <h3 className="text-lg font-serif flex items-center gap-2 border-b pb-2" style={{ color: theme.ink, borderColor: theme.border }}>
                 <Plus className="w-4 h-4" style={{ color: theme.accent }} />
-                Introduce New {copy.itemNoun}
+                {t.decisions.introduceItemTitle}
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1922,11 +1968,11 @@ export function BrandDecisionsView({
               <div className="flex items-center gap-2">
                 <GitCompare className="w-4 h-4" style={{ color: theme.accent }} />
                 <h2 className="text-lg font-serif tracking-tight" style={{ color: theme.ink }}>
-                  Decision Audit Log & 7-Day Before / After Impact
+                  {t.decisions.auditLogHeading}
                 </h2>
               </div>
               <p className="text-xs mt-0.5" style={{ color: theme.muted }}>
-                Comparing up to 7 days prior vs. up to 7 days after intervention across volume, revenue, waste/loss, and net profit.
+                {t.decisions.auditLogSubtitle}
               </p>
             </div>
 
@@ -1937,7 +1983,7 @@ export function BrandDecisionsView({
                 onChange={(e) => setShowPeers(e.target.checked)}
                 className="rounded-sm"
               />
-              Show sector peers ({brand.sector})
+              {t.decisions.showPeers} ({t.sectors.short[brand.sector]})
             </label>
           </div>
 
@@ -1947,10 +1993,10 @@ export function BrandDecisionsView({
               style={{ borderColor: theme.border, background: theme.surfaceMuted, color: theme.muted }}
             >
               <span>
-                <strong style={{ color: theme.ink }}>Observed Change vs. Causal Attribution:</strong> 7-day pre/post deltas reflect observed simulation averages and may also be influenced by weather, payday timing, seasonal drops, or overlapping peer interventions.
+                <strong style={{ color: theme.ink }}>{t.decisions.attributionNoteTitle}</strong> {t.decisions.attributionNoteBody}
               </span>
               <span className="font-mono uppercase text-[10px]" style={{ color: theme.accent }}>
-                7D BEFORE vs. 7D AFTER
+                7D {t.decisions.beforeLabel.toUpperCase()} vs. 7D {t.decisions.afterLabel.toUpperCase()}
               </span>
             </div>
 
@@ -1959,7 +2005,7 @@ export function BrandDecisionsView({
             className="rounded-sm border border-dashed p-6 text-center text-xs font-mono"
             style={{ borderColor: theme.border, color: theme.muted }}
           >
-            No logged decisions for {brand.brand_name} yet. Adjust Executive Controls above or toggle sector peers.
+            {t.decisions.emptyDecisions}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -1969,36 +2015,36 @@ export function BrandDecisionsView({
                   className="border-b font-mono text-[10px] uppercase tracking-wider"
                   style={{ borderColor: theme.border, color: theme.muted }}
                 >
-                  <th className="py-2.5 pr-4">Day</th>
-                  <th className="py-2.5 pr-4">Decision & Rationale</th>
-                  <th className="py-2.5 pr-4">Window</th>
+                  <th className="py-2.5 pr-4">{t.decisions.colDay}</th>
+                  <th className="py-2.5 pr-4">{t.decisions.colDecisionRationale}</th>
+                  <th className="py-2.5 pr-4">{t.decisions.colWindow}</th>
                   {isBanking ? (
                     <>
-                      <th className="py-2.5 pr-4 text-right">Tx/Day</th>
-                      <th className="py-2.5 pr-4 text-right">NII/Day</th>
-                      <th className="py-2.5 pr-4 text-right">Fee Inc/Day</th>
-                      <th className="py-2.5 pr-4 text-right">Provisions/Day</th>
-                      <th className="py-2.5 pr-4 text-right">NPL %</th>
-                      <th className="py-2.5 text-right">Net Profit/Day</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colTxDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colNiiDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colFeeIncDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colProvDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colNplPct}</th>
+                      <th className="py-2.5 text-right">{t.decisions.colNetProfitDay}</th>
                     </>
                   ) : isLogistics ? (
                     <>
-                      <th className="py-2.5 pr-4 text-right">Shipments/Day</th>
-                      <th className="py-2.5 pr-4 text-right">Rev/Day</th>
-                      <th className="py-2.5 pr-4 text-right">On-Time SLA</th>
-                      <th className="py-2.5 pr-4 text-right">Fleet Util</th>
-                      <th className="py-2.5 pr-4 text-right">Delivery Cost</th>
-                      <th className="py-2.5 text-right">Net Profit/Day</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colShipmentsDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colRevDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colOnTimeSla}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colFleetUtil}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colDeliveryCost}</th>
+                      <th className="py-2.5 text-right">{t.decisions.colNetProfitDay}</th>
                     </>
                   ) : (
                     <>
-                      <th className="py-2.5 pr-4 text-right">Orders/Day</th>
-                      <th className="py-2.5 pr-4 text-right">AOV</th>
-                      <th className="py-2.5 pr-4 text-right">Rev/Day</th>
-                      <th className="py-2.5 pr-4 text-right">Waste/Ret/Day</th>
-                      <th className="py-2.5 pr-4 text-right">Gross Profit/Day</th>
-                      <th className="py-2.5 pr-4 text-right">Net Profit/Day</th>
-                      <th className="py-2.5 text-left">Peer Spillover</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colOrdersDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colAov}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colRevDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colWasteRetDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colGrossProfitDay}</th>
+                      <th className="py-2.5 pr-4 text-right">{t.decisions.colNetProfitDay}</th>
+                      <th className="py-2.5 text-left">{t.decisions.colPeerSpillover}</th>
                     </>
                   )}
                 </tr>

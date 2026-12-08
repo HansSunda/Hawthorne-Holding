@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Newsreader, DM_Sans, JetBrains_Mono } from "next/font/google";
+import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
+import { getServerLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 const newsreader = Newsreader({
@@ -31,18 +33,20 @@ export const metadata: Metadata = {
     "Consolidated multi-sector holding command center spanning specialty coffee, dining, apparel, logistics, and commercial banking on Neon Postgres.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialLocale = await getServerLocale();
+
   return (
     <html
-      lang="en"
+      lang={initialLocale}
       className={`${newsreader.variable} ${dmSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#F7F4EE] text-[#1C1714] font-sans selection:bg-[#B45F24]/15 selection:text-[#1C1714]">
-        {children}
+        <LanguageProvider initialLocale={initialLocale}>{children}</LanguageProvider>
       </body>
     </html>
   );

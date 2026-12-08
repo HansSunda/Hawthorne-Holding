@@ -3,17 +3,11 @@ import { getCurrentUser } from "@/lib/auth";
 import { checkDatabaseHealth, getSql } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
 import { BrandLogo } from "@/components/BrandLogo";
+import { formatCurrency, formatNumber, formatPercent } from "@/lib/i18n/formatters";
+import { getDictionary, getServerLocale } from "@/lib/i18n/server";
 import type { BusinessSummary, HoldingClock, SectorType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-
-function formatUsd(val: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(val);
-}
 
 const SECTOR_ORDER: SectorType[] = [
   "coffee",
@@ -39,10 +33,13 @@ interface BrandCumPerf {
 }
 
 export default async function HomePage() {
-  const [user, health] = await Promise.all([
+  const [user, health, locale] = await Promise.all([
     getCurrentUser(),
     checkDatabaseHealth(),
+    getServerLocale(),
   ]);
+  const t = getDictionary(locale);
+  const formatUsd = (val: number) => formatCurrency(val, locale, 0);
   const sql = getSql();
 
   const [
@@ -164,11 +161,11 @@ export default async function HomePage() {
         <section className="border border-[#262D3B] bg-[#141820] p-6 sm:p-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs font-mono uppercase tracking-[0.14em] text-[#C8A252]">
-              Consolidated Multi-Sector Holding Command Center
+              {t.home.eyebrow}
             </div>
             <div className="inline-flex items-center gap-2 px-2.5 py-1 border border-[#262D3B] bg-[#191F29] text-xs font-mono text-[#F2ECE1]">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              RECONCILED · DRIFT {holdingPerf.max_abs_drift.toFixed(4)} · ELIM VAR{" "}
+              {t.home.reconciledLabel.toUpperCase()} · {t.home.driftLabel.toUpperCase()} {holdingPerf.max_abs_drift.toFixed(4)} · ELIM VAR{" "}
               {holdingPerf.max_elim_variance.toFixed(4)}
             </div>
           </div>
@@ -178,14 +175,11 @@ export default async function HomePage() {
               <div className="flex items-center gap-3.5">
                 <BrandLogo slug="holding" size={42} className="shrink-0" />
                 <h1 className="font-serif text-3xl sm:text-4xl tracking-tight text-[#F2ECE1]">
-                  Hawthorne &amp; Co. Holdings
+                  {t.home.title}
                 </h1>
               </div>
               <p className="text-sm sm:text-base text-[#9AA4B2] max-w-3xl leading-relaxed">
-                All 9 subsidiaries live across 5 sectors ({customerCount} shared
-                customers), inter-company dispatch via Cairn Courier Co. (
-                {latestFleet.on_time_rate_pct.toFixed(1)}% latest SLA), and
-                merchant/SME banking via Sterling &amp; Vale Bank.
+                {t.home.subtitle} ({formatNumber(customerCount, locale)} {t.home.sharedCustomers.toLowerCase()} · {formatPercent(latestFleet.on_time_rate_pct, locale, 1)} SLA)
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -193,19 +187,19 @@ export default async function HomePage() {
                 href="/live-floor"
                 className="px-4 py-2 border border-[#C8A252]/60 text-[#E5C57B] bg-[#C8A252]/10 text-xs font-mono uppercase tracking-wider hover:bg-[#C8A252] hover:text-[#0B0D11] transition-colors"
               >
-                Live Floor (9 Twins)
+                {t.home.openLiveFloor}
               </Link>
               <Link
                 href="/ops"
                 className="px-4 py-2 bg-[#C8A252] text-[#0B0D11] font-semibold text-xs font-mono uppercase tracking-wider hover:bg-[#D8B464] transition-colors"
               >
-                Operations &amp; Sim
+                {t.home.openOperations}
               </Link>
               <Link
                 href="/sql-lab"
                 className="px-4 py-2 border border-[#3A4354] bg-[#191F29] text-[#F2ECE1] text-xs font-mono uppercase tracking-wider hover:border-[#C8A252] transition-colors"
               >
-                SQL Lab
+                {t.nav.sqlLab}
               </Link>
             </div>
           </div>
@@ -214,20 +208,20 @@ export default async function HomePage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
             <div className="border border-[#262D3B] bg-[#191F29] p-4">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#9AA4B2]">
-                Consolidated Net Revenue
+                {t.home.consolidatedRev}
               </div>
               <div className="mt-1 font-serif text-2xl font-medium tabular-nums text-[#F2ECE1]">
                 {formatUsd(holdingPerf.cum_net_revenue)}
               </div>
               <div className="mt-1 text-[11px] font-mono text-[#9AA4B2]">
-                Standalone {formatUsd(holdingPerf.cum_standalone_rev)} −{" "}
-                {formatUsd(holdingPerf.cum_elim_rev)} IC elim.
+                {formatUsd(holdingPerf.cum_standalone_rev)} −{" "}
+                {formatUsd(holdingPerf.cum_elim_rev)} {t.home.intercompanyElim.toLowerCase()}
               </div>
             </div>
 
             <div className="border border-[#262D3B] bg-[#191F29] p-4">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#9AA4B2]">
-                Consolidated Net Profit
+                {t.home.consolidatedNetProfit}
               </div>
               <div
                 className={`mt-1 font-serif text-2xl font-medium tabular-nums ${
@@ -239,31 +233,31 @@ export default async function HomePage() {
                 {formatUsd(holdingPerf.cum_net_profit)}
               </div>
               <div className="mt-1 text-[11px] font-mono text-[#9AA4B2]">
-                Day {clock?.current_sim_day ?? 0} cash: {formatUsd(consolidatedCash)}
+                {t.common.day} {clock?.current_sim_day ?? 0} {t.home.cash.toLowerCase()}: {formatUsd(consolidatedCash)}
               </div>
             </div>
 
             <div className="border border-[#262D3B] bg-[#191F29] p-4">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#9AA4B2]">
-                Cairn Courier On-Time SLA
+                {t.home.courierSla}
               </div>
               <div className="mt-1 font-serif text-2xl font-medium tabular-nums text-[#F2ECE1]">
-                {latestFleet.on_time_rate_pct.toFixed(1)}%
+                {formatPercent(latestFleet.on_time_rate_pct, locale, 1)}
               </div>
               <div className="mt-1 text-[11px] font-mono text-[#9AA4B2]">
-                Latest day: {latestFleet.total_dispatched} parcels dispatched
+                {formatNumber(latestFleet.total_dispatched, locale)} {t.common.shipments}
               </div>
             </div>
 
             <div className="border border-[#262D3B] bg-[#191F29] p-4">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#9AA4B2]">
-                Sterling &amp; Vale Bank
+                {t.home.bankHealth}
               </div>
               <div className="mt-1 font-serif text-2xl font-medium tabular-nums text-[#F2ECE1]">
-                NIM {bankRatio.nim_pct.toFixed(2)}%
+                NIM {formatPercent(bankRatio.nim_pct, locale, 2)}
               </div>
               <div className="mt-1 text-[11px] font-mono text-[#9AA4B2]">
-                LDR {bankRatio.ldr_pct.toFixed(1)}% · NPL {bankRatio.npl_ratio_pct.toFixed(2)}%
+                LDR {formatPercent(bankRatio.ldr_pct, locale, 1)} · NPL {formatPercent(bankRatio.npl_ratio_pct, locale, 2)}
               </div>
             </div>
           </div>
@@ -278,7 +272,7 @@ export default async function HomePage() {
               <div key={sector} className="space-y-3">
                 <div className="flex items-baseline justify-between border-b border-[#262D3B] pb-2">
                   <h2 className="font-serif text-xl tracking-tight text-[#F2ECE1]">
-                    {SECTOR_LABELS[sector]}
+                    {t.sectors.full[sector] ?? SECTOR_LABELS[sector]}
                   </h2>
                   <span className="text-xs font-mono uppercase tracking-wider text-[#9AA4B2]">
                     {sectorBrands.length}{" "}
@@ -336,19 +330,19 @@ export default async function HomePage() {
                           )}
                           <div className="flex items-center justify-between text-[#9AA4B2]">
                             <span>
-                              CASH{" "}
+                              {t.home.cash.toUpperCase()}{" "}
                               <strong className="text-[#F2ECE1]">
                                 {formatUsd(brand.cash_balance)}
                               </strong>
                             </span>
                             <span>
                               {perf
-                                ? `${perf.total_orders} ${
+                                ? `${formatNumber(perf.total_orders, locale)} ${
                                     brand.sector === "logistics"
-                                      ? "SHIPMENTS"
+                                      ? t.common.shipments.toUpperCase()
                                       : brand.sector === "banking"
-                                      ? "LEDGER TX"
-                                      : "ORDERS"
+                                      ? t.common.ledgerTx.toUpperCase()
+                                      : t.common.orders.toUpperCase()
                                   }`
                                 : `LINE ${formatUsd(brand.credit_limit)}`}
                             </span>

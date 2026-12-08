@@ -8,6 +8,7 @@ import {
   SectorDigitalTwin,
   type ManualOrderVisual,
 } from "@/components/SectorDigitalTwin";
+import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type { BrandTheme } from "@/lib/brandThemes";
 import type { LiveEventRow, StockHealthItem } from "@/lib/brandQueries";
 import type { AuthUser, BusinessSummary, DailyPnlRow, HoldingClock } from "@/lib/types";
@@ -69,6 +70,7 @@ export function BrandStorefrontView({
   activePatronsCount,
 }: BrandStorefrontViewProps) {
   const router = useRouter();
+  const { locale, t, fmtUsd: localeUsd, fmtNum: localeNum, fmtDate } = useI18n();
   const [catFilter, setCatFilter] = useState<string>("all");
   const [cart, setCart] = useState<Record<number, number>>({});
   const [variantCart, setVariantCart] = useState<Record<number, number>>({});
@@ -219,7 +221,7 @@ export function BrandStorefrontView({
               >
                 <span>{theme.eyebrow}</span>
                 <span>·</span>
-                <span>{clock?.sim_date ?? "2026-03-02"}</span>
+                <span>{clock?.sim_date ? fmtDate(clock.sim_date) : "2026-03-02"}</span>
                 <span>·</span>
                 <span
                   className={
@@ -228,7 +230,7 @@ export function BrandStorefrontView({
                       : "text-[#B5382A] font-semibold"
                   }
                 >
-                  {isReconciled ? "Reconciled ✓" : "Audit Pending"}
+                  {isReconciled ? `${t.home.reconciledLabel} ✓` : t.common.status}
                 </span>
               </div>
               <h1 className="font-serif text-3xl sm:text-4xl tracking-tight leading-[1.1]">
@@ -251,10 +253,10 @@ export function BrandStorefrontView({
                   className="text-[11px] font-mono uppercase tracking-wider"
                   style={{ color: theme.muted }}
                 >
-                  Latest Day Rev
+                  {locale === "id" ? "Pend. Hari Terakhir" : "Latest Day Rev"}
                 </div>
                 <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
-                  {fmtUsd(latestDayPnl?.net_revenue ?? 0)}
+                  {localeUsd(latestDayPnl?.net_revenue ?? 0)}
                 </div>
               </div>
               <div>
@@ -263,10 +265,10 @@ export function BrandStorefrontView({
                   style={{ color: theme.muted }}
                 >
                   {brand.sector === "clothing"
-                    ? "Size SKUs"
+                    ? (locale === "id" ? "SKU Ukuran" : "Size SKUs")
                     : isCommerce
-                    ? "Menu In Stock"
-                    : "Tracked Metrics"}
+                    ? (locale === "id" ? "Menu Tersedia" : "Menu In Stock")
+                    : (locale === "id" ? "Metrik Terpantau" : "Tracked Metrics")}
                 </div>
                 <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
                   {brand.sector === "clothing"
@@ -281,10 +283,10 @@ export function BrandStorefrontView({
                   className="text-[11px] font-mono uppercase tracking-wider"
                   style={{ color: theme.muted }}
                 >
-                  Day Volume
+                  {t.home.ordersOrVolume}
                 </div>
                 <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
-                  {latestDayPnl?.orders_count ?? 0}
+                  {localeNum(latestDayPnl?.orders_count ?? 0)}
                 </div>
               </div>
               <div>
@@ -293,10 +295,10 @@ export function BrandStorefrontView({
                   style={{ color: theme.muted }}
                 >
                   {brand.sector === "logistics"
-                    ? "Active Drivers"
+                    ? (locale === "id" ? "Pengemudi Aktif" : "Active Drivers")
                     : brand.sector === "banking"
-                    ? "Loan Cohorts"
-                    : "Active Patrons"}
+                    ? (locale === "id" ? "Kohort Kredit" : "Loan Cohorts")
+                    : t.home.sharedCustomers}
                 </div>
                 <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
                   {activePatronsCount}
@@ -607,7 +609,7 @@ export function BrandStorefrontView({
                   className="w-full py-2.5 text-white font-mono uppercase tracking-wider disabled:opacity-40 cursor-pointer"
                   style={{ backgroundColor: theme.ink }}
                 >
-                  {submitting ? "Posting Order..." : "Submit Counter Order"}
+                  {submitting ? t.common.saving : t.storefront.checkoutBtn}
                 </button>
               </form>
             </aside>
@@ -617,16 +619,14 @@ export function BrandStorefrontView({
           <div className="border bg-white p-6 space-y-4" style={{ borderColor: theme.border }}>
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-2xl">
-                {brand.sector === "logistics"
-                  ? "Recent Fleet Dispatch Log (Internal Inter-Company & 3PL)"
-                  : "Recent Treasury, MDR Acquiring & SME Loan Activity"}
+                {t.storefront.recentActivity}
               </h2>
               <Link
                 href={`/brands/${brand.slug}/ops`}
                 className="text-xs font-mono uppercase underline"
                 style={{ color: theme.accent }}
               >
-                Inspect Full Ledger →
+                {t.nav.operations} →
               </Link>
             </div>
             <div className="overflow-x-auto">
