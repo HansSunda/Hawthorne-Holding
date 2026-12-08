@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ArrowUpRight,
   Info,
+  PieChart,
 } from "lucide-react";
 import type { BrandTheme } from "@/lib/brandThemes";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
@@ -145,6 +146,34 @@ export function PropertiesPortfolioView({
   const latestPnl = pnlHistory.length > 0 ? pnlHistory[pnlHistory.length - 1] : null;
   const total60dRev = pnlHistory.reduce((s, r) => s + r.net_revenue, 0);
   const total60dProfit = pnlHistory.reduce((s, r) => s + r.net_profit, 0);
+
+  const visualStats = useMemo(() => {
+    const active = properties.filter((p) => p.status !== "inactive");
+    const maxBook = Math.max(1, ...active.map((p) => p.current_book_value));
+    const commBook = active
+      .filter((p) => p.division === "commercial")
+      .reduce((s, p) => s + p.current_book_value, 0);
+    const resBook = active
+      .filter((p) => p.division === "residential")
+      .reduce((s, p) => s + p.current_book_value, 0);
+    const devCip = balanceSheet?.cip_development_inventory ?? projects.reduce((s, dp) => s + dp.cip_inventory_balance, 0);
+    const totalMix = Math.max(1, commBook + resBook + devCip);
+
+    const bookNav = balanceSheet?.total_equity ?? 0;
+    const debt = balanceSheet?.total_debt ?? financing.filter((f) => f.status === "active").reduce((s, f) => s + f.outstanding_balance, 0);
+    const otherLiab = balanceSheet ? Math.max(0, balanceSheet.total_liabilities - debt) : 0;
+    const capTotal = Math.max(1, bookNav + debt + otherLiab);
+    const debtToAssetsPct = balanceSheet && balanceSheet.total_assets > 0 ? (100 * debt) / balanceSheet.total_assets : 0;
+    const ltvPct = totals.marketValue > 0 ? (100 * debt) / totals.marketValue : 0;
+
+    const slices = [
+      { label: isId ? "Komersial" : "Commercial", value: commBook, color: "#263B35", pct: (100 * commBook) / totalMix },
+      { label: isId ? "Hunian" : "Residential", value: resBook, color: "#B08D57", pct: (100 * resBook) / totalMix },
+      { label: isId ? "Proyek CIP" : "Development CIP", value: devCip, color: "#A6A99B", pct: (100 * devCip) / totalMix },
+    ];
+
+    return { active, maxBook, commBook, resBook, devCip, totalMix, bookNav, debt, otherLiab, capTotal, debtToAssetsPct, ltvPct, slices };
+  }, [properties, balanceSheet, projects, financing, totals.marketValue, isId]);
 
   function toggleSort(key: SortKey) {
     if (sortBy === key) {
@@ -319,6 +348,206 @@ export function PropertiesPortfolioView({
               : "Estimated Market Values are simulated non-cash appraisal assumptions and are never booked as realized cash or accounting revenue. All financial statements carry properties at historical cost less accumulated depreciation."}
           </div>
         </div>
+
+        {/* Visual Portfolio Overview: Architectural Skyline & Capital Allocation */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* Architectural Property Skyline & Live Occupancy */}
+          <div className="lg:col-span-7 bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-serif text-lg">
+                  {isId ? "Elevasi Portofolio & Okupansi Aset" : "Architectural Portfolio Elevation & Live Occupancy"}
+                </h2>
+                <p className="text-[11px]" style={{ color: theme.muted }}>
+                  {isId
+                    ? "Tinggi menara proporsional dengan nilai buku; lantai terisi diwarnai sesuai occupancy_rate_pct aktual."
+                    : "Tower heights reflect current_book_value; lit floor windows scale strictly with actual unit occupancy_rate_pct."}
+                </p>
+              </div>
+              <div className="flex items-center gap-3 text-[10px] font-mono">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: "#263B35" }} />
+                  {isId ? "Terisi" : "Leased"}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: "#D5CBB9" }} />
+                  {isId ? "Kosong" : "Vacant"}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: "#B08D57" }} />
+                  {isId ? "Mahkota Aset" : "Asset Crown"}
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <svg viewBox="0 0 680 210" className="w-full h-52 min-w-[460px]">
+                <line x1="20" y1="168" x2="660" y2="168" stroke="#D3D8D3" strokeWidth="1.5" />
+                {visualStats.active.map((p, idx) => {
+                  const count = Math.max(1, visualStats.active.length);
+                  const slotW = 620 / count;
+                  const bldgW = Math.min(76, Math.max(44, slotW * 0.62));
+                  const bx = 30 + idx * slotW + (slotW - bldgW) / 2;
+                  const bldgH = Math.round(62 + (p.current_book_value / visualStats.maxBook) * 82);
+                  const by = 168 - bldgH;
+                  const rows = 5;
+                  const cols = 3;
+                  const totalWin = rows * cols;
+                  const litCount = Math.round((p.occupancy_rate_pct / 100) * totalWin);
+                  return (
+                    <g key={p.property_id}>
+                      <a href={`/brands/${brand.slug}/properties/${p.property_id}`}>
+                        <rect
+                          x={bx}
+                          y={by}
+                          width={bldgW}
+                          height={bldgH}
+                          fill="#F4F5F3"
+                          stroke="#263B35"
+                          strokeWidth="1.2"
+                          rx="2"
+                        >
+                          <title>{`${p.property_name} (${p.property_code}): ${fmtPct(p.occupancy_rate_pct, 1)} occupied · Book ${fmtUsd(p.current_book_value, 0)}`}</title>
+                        </rect>
+                        <rect x={bx + 6} y={by - 5} width={bldgW - 12} height={5} fill="#B08D57" />
+                        {Array.from({ length: totalWin }).map((_, wIdx) => {
+                          const r = Math.floor(wIdx / cols);
+                          const c = wIdx % cols;
+                          const winW = (bldgW - 16) / cols;
+                          const winH = (bldgH - 18) / rows;
+                          const wx = bx + 6 + c * (winW + 2);
+                          const wy = by + 6 + (rows - 1 - r) * (winH + 2);
+                          const isLit = wIdx < litCount;
+                          return (
+                            <rect
+                              key={wIdx}
+                              x={wx}
+                              y={wy}
+                              width={Math.max(4, winW - 2)}
+                              height={Math.max(4, winH - 2)}
+                              fill={isLit ? "#263B35" : "#D5CBB9"}
+                              rx="1"
+                            />
+                          );
+                        })}
+                        <text
+                          x={bx + bldgW / 2}
+                          y="183"
+                          textAnchor="middle"
+                          fontSize="9.5"
+                          fontFamily="monospace"
+                          fontWeight="600"
+                          fill="#16211E"
+                        >
+                          {p.property_code}
+                        </text>
+                        <text
+                          x={bx + bldgW / 2}
+                          y="196"
+                          textAnchor="middle"
+                          fontSize="9"
+                          fontFamily="monospace"
+                          fill="#53605B"
+                        >
+                          {p.occupancy_rate_pct.toFixed(0)}% · {fmtUsd(p.current_book_value / 1e6, 2)}M
+                        </text>
+                      </a>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+          </div>
+
+          {/* Asset Mix Donut & Capital Structure */}
+          <div className="lg:col-span-5 bg-white border p-4 space-y-4 flex flex-col justify-between" style={{ borderColor: theme.border }}>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: theme.border }}>
+                <h2 className="font-serif text-lg inline-flex items-center gap-1.5">
+                  <PieChart className="w-4 h-4" style={{ color: theme.accent }} />
+                  <span>{isId ? "Alokasi Aset & Struktur Modal" : "Asset Mix & Capital Structure"}</span>
+                </h2>
+                <span className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>
+                  LTV {visualStats.ltvPct.toFixed(1)}%
+                </span>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <svg viewBox="0 0 100 100" className="w-24 h-24 shrink-0">
+                  {(() => {
+                    const r = 36;
+                    const c = 2 * Math.PI * r;
+                    let offset = 0;
+                    return visualStats.slices.map((sl) => {
+                      const len = (sl.pct / 100) * c;
+                      const seg = (
+                        <circle
+                          key={sl.label}
+                          cx="50"
+                          cy="50"
+                          r={r}
+                          fill="transparent"
+                          stroke={sl.color}
+                          strokeWidth="16"
+                          strokeDasharray={`${len} ${c - len}`}
+                          strokeDashoffset={-offset}
+                          transform="rotate(-90 50 50)"
+                        />
+                      );
+                      offset += len;
+                      return seg;
+                    });
+                  })()}
+                  <text x="50" y="48" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="600" fill="#16211E">
+                    {fmtUsd(visualStats.totalMix / 1e6, 1)}M
+                  </text>
+                  <text x="50" y="59" textAnchor="middle" fontSize="6.5" fontFamily="monospace" fill="#53605B">
+                    RE+CIP
+                  </text>
+                </svg>
+
+                <div className="flex-1 space-y-1.5 text-xs">
+                  {visualStats.slices.map((sl) => (
+                    <div key={sl.label} className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: sl.color }} />
+                        <span>{sl.label}</span>
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        {fmtUsd(sl.value, 0)} ({sl.pct.toFixed(0)}%)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t text-xs" style={{ borderColor: theme.border }}>
+              <div className="flex justify-between font-mono text-[10px] uppercase" style={{ color: theme.muted }}>
+                <span>{isId ? "Struktur Pendanaan (Ekuitas vs Utang CRE)" : "Capital Stack (Book Equity vs CRE Debt)"}</span>
+                <span>Debt/Assets {visualStats.debtToAssetsPct.toFixed(1)}%</span>
+              </div>
+              <div className="h-3 w-full flex overflow-hidden bg-[#D5CBB9]">
+                <div
+                  style={{ width: `${(100 * visualStats.bookNav) / visualStats.capTotal}%`, backgroundColor: "#263B35" }}
+                  title={`Book NAV Equity: ${fmtUsd(visualStats.bookNav, 0)}`}
+                />
+                <div
+                  style={{ width: `${(100 * visualStats.debt) / visualStats.capTotal}%`, backgroundColor: "#B08D57" }}
+                  title={`Sterling & Vale CRE Debt: ${fmtUsd(visualStats.debt, 0)}`}
+                />
+                <div
+                  style={{ width: `${(100 * visualStats.otherLiab) / visualStats.capTotal}%`, backgroundColor: "#A6A99B" }}
+                  title={`Tenant Security Deposits: ${fmtUsd(visualStats.otherLiab, 0)}`}
+                />
+              </div>
+              <div className="flex justify-between text-[11px] font-mono" style={{ color: theme.muted }}>
+                <span>NAV {fmtUsd(visualStats.bookNav, 0)}</span>
+                <span>CRE Debt {fmtUsd(visualStats.debt, 0)}</span>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* Portfolio Filter & Search Bar */}
         <section className="bg-white border p-4 space-y-4" style={{ borderColor: theme.border }}>
