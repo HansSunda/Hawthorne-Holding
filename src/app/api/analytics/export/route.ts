@@ -154,6 +154,39 @@ const ALLOWED_EXPORT_QUERIES: Record<
   v_cairn_fleet_unit_economics: {
     base: "SELECT * FROM v_cairn_fleet_unit_economics ORDER BY month_idx",
   },
+  dim_property: {
+    base: "SELECT * FROM dim_property ORDER BY property_id",
+  },
+  dim_property_tenant: {
+    base: "SELECT * FROM dim_property_tenant ORDER BY tenant_id",
+  },
+  dim_development_project: {
+    base: "SELECT * FROM dim_development_project ORDER BY project_id",
+  },
+  fact_property_daily_performance: {
+    base: "SELECT * FROM fact_property_daily_performance ORDER BY sim_day, property_id",
+  },
+  fact_property_rental_ledger: {
+    base: "SELECT * FROM fact_property_rental_ledger ORDER BY sim_day, rental_tx_id",
+  },
+  v_property_portfolio_summary: {
+    base: "SELECT * FROM v_property_portfolio_summary ORDER BY property_id",
+  },
+  v_property_division_pnl: {
+    base: "SELECT * FROM v_property_division_pnl ORDER BY total_division_revenue DESC",
+  },
+  v_property_investment_valuation: {
+    base: "SELECT * FROM v_property_investment_valuation",
+  },
+  v_property_development_scorecard: {
+    base: "SELECT * FROM v_property_development_scorecard ORDER BY project_id",
+  },
+  v_property_tenant_scorecard: {
+    base: "SELECT * FROM v_property_tenant_scorecard ORDER BY total_collected DESC",
+  },
+  v_property_diagnostics: {
+    base: "SELECT * FROM v_property_diagnostics ORDER BY diagnostic_code, entity_code",
+  },
 };
 
 function escapeCsvCell(val: unknown): string {

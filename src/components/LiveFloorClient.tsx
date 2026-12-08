@@ -43,6 +43,7 @@ const SECTOR_PILLS: Array<{ key: SectorFilter; label: string }> = [
   { key: "clothing", label: "CLOTHING" },
   { key: "logistics", label: "LOGISTICS" },
   { key: "banking", label: "BANKING" },
+  { key: "real_estate", label: "REAL ESTATE" },
 ];
 
 export function LiveFloorClient({ clock, entities }: LiveFloorClientProps) {

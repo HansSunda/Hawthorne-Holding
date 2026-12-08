@@ -32,6 +32,7 @@ export const en: TranslationDictionary = {
       clothing: "Boutique",
       logistics: "Dispatch Hub",
       banking: "Banking Hall",
+      real_estate: "Portfolio",
     },
   },
   sectors: {
@@ -41,6 +42,7 @@ export const en: TranslationDictionary = {
       clothing: "CLOTHING",
       logistics: "LOGISTICS",
       banking: "BANKING",
+      real_estate: "REAL ESTATE",
     },
     full: {
       coffee: "Specialty & Commuter Coffee (Shared Pool)",
@@ -48,6 +50,7 @@ export const en: TranslationDictionary = {
       clothing: "Apparel & Capsule Retail",
       logistics: "Inter-Company & 3PL Logistics",
       banking: "Commercial & Merchant Banking",
+      real_estate: "Real Estate, Development & Property Management",
     },
   },
   common: {
@@ -161,6 +164,7 @@ export const en: TranslationDictionary = {
     brandSubtitleClothing: "Reprice apparel SKUs, launch sized capsule drops, replenish S–XL stock, or schedule clearance markdowns and evaluate 7-day margin & return effects.",
     brandSubtitleLogistics: "Tune 3PL tariffs, driver capacity, fuel surcharges, and SLA windows — and track 7-day shipment volume, on-time SLA, fleet utilization, and profit impact.",
     brandSubtitleBanking: "Calibrate underwriting credit cutoffs, origination fees, deposit spreads, and branch risk staffing — and monitor 7-day NII, fees, NPL ratio, and credit loss provisions.",
+    brandSubtitleRealEstate: "Adjust rental rates, lease incentives, development budgets, maintenance allocations, and Sterling & Vale financing — and track 7-day NOI, occupancy, and cash flow.",
     holdingTitle: "Holding Management Decisions & Spillover Lab",
     holdingSubtitle: "Execute portfolio-wide interventions across any subsidiary and measure 7-day causal outcomes and sister-brand cannibalization.",
     plus1Day: "+1 DAY",
@@ -239,6 +243,7 @@ export const en: TranslationDictionary = {
     opsHeadingLogistics: "Fleet Staffing, Depot Lease & Settlement",
     opsHeadingBanking: "Branch Staffing, Risk Ops & Settlement Overhead",
     opsHeadingRetail: "Staffing, Operating Hours & Facility Overhead",
+    opsHeadingRealEstate: "Maintenance, Facility Ops & Security Allocation",
     dailyBurnLabel: "Projected Daily Fixed Burn",
     hourlyWageLabel: "HOURLY WAGE ($)",
     openHourLabel: "OPEN HOUR (05:00–13:00)",

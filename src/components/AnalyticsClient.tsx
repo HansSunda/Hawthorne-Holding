@@ -114,6 +114,17 @@ const STAR_SCHEMA_EXPORTS = [
     name: "v_cairn_fleet_unit_economics",
     label: "v_cairn_fleet_unit_economics (Monthly Fleet KPIs)",
   },
+  { name: "dim_property", label: "dim_property (Property Assets)" },
+  { name: "dim_property_tenant", label: "dim_property_tenant (Tenant Directory)" },
+  { name: "dim_development_project", label: "dim_development_project (Dev Pipeline)" },
+  { name: "fact_property_daily_performance", label: "fact_property_daily_performance (Daily Property KPIs)" },
+  { name: "fact_property_rental_ledger", label: "fact_property_rental_ledger (Rental Ledger)" },
+  { name: "v_property_portfolio_summary", label: "v_property_portfolio_summary (Portfolio & NOI)" },
+  { name: "v_property_division_pnl", label: "v_property_division_pnl (Commercial vs Dev vs Res)" },
+  { name: "v_property_investment_valuation", label: "v_property_investment_valuation (NAV, Cap Rate, DSCR)" },
+  { name: "v_property_development_scorecard", label: "v_property_development_scorecard (Project ROI)" },
+  { name: "v_property_tenant_scorecard", label: "v_property_tenant_scorecard (Leases & Arrears)" },
+  { name: "v_property_diagnostics", label: "v_property_diagnostics (Real Estate Signals)" },
 ];
 
 function fmtUsd(val: number): string {
@@ -246,6 +257,7 @@ export function AnalyticsClient({
             <option value="sector:clothing">{t.sectors.short.clothing} (2)</option>
             <option value="sector:logistics">{t.sectors.short.logistics} (1)</option>
             <option value="sector:banking">{t.sectors.short.banking} (1)</option>
+            <option value="sector:real_estate">{t.sectors.short.real_estate} (1)</option>
             {businesses.map((b) => (
               <option key={b.slug} value={b.slug}>
                 {b.brand_name}

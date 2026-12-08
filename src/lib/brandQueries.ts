@@ -816,6 +816,23 @@ export async function loadBrandOpsExtras(
           ORDER BY s.sim_day DESC, s.id DESC
           LIMIT 60
         `
+      : brand.sector === "real_estate"
+      ? sql`
+          SELECT
+            rt.id::int AS id, rt.sim_day,
+            p.property_code || ' · ' || p.property_name AS party,
+            COALESCE(t.tenant_name, 'Tenant') AS sub_party,
+            rt.is_intercompany,
+            (rt.rent_billed + rt.service_charge_billed + rt.parking_income + rt.management_fee)::float8 AS billed,
+            rt.amount_collected::float8 AS collected,
+            rt.payment_status
+          FROM property_rental_transactions rt
+          JOIN properties p ON p.id = rt.property_id
+          LEFT JOIN property_tenants t ON t.id = rt.tenant_id
+          WHERE rt.business_id = ${brand.id}
+          ORDER BY rt.sim_day DESC, rt.id DESC
+          LIMIT 60
+        `
       : sql`
           SELECT
             t.id::int AS id, t.sim_day, t.tx_type, t.is_intercompany,
@@ -867,6 +884,20 @@ export async function loadBrandOpsExtras(
           ORDER BY sim_day DESC
           LIMIT 30
         `
+      : brand.sector === "real_estate"
+      ? sql`
+          SELECT
+            property_code, property_name, division,
+            occupied_units, total_units,
+            occupancy_rate_pct::float8 AS occupancy_rate_pct,
+            current_book_value::float8 AS current_book_value,
+            estimated_market_value::float8 AS estimated_market_value,
+            monthly_noi::float8 AS monthly_noi,
+            status
+          FROM v_property_portfolio_summary
+          WHERE business_id = ${brand.id}
+          ORDER BY property_id ASC
+        `
       : sql`
           SELECT
             loan_code, borrower_name, risk_tier, originated_day,
@@ -905,6 +936,17 @@ export async function loadBrandOpsExtras(
           FROM v_courier_sla_customer_impact
           GROUP BY COALESCE(sender_brand, 'External 3PL')
           ORDER BY total_parcels DESC
+        `
+      : brand.sector === "real_estate"
+      ? sql`
+          SELECT
+            project_code, project_name, division, contractor_name,
+            construction_progress_pct::float8 AS construction_progress_pct,
+            budget_utilization_pct::float8 AS budget_utilization_pct,
+            cip_inventory_balance::float8 AS cip_inventory_balance,
+            status
+          FROM v_property_development_scorecard
+          ORDER BY project_id ASC
         `
       : sql`
           SELECT
@@ -962,6 +1004,17 @@ export async function loadBrandOpsExtras(
           ORDER BY s.sim_day DESC, s.id DESC
           LIMIT 50
         `
+      : brand.sector === "real_estate"
+      ? sql`
+          SELECT
+            ml.sim_day, p.property_code, ml.maintenance_type,
+            ml.category, ml.vendor_name, ml.cost::float8 AS cost, ml.status
+          FROM property_maintenance_logs ml
+          JOIN properties p ON p.id = ml.property_id
+          WHERE ml.business_id = ${brand.id}
+          ORDER BY ml.sim_day DESC, ml.id DESC
+          LIMIT 50
+        `
       : sql`
           SELECT
             application_code, sim_day, applicant_name, risk_tier,
@@ -1010,6 +1063,17 @@ export async function loadBrandOpsExtras(
           GROUP BY sim_day
           ORDER BY sim_day DESC
           LIMIT 25
+        `
+      : brand.sector === "real_estate"
+      ? sql`
+          SELECT
+            sim_day, sale_code, buyer_name, unit_label,
+            sale_price::float8 AS sale_price,
+            cost_of_sales::float8 AS cost_of_sales,
+            development_profit::float8 AS development_profit
+          FROM property_sales
+          WHERE business_id = ${brand.id}
+          ORDER BY sim_day DESC
         `
       : sql`
           SELECT
@@ -1063,6 +1127,21 @@ export async function loadBrandOpsExtras(
           WHERE s.courier_business_id = ${brand.id}
           GROUP BY COALESCE(src.slug, 'external_3pl'), COALESCE(src.brand_name, 'External 3PL Partners'), s.is_intercompany
           ORDER BY total_value DESC
+        `
+      : brand.sector === "real_estate"
+      ? sql`
+          SELECT
+            tenant_code AS code,
+            tenant_name AS name,
+            tenant_type AS segment,
+            CASE WHEN current_arrears > 1500 THEN 'ARREARS WATCH' ELSE 'CURRENT' END AS state,
+            collection_rate_pct::float8 AS score_a,
+            revenue_share_pct::float8 AS score_b,
+            current_arrears::float8 AS risk_pct,
+            active_units_leased AS volume,
+            total_collected::float8 AS total_value
+          FROM v_property_tenant_scorecard
+          ORDER BY total_collected DESC
         `
       : sql`
           SELECT
@@ -1180,6 +1259,34 @@ export async function loadBrandOpsExtras(
       profit: r.shipping_fee - r.route_cost,
       metric_label: r.order_csat ? `${r.order_csat.toFixed(2)}★` : r.is_late ? "LATE" : "OK",
       is_alert: r.is_late,
+    }));
+  } else if (brand.sector === "real_estate") {
+    transactions = (
+      txRows as Array<{
+        id: number;
+        sim_day: number;
+        party: string;
+        sub_party: string;
+        is_intercompany: boolean;
+        billed: number;
+        collected: number;
+        payment_status: string;
+      }>
+    ).map((r, idx) => ({
+      id: r.id,
+      code: `RENT-D${String(r.sim_day).padStart(3, "0")}-${String(r.id).padStart(4, "0")}`,
+      sim_day: r.sim_day,
+      hour: 9 + (idx % 9),
+      party: r.party,
+      sub_party: r.sub_party,
+      source: r.is_intercompany ? "IC_LEASE" : "LEASE",
+      detail: `Rent ${r.payment_status} (Billed ${fmtUsdStr(r.billed)} / Coll ${fmtUsdStr(r.collected)})`,
+      discount: 0,
+      amount: r.billed,
+      cost: 0,
+      profit: r.collected,
+      metric_label: r.payment_status.toUpperCase(),
+      is_alert: r.payment_status === "overdue",
     }));
   } else {
     transactions = (
@@ -1359,6 +1466,56 @@ export async function loadBrandOpsExtras(
         r.avg_csat ? `${r.avg_csat.toFixed(2)}★` : "—",
       ]),
     };
+  } else if (brand.sector === "real_estate") {
+    const pRows = invPrimaryRows as Array<{
+      property_code: string;
+      property_name: string;
+      division: string;
+      occupied_units: number;
+      total_units: number;
+      occupancy_rate_pct: number;
+      current_book_value: number;
+      estimated_market_value: number;
+      monthly_noi: number;
+      status: string;
+    }>;
+    const sRows = invSecondaryRows as Array<{
+      project_code: string;
+      project_name: string;
+      division: string;
+      contractor_name: string;
+      construction_progress_pct: number;
+      budget_utilization_pct: number;
+      cip_inventory_balance: number;
+      status: string;
+    }>;
+    inventoryTables = {
+      primaryTitle: `Owned Property Register (${pRows.length} Assets)`,
+      primarySubtitle: "Book value (cost less depreciation) vs. simulated non-cash market appraisal",
+      primaryHeaders: ["Code", "Property", "Div", "Occupied", "Occ %", "Book Value", "Est. Market*", "NOI (30d)", "Status"],
+      primaryRows: pRows.map((r) => [
+        r.property_code,
+        r.property_name,
+        r.division.toUpperCase(),
+        `${r.occupied_units}/${r.total_units}`,
+        `${r.occupancy_rate_pct.toFixed(1)}%`,
+        fmtUsdStr(r.current_book_value, 0),
+        fmtUsdStr(r.estimated_market_value, 0),
+        fmtUsdStr(r.monthly_noi, 0),
+        r.status.toUpperCase(),
+      ]),
+      secondaryTitle: `Development Projects (${sRows.length} Active)`,
+      secondaryHeaders: ["Project #", "Project Name", "Contractor", "Progress", "Budget Used", "CIP Balance", "Status"],
+      secondaryRows: sRows.map((r) => [
+        r.project_code,
+        r.project_name,
+        r.contractor_name,
+        `${r.construction_progress_pct.toFixed(1)}%`,
+        `${r.budget_utilization_pct.toFixed(1)}%`,
+        fmtUsdStr(r.cip_inventory_balance, 0),
+        r.status.toUpperCase(),
+      ]),
+    };
   } else {
     const pRows = invPrimaryRows as Array<{
       loan_code: string;
@@ -1526,6 +1683,49 @@ export async function loadBrandOpsExtras(
         String(r.parcels),
         fmtUsdStr(r.fuel_cost),
         fmtUsdStr(r.driver_cost),
+      ]),
+    };
+  } else if (brand.sector === "real_estate") {
+    const pRows = supPrimaryRows as Array<{
+      sim_day: number;
+      property_code: string;
+      maintenance_type: string;
+      category: string;
+      vendor_name: string;
+      cost: number;
+      status: string;
+    }>;
+    const sRows = supSecondaryRows as Array<{
+      sim_day: number;
+      sale_code: string;
+      buyer_name: string;
+      unit_label: string;
+      sale_price: number;
+      cost_of_sales: number;
+      development_profit: number;
+    }>;
+    supplyTables = {
+      primaryTitle: `Property Maintenance & Facility Expenses (Recent ${pRows.length})`,
+      primarySubtitle: "Preventive, corrective, security & utilities posted to property ledger",
+      primaryHeaders: ["Day", "Property", "Maintenance Activity", "Category", "Vendor", "Cost", "Status"],
+      primaryRows: pRows.map((r) => [
+        `D${r.sim_day}`,
+        r.property_code,
+        r.maintenance_type,
+        r.category.toUpperCase(),
+        r.vendor_name,
+        fmtUsdStr(r.cost),
+        r.status.toUpperCase(),
+      ]),
+      secondaryTitle: `Completed Property Sales (${sRows.length})`,
+      secondaryHeaders: ["Day", "Sale #", "Unit", "Buyer", "Price", "Dev Profit"],
+      secondaryRows: sRows.map((r) => [
+        `D${r.sim_day}`,
+        r.sale_code,
+        r.unit_label,
+        r.buyer_name,
+        fmtUsdStr(r.sale_price, 0),
+        fmtUsdStr(r.development_profit, 0),
       ]),
     };
   } else {

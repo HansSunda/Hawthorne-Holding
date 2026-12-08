@@ -31,6 +31,8 @@ export async function loadAllSubsidiariesLiveFloor(): Promise<LiveFloorData> {
     bankRatioRows,
     fnbStockRows,
     clothingSizeRows,
+    propTxRows,
+    propSummaryRows,
   ] = await Promise.all([
     sql`
       SELECT
@@ -197,6 +199,29 @@ export async function loadAllSubsidiariesLiveFloor(): Promise<LiveFloorData> {
         COALESCE(SUM(qty_on_hand), 0)::int AS qty_on_hand
       FROM v_clothing_size_performance
       GROUP BY slug, size_label
+    `,
+    sql`
+      SELECT
+        rt.id::int AS id,
+        rt.business_id,
+        rt.sim_day,
+        p.property_code,
+        t.tenant_name,
+        rt.amount_collected::float8 AS amount,
+        rt.payment_status
+      FROM property_rental_transactions rt
+      JOIN properties p ON p.id = rt.property_id
+      LEFT JOIN property_tenants t ON t.id = rt.tenant_id
+      ORDER BY rt.sim_day DESC, rt.id DESC
+      LIMIT 18
+    `,
+    sql`
+      SELECT
+        COALESCE(SUM(occupied_units), 0)::int AS occupied_units,
+        COALESCE(SUM(total_units), 0)::int AS total_units,
+        ROUND(COALESCE(AVG(occupancy_rate_pct), 0), 2)::float8 AS avg_occ_pct,
+        ROUND(COALESCE(SUM(arrears_balance), 0), 2)::float8 AS total_arrears
+      FROM v_property_portfolio_summary
     `,
   ]);
 
@@ -373,6 +398,43 @@ export async function loadAllSubsidiariesLiveFloor(): Promise<LiveFloorData> {
     is_alert: r.tx_type === "loan_loss_provision",
   }));
 
+  const propSummary = (propSummaryRows[0] as
+    | {
+        occupied_units: number;
+        total_units: number;
+        avg_occ_pct: number;
+        total_arrears: number;
+      }
+    | undefined) ?? {
+    occupied_units: 0,
+    total_units: 0,
+    avg_occ_pct: 0,
+    total_arrears: 0,
+  };
+
+  const propEvents: LiveEventRow[] = (
+    propTxRows as Array<{
+      id: number;
+      sim_day: number;
+      property_code: string;
+      tenant_name: string | null;
+      amount: number;
+      payment_status: string;
+    }>
+  ).map((r, idx) => ({
+    id: r.id,
+    sim_day: r.sim_day,
+    hour: 8 + (idx % 10),
+    label: `PRP-D${String(r.sim_day).padStart(3, "0")}-${String(r.id).padStart(4, "0")}`,
+    actor: r.tenant_name ?? r.property_code,
+    segment: r.payment_status === "overdue" ? "at_risk" : "premium_lounge",
+    detail: `${r.property_code} · Rent Settlement`,
+    amount: r.amount,
+    discount: 0,
+    rating: r.payment_status === "paid" ? 5.0 : 3.2,
+    is_alert: r.payment_status === "overdue",
+  }));
+
   const entities: LiveFloorEntity[] = businesses.map((brand) => {
     const perf = perfMap.get(brand.id);
     let events: LiveEventRow[] = [];
@@ -425,6 +487,37 @@ export async function loadAllSubsidiariesLiveFloor(): Promise<LiveFloorData> {
           par_level: latestFleet.max_deliveries_per_day,
           reorder_point: Math.round(latestFleet.max_deliveries_per_day * 0.9),
           is_low: false,
+        },
+      ];
+    } else if (brand.sector === "real_estate") {
+      events = propEvents;
+      stockItems = [
+        {
+          code: "OCC",
+          name: "Portfolio Occupancy",
+          unit: "%",
+          qty_on_hand: propSummary.avg_occ_pct,
+          par_level: 100,
+          reorder_point: 80,
+          is_low: propSummary.avg_occ_pct < 80,
+        },
+        {
+          code: "UNITS",
+          name: "Leased Units",
+          unit: "units",
+          qty_on_hand: propSummary.occupied_units,
+          par_level: Math.max(1, propSummary.total_units),
+          reorder_point: Math.round(propSummary.total_units * 0.75),
+          is_low: propSummary.occupied_units < propSummary.total_units * 0.75,
+        },
+        {
+          code: "ARR",
+          name: "Tenant Arrears",
+          unit: "$",
+          qty_on_hand: propSummary.total_arrears,
+          par_level: 15000,
+          reorder_point: 5000,
+          is_low: propSummary.total_arrears > 5000,
         },
       ];
     } else {

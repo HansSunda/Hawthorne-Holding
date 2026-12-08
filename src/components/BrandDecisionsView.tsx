@@ -150,6 +150,25 @@ const SECTOR_COPY: Record<SectorType, SectorCopy> = {
     deliveryLabel: "WIRE / SETTLEMENT FEE ($)",
     inventoryHeading: "Settlement Fee & Risk Buffer Calibration",
   },
+  real_estate: {
+    tabs: {
+      pricing: "PRICING & LEASING",
+      inventory: "DEVELOPMENT & CAPEX",
+      marketing: "OCCUPANCY & OFFERS",
+      operations: "MAINTENANCE & FACILITY",
+    },
+    subtitle:
+      "Adjust rental rates, lease incentives, development budgets, maintenance allocations, and financing parameters — and track 7-day NOI, occupancy, and cash flow.",
+    itemNoun: "Lease / Service Tier",
+    itemsPlural: "Leasing & Property Services",
+    categories: ["Commercial Leasing", "Retail Leasing", "Industrial Leasing", "Residential Leasing", "Property Management"],
+    defaultSkuPrefix: "PRP",
+    defaultItemName: "Flex Co-Working Floor",
+    staffLabel: "PROPERTY & ASSET MANAGERS",
+    overheadLabel: "DAILY HQ & ASSET MGMT OVERHEAD ($)",
+    deliveryLabel: "FACILITY SERVICE FEE ($)",
+    inventoryHeading: "Development CapEx & Asset Reserve Calibration",
+  },
 };
 
 function fmtUsd(val: number): string {
@@ -187,7 +206,9 @@ export function BrandDecisionsView({
           ? t.decisions.brandSubtitleClothing
           : brand.sector === "logistics"
             ? t.decisions.brandSubtitleLogistics
-            : t.decisions.brandSubtitleBanking;
+            : brand.sector === "banking"
+              ? t.decisions.brandSubtitleBanking
+              : t.decisions.brandSubtitleRealEstate;
   const tabLabelFor = (tab: ControlTab): string => {
     if (locale !== "id") return copy.tabs[tab];
     const idMap: Record<SectorType, Record<ControlTab, string>> = {
@@ -220,6 +241,12 @@ export function BrandDecisionsView({
         inventory: "RISIKO & TREASURY",
         marketing: "AKUISISI & PENAWARAN",
         operations: "CABANG & OPS RISIKO",
+      },
+      real_estate: {
+        pricing: "HARGA & SEWA ASET",
+        inventory: "PENGEMBANGAN & CAPEX",
+        marketing: "OKUPANSI & INSENTIF",
+        operations: "PERAWATAN & FASILITAS",
       },
     };
     return idMap[brand.sector][tab];

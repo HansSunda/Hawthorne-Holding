@@ -36,6 +36,7 @@ export const SECTOR_GROUPS: Array<{ sector: SectorType; label: string }> = [
   { sector: "clothing", label: "CLOTHING" },
   { sector: "logistics", label: "LOGISTICS" },
   { sector: "banking", label: "BANKING" },
+  { sector: "real_estate", label: "REAL ESTATE" },
 ];
 
 export const BRAND_DIRECTORY: BrandDirectoryItem[] = [
@@ -110,6 +111,14 @@ export const BRAND_DIRECTORY: BrandDirectoryItem[] = [
     sector: "banking",
     est_label: "EST. 2026",
     accent: "#1B3B5A",
+  },
+  {
+    slug: "hawthorne-properties",
+    brand_name: "Hawthorne Properties Group",
+    short_name: "Hawthorne Properties",
+    sector: "real_estate",
+    est_label: "EST. 2026",
+    accent: "#9A7B4F",
   },
 ];
 
@@ -323,6 +332,27 @@ const BRAND_THEMES: Record<string, BrandTheme> = {
     headline: "Powering group merchant acquiring while underwriting external SME credit.",
     subtitle:
       "Analyze NIM, LDR, 0% vs. 54.5% NPL divergence across Prime, Standard, and Subprime loan cohorts.",
+  },
+  "hawthorne-properties": {
+    slug: "hawthorne-properties",
+    bg: "#F5F2EC",
+    headerBg: "#ECE7DD",
+    surface: "#FFFFFF",
+    surfaceMuted: "#FAF8F4",
+    ink: "#1C1B19",
+    muted: "#5A544B",
+    border: "#DDD6C8",
+    accent: "#9A7B4F",
+    accentSoft: "rgba(154,123,79,0.12)",
+    floorA: "#EDE8DE",
+    floorB: "#E3DCCE",
+    wallDark: "#24211D",
+    counterMain: "#6E5A3E",
+    storefrontTabLabel: "Portfolio",
+    eyebrow: "COMMERCIAL, DEVELOPMENT & RESIDENTIAL REAL ESTATE",
+    headline: "Institutional asset stewardship, active leasing, and disciplined urban development.",
+    subtitle:
+      "Monitor portfolio occupancy, Net Operating Income, CIP development budgets, and Sterling & Vale CRE facilities.",
   },
 };
 

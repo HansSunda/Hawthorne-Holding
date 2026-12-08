@@ -5,7 +5,8 @@ export type SectorType =
   | "restaurant"
   | "clothing"
   | "logistics"
-  | "banking";
+  | "banking"
+  | "real_estate";
 
 export interface AuthUser {
   id: string;
@@ -48,6 +49,13 @@ export interface BusinessOperatingParams {
   sla_target_multiplier?: number;
   fuel_surcharge_per_km?: number;
   max_stops_per_driver?: number;
+  rent_rate_multiplier?: number;
+  sale_price_multiplier?: number;
+  lease_incentive_pct?: number;
+  daily_maintenance_budget?: number;
+  daily_facility_budget?: number;
+  daily_security_budget?: number;
+  occupancy_strategy?: string;
 }
 
 export interface HoldingClock {

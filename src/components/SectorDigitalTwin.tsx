@@ -126,6 +126,12 @@ const FLOOR_STATIONS: Record<
     { x: 155, y: 408, label: "Subprime Audit" },
     { x: 425, y: 408, label: "Group MDR Hub" },
   ],
+  real_estate: [
+    { x: 155, y: 286, label: "Leasing Desk" },
+    { x: 425, y: 286, label: "Tower Ops" },
+    { x: 155, y: 408, label: "Dev Studio" },
+    { x: 425, y: 408, label: "Asset Vault" },
+  ],
 };
 
 const SEGMENT_COLORS: Record<string, { shirt: string; tagBg: string }> = {
@@ -235,8 +241,8 @@ export function SectorDigitalTwin({
     bubbles: [],
     staff: [
       {
-        name: sector === "banking" ? "Clara" : sector === "logistics" ? "Dispatch" : "Ari",
-        role: sector === "banking" ? "Credit Officer" : sector === "logistics" ? "Lead Router" : "Lead Operator",
+        name: sector === "banking" ? "Clara" : sector === "logistics" ? "Dispatch" : sector === "real_estate" ? "Julian" : "Ari",
+        role: sector === "banking" ? "Credit Officer" : sector === "logistics" ? "Lead Router" : sector === "real_estate" ? "Asset Director" : "Lead Operator",
         x: 215,
         y: 132,
         homeX: 215,
@@ -352,8 +358,8 @@ export function SectorDigitalTwin({
     sc.nextSpawnTick = 8;
     sc.staff = [
       {
-        name: sector === "banking" ? "Clara" : sector === "logistics" ? "Dispatch" : "Ari",
-        role: sector === "banking" ? "Credit Officer" : sector === "logistics" ? "Lead Router" : "Lead Operator",
+        name: sector === "banking" ? "Clara" : sector === "logistics" ? "Dispatch" : sector === "real_estate" ? "Julian" : "Ari",
+        role: sector === "banking" ? "Credit Officer" : sector === "logistics" ? "Lead Router" : sector === "real_estate" ? "Asset Director" : "Lead Operator",
         x: 215,
         y: 132,
         homeX: 215,

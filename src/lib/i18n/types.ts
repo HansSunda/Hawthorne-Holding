@@ -32,6 +32,7 @@ export interface TranslationDictionary {
       clothing: string;
       logistics: string;
       banking: string;
+      real_estate: string;
     };
   };
   sectors: {
@@ -41,6 +42,7 @@ export interface TranslationDictionary {
       clothing: string;
       logistics: string;
       banking: string;
+      real_estate: string;
     };
     full: {
       coffee: string;
@@ -48,6 +50,7 @@ export interface TranslationDictionary {
       clothing: string;
       logistics: string;
       banking: string;
+      real_estate: string;
     };
   };
   common: {
@@ -161,6 +164,7 @@ export interface TranslationDictionary {
     brandSubtitleClothing: string;
     brandSubtitleLogistics: string;
     brandSubtitleBanking: string;
+    brandSubtitleRealEstate: string;
     holdingTitle: string;
     holdingSubtitle: string;
     plus1Day: string;
@@ -239,6 +243,7 @@ export interface TranslationDictionary {
     opsHeadingLogistics: string;
     opsHeadingBanking: string;
     opsHeadingRetail: string;
+    opsHeadingRealEstate: string;
     dailyBurnLabel: string;
     hourlyWageLabel: string;
     openHourLabel: string;

@@ -15,6 +15,7 @@ const SECTOR_ORDER: SectorType[] = [
   "clothing",
   "logistics",
   "banking",
+  "real_estate",
 ];
 
 const SECTOR_LABELS: Record<SectorType, string> = {
@@ -23,6 +24,7 @@ const SECTOR_LABELS: Record<SectorType, string> = {
   clothing: "Apparel & Capsule Retail",
   logistics: "Inter-Company & 3PL Logistics",
   banking: "Commercial & Merchant Banking",
+  real_estate: "Real Estate, Development & Property Management",
 };
 
 interface BrandCumPerf {

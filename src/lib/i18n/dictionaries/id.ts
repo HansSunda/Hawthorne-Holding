@@ -32,6 +32,7 @@ export const id: TranslationDictionary = {
       clothing: "Butik",
       logistics: "Pusat Pengiriman",
       banking: "Aula Perbankan",
+      real_estate: "Portofolio",
     },
   },
   sectors: {
@@ -41,6 +42,7 @@ export const id: TranslationDictionary = {
       clothing: "PAKAIAN",
       logistics: "LOGISTIK",
       banking: "PERBANKAN",
+      real_estate: "PROPERTI",
     },
     full: {
       coffee: "Kopi Spesialti & Komuter (Pasar Bersama)",
@@ -48,6 +50,7 @@ export const id: TranslationDictionary = {
       clothing: "Pakaian & Ritel Kapsul",
       logistics: "Logistik Antar-Perusahaan & 3PL",
       banking: "Perbankan Komersial & Merchant",
+      real_estate: "Properti, Pengembangan & Manajemen Aset",
     },
   },
   common: {
@@ -161,6 +164,7 @@ export const id: TranslationDictionary = {
     brandSubtitleClothing: "Sesuaikan harga SKU pakaian, luncurkan koleksi kapsul bervariasi ukuran, isi ulang stok S–XL, atau jadwalkan diskon markdown dan evaluasi dampak retur 7 hari.",
     brandSubtitleLogistics: "Atur tarif 3PL, kapasitas pengemudi, biaya bahan bakar, dan jendela SLA — lalu pantau volume kiriman, ketepatan SLA, utilisasi armada, dan laba bersih selama 7 hari.",
     brandSubtitleBanking: "Kalibrasi batas skor kredit, biaya provisi pencairan, spread bunga deposito, dan staf risiko cabang — lalu pantau NII, pendapatan fee, rasio NPL, dan cadangan kerugian selama 7 hari.",
+    brandSubtitleRealEstate: "Sesuaikan tarif sewa, insentif sewa, anggaran pengembangan, alokasi perawatan, dan pembiayaan Sterling & Vale — lalu pantau NOI, okupansi, dan arus kas 7 hari.",
     holdingTitle: "Keputusan Manajemen Holding & Lab Efek Spillover",
     holdingSubtitle: "Jalankan intervensi di seluruh anak perusahaan dan ukur hasil 7 hari serta kanibalisasi antar-merek serumpun.",
     plus1Day: "+1 HARI",
@@ -239,6 +243,7 @@ export const id: TranslationDictionary = {
     opsHeadingLogistics: "Tenaga Armada, Sewa Depot & Penyelesaian",
     opsHeadingBanking: "Staf Cabang, Operasional Risiko & Biaya Tetap",
     opsHeadingRetail: "Tenaga Kerja, Jam Operasional & Biaya Fasilitas",
+    opsHeadingRealEstate: "Perawatan Aset, Operasional Fasilitas & Keamanan",
     dailyBurnLabel: "Estimasi Biaya Tetap Harian",
     hourlyWageLabel: "UPAH PER JAM ($)",
     openHourLabel: "JAM BUKA (05:00–13:00)",
