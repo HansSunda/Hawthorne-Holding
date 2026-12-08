@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, verifyPassword } from "@/lib/auth";
 import { getSql } from "@/lib/db";
+import { logSystemEvent } from "@/lib/systemLog";
 import type { AuthUser } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
+  const started = Date.now();
   try {
     const body = (await req.json()) as {
       email?: string;
@@ -39,6 +41,15 @@ export async function POST(req: NextRequest) {
       | undefined;
 
     if (!row || !verifyPassword(password, row.password_hash)) {
+      void logSystemEvent({
+        category: "auth",
+        action: "login_failed",
+        actorEmail: email,
+        statusCode: 401,
+        durationMs: Date.now() - started,
+        severity: "warn",
+        details: { reason: "invalid_credentials" },
+      });
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -46,6 +57,16 @@ export async function POST(req: NextRequest) {
     }
 
     await createSession(row.id);
+
+    void logSystemEvent({
+      category: "auth",
+      action: "login_success",
+      actorEmail: row.email,
+      actorRole: row.role,
+      statusCode: 200,
+      durationMs: Date.now() - started,
+      severity: "info",
+    });
 
     return NextResponse.json({
       user: {

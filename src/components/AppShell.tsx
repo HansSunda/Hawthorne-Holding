@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   MonitorPlay,
+  Settings,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
@@ -117,6 +118,9 @@ export function AppShell({
         { href: "/decisions", label: t.nav.decisions },
         { href: "/analytics", label: t.nav.analytics },
         { href: "/sql-lab", label: t.nav.sqlLab },
+        ...(user?.role === "admin" || user?.role === "analyst"
+          ? [{ href: "/configuration", label: t.nav.configuration }]
+          : []),
       ];
 
   async function handleSignOut() {
@@ -146,14 +150,14 @@ export function AppShell({
               onClick={onNavigate}
               tabIndex={hidden ? -1 : undefined}
               className={`flex items-center gap-2.5 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
-                !activeBrandSlug && !pathname.startsWith("/live-floor")
+                !activeBrandSlug && pathname === "/"
                   ? "bg-[#191F29] text-[#F2ECE1] border-l-2 border-[#C8A252]"
                   : isHoldingDark
                   ? "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
                   : "hover:bg-black/5"
               }`}
               style={
-                !activeBrandSlug && !pathname.startsWith("/live-floor")
+                !activeBrandSlug && pathname === "/"
                   ? undefined
                   : isHoldingDark
                   ? undefined
@@ -188,6 +192,33 @@ export function AppShell({
               />
               <span className="truncate">{t.nav.liveFloorTwins}</span>
             </Link>
+            {(user?.role === "admin" || user?.role === "analyst") && (
+              <Link
+                href="/configuration"
+                onClick={onNavigate}
+                tabIndex={hidden ? -1 : undefined}
+                className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors ${
+                  !activeBrandSlug && pathname.startsWith("/configuration")
+                    ? "bg-[#191F29] text-[#F2ECE1] border-l-2 border-[#C8A252]"
+                    : isHoldingDark
+                    ? "text-[#9AA4B2] hover:text-[#F2ECE1] hover:bg-white/5"
+                    : "hover:bg-black/5"
+                }`}
+                style={
+                  !activeBrandSlug && pathname.startsWith("/configuration")
+                    ? undefined
+                    : isHoldingDark
+                    ? undefined
+                    : { color: theme.ink }
+                }
+              >
+                <Settings
+                  className="w-4 h-4 shrink-0 ml-0.5"
+                  style={{ color: isHoldingDark ? "#C8A252" : theme.accent }}
+                />
+                <span className="truncate">{t.nav.configuration}</span>
+              </Link>
+            )}
           </div>
         </div>
 

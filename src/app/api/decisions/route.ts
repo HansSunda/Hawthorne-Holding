@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { getSql } from "@/lib/db";
+import { logSystemEvent } from "@/lib/systemLog";
 import {
   loadEvaluatedDecisions,
   type DecisionEvaluation,
@@ -135,7 +136,17 @@ export async function POST(req: NextRequest) {
         )
         RETURNING id::int AS id
       `;
-      return (inserted[0] as { id: number }).id;
+      const id = (inserted[0] as { id: number }).id;
+      void logSystemEvent({
+        category: "decision",
+        action: type,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        statusCode: 200,
+        severity: "info",
+        details: { decisionId: id, businessId, simDay, title: logTitle },
+      });
+      return id;
     }
 
     if (decisionType === "change_price") {

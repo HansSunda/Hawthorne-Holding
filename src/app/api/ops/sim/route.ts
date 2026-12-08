@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { advanceHoldingSimulation } from "@/lib/sim/runner";
 import { resetHoldingDataset } from "@/lib/sim/resetHolding";
+import { logSystemEvent } from "@/lib/systemLog";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -139,6 +140,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const started = Date.now();
   const auth = await requireRole("manager");
   if (auth.errorResponse) return auth.errorResponse;
 
@@ -178,6 +180,16 @@ export async function POST(req: NextRequest) {
           ? Math.floor(body.seed)
           : 20260101;
       const result = await resetHoldingDataset({ seed: seedVal });
+      void logSystemEvent({
+        category: "simulation",
+        action: "reset_simulation",
+        actorEmail: auth.user.email,
+        actorRole: auth.user.role,
+        statusCode: 200,
+        durationMs: Date.now() - started,
+        severity: "warn",
+        details: { seed: seedVal },
+      });
       return NextResponse.json(result);
     }
 
@@ -204,6 +216,16 @@ export async function POST(req: NextRequest) {
       }
 
       const result = await advanceHoldingSimulation(days, { activeSlugs });
+      void logSystemEvent({
+        category: "simulation",
+        action: "advance_days",
+        actorEmail: auth.user.email,
+        actorRole: auth.user.role,
+        statusCode: 200,
+        durationMs: Date.now() - started,
+        severity: "info",
+        details: { days, targetCount: activeSlugs?.length ?? 9 },
+      });
       return NextResponse.json({ ok: true, result });
     }
 

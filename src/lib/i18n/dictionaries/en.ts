@@ -8,6 +8,7 @@ export const en: TranslationDictionary = {
     decisions: "Decisions",
     analytics: "Analytics",
     sqlLab: "SQL Lab",
+    configuration: "Configuration",
     signIn: "Sign In",
     signInRegister: "Sign In / Register",
     signOut: "Sign Out",

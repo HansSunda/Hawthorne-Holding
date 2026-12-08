@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSql } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { logSystemEvent } from "@/lib/systemLog";
 import type { SqlExecutionResult, SqlTableMeta } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +10,9 @@ const EXCLUDED_TABLES = new Set([
   "users",
   "user_sessions",
   "schema_migrations",
+  "user_preferences",
+  "system_configuration",
+  "system_activity_log",
 ]);
 
 export async function GET() {
@@ -88,13 +93,37 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const durationMs = Date.now() - started;
+    const actor = await getCurrentUser().catch(() => null);
+    void logSystemEvent({
+      category: "sql_lab",
+      action: "exec_readonly_sql",
+      actorEmail: actor?.email ?? null,
+      actorRole: actor?.role ?? "guest",
+      statusCode: 200,
+      durationMs,
+      severity: "info",
+      details: {
+        rowCount: payload.row_count ?? 0,
+        queryPreview: query.replace(/\s+/g, " ").slice(0, 120),
+      },
+    });
+
     return NextResponse.json({
       ...payload,
-      duration_ms: Date.now() - started,
+      duration_ms: durationMs,
     });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "SQL execution failed";
+    void logSystemEvent({
+      category: "sql_lab",
+      action: "exec_readonly_sql_error",
+      statusCode: 400,
+      durationMs: Date.now() - started,
+      severity: "warn",
+      details: { error: message.slice(0, 160) },
+    });
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

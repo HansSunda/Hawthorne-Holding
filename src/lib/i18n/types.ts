@@ -8,6 +8,7 @@ export interface TranslationDictionary {
     decisions: string;
     analytics: string;
     sqlLab: string;
+    configuration: string;
     signIn: string;
     signInRegister: string;
     signOut: string;

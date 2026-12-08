@@ -8,6 +8,7 @@ export const id: TranslationDictionary = {
     decisions: "Keputusan",
     analytics: "Analitik",
     sqlLab: "Lab SQL",
+    configuration: "Konfigurasi",
     signIn: "Masuk",
     signInRegister: "Masuk / Daftar",
     signOut: "Keluar",

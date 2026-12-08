@@ -2882,6 +2882,9 @@ const EXCLUDED_TABLES = new Set([
   "users",
   "user_sessions",
   "schema_migrations",
+  "user_preferences",
+  "system_configuration",
+  "system_activity_log",
 ]);
 
 export async function loadSqlTablesMeta(): Promise<SqlTableMeta[]> {
