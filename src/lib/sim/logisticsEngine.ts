@@ -287,6 +287,34 @@ export async function simulateLogisticsDay(
     [cairnId, simDay, activeDrivers, maxDeliveriesPerDay, totalShipments, onTimeRatePct]
   );
 
+  if (utilization > 0.8 || simDay % 6 === 0) {
+    const maintTypes = [
+      { type: "Preventive Oil & Filter Service", hrs: 3.0, cost: 165.0 },
+      { type: "Brake Pad & Rotor Inspection", hrs: 4.5, cost: 340.0 },
+      { type: "EV Battery & Thermal Check", hrs: 2.5, cost: 190.0 },
+      { type: "Tire Rotation & Alignment", hrs: 2.0, cost: 135.0 },
+      { type: "Transmission & Suspension Tune", hrs: 6.0, cost: 480.0 },
+    ];
+    const mt = maintTypes[(simDay + totalShipments) % maintTypes.length];
+    const vanNo = ((simDay * 3 + totalShipments) % Math.max(8, activeDrivers)) + 1;
+    await client.query(
+      `
+      INSERT INTO fleet_maintenance_events (
+        business_id, sim_day, vehicle_code, maintenance_type, downtime_hours, cost, status
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, 'completed')
+      `,
+      [
+        cairnId,
+        simDay,
+        `VAN-${String(vanNo).padStart(2, "0")}`,
+        mt.type,
+        mt.hrs,
+        round2(mt.cost * (0.9 + rand() * 0.2)),
+      ]
+    );
+  }
+
   // External card settlement MDR (~90% of external 3PL revenue)
   const bankActive = options?.bankActive ?? true;
   const bankFees = bankActive ? round4(externalRevenue * 0.9 * mdrRate) : 0;

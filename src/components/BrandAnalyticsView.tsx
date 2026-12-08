@@ -43,6 +43,8 @@ function getExportViews(sector: SectorType) {
       ...base,
       { value: "v_bank_credit_risk_cohorts", label: "v_bank_credit_risk_cohorts (NPL Cohorts)" },
       { value: "v_bank_credit_lifecycle", label: "v_bank_credit_lifecycle (Loan Book)" },
+      { value: "v_bank_branch_performance", label: "v_bank_branch_performance (Branch LDR & NPL)" },
+      { value: "v_bank_repayment_schedule_health", label: "v_bank_repayment_schedule_health (Loan Installments)" },
       { value: "fact_bank_underwriting", label: "fact_bank_underwriting (Apps Funnel)" },
       { value: "fact_bank_transactions", label: "fact_bank_transactions (Bank Ledger)" },
       { value: "fact_intercompany_eliminations", label: "fact_intercompany_eliminations" },
@@ -52,6 +54,7 @@ function getExportViews(sector: SectorType) {
     return [
       ...base,
       { value: "v_courier_sla_customer_impact", label: "v_courier_sla_customer_impact (SLA)" },
+      { value: "v_logistics_route_contract_perf", label: "v_logistics_route_contract_perf (Zone SLA & Margin)" },
       { value: "fact_shipments_sla", label: "fact_shipments_sla (Parcels Microdata)" },
       { value: "fact_intercompany_eliminations", label: "fact_intercompany_eliminations" },
     ];
@@ -62,6 +65,7 @@ function getExportViews(sector: SectorType) {
       { value: "fact_orders_header", label: "fact_orders_header (Orders Microdata)" },
       { value: "dim_product", label: "dim_product (SKU Catalog)" },
       { value: "v_clothing_size_performance", label: "v_clothing_size_performance (S/M/L/XL)" },
+      { value: "v_supplier_reliability_summary", label: "v_supplier_reliability_summary (Procurement)" },
       { value: "v_market_share_daily", label: "v_market_share_daily (Sector Share)" },
       { value: "v_cannibalization_matrix", label: "v_cannibalization_matrix" },
       { value: "dim_customer", label: "dim_customer (Shared Pool)" },
@@ -72,6 +76,7 @@ function getExportViews(sector: SectorType) {
     { value: "fact_orders_header", label: "fact_orders_header (Orders Microdata)" },
     { value: "dim_product", label: "dim_product (Product & BOM Cost)" },
     { value: "v_fnb_inventory_waste", label: "v_fnb_inventory_waste (Spoilage)" },
+    { value: "v_supplier_reliability_summary", label: "v_supplier_reliability_summary (Procurement)" },
     { value: "v_market_share_daily", label: "v_market_share_daily (Sector Share)" },
     { value: "v_cannibalization_matrix", label: "v_cannibalization_matrix" },
     { value: "dim_customer", label: "dim_customer (Shared Pool)" },
@@ -153,6 +158,7 @@ export function BrandAnalyticsView({
   extras,
 }: BrandAnalyticsViewProps) {
   const { locale, t, fmtUsd: localeUsd, fmtNum: localeNum } = useI18n();
+  const isId = locale === "id";
   const [tab, setTab] = useState<AnalyticsTab>("executive");
   const [exportView, setExportView] = useState("fact_holding_daily_pnl");
   const [showBiGuide, setShowBiGuide] = useState(false);
@@ -1570,6 +1576,54 @@ export function BrandAnalyticsView({
               </section>
             )}
 
+            {isFnb && extras.supplierReliability.length > 0 && (
+              <section
+                className="bg-white border overflow-x-auto"
+                style={{ borderColor: theme.border }}
+              >
+                <div
+                  className="px-5 py-3.5 border-b font-serif text-lg"
+                  style={{ borderColor: theme.border, backgroundColor: theme.headerBg }}
+                >
+                  {isId
+                    ? "Keandalan Pemasok & Kinerja Pengadaan (PO)"
+                    : "Supplier Reliability & Procurement Performance (POs)"}
+                </div>
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
+                      <th className="py-2.5 px-4">{isId ? "Kode" : "Code"}</th>
+                      <th className="py-2.5 px-3">{isId ? "Pemasok" : "Supplier"}</th>
+                      <th className="py-2.5 px-3">{isId ? "Kategori" : "Category"}</th>
+                      <th className="py-2.5 px-3 text-right">{isId ? "Lead Time" : "Lead Time"}</th>
+                      <th className="py-2.5 px-3 text-right">PO</th>
+                      <th className="py-2.5 px-3 text-right">{isId ? "Tepat Waktu" : "On-Time %"}</th>
+                      <th className="py-2.5 px-3 text-right">{isId ? "Fill Rate" : "Fill Rate %"}</th>
+                      <th className="py-2.5 px-3 text-right">{isId ? "Rata Delay" : "Avg Delay"}</th>
+                      <th className="py-2.5 px-4 text-right">{isId ? "Total Belanja" : "Spend"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {extras.supplierReliability.map((s) => (
+                      <tr key={s.supplier_code} className="border-b" style={{ borderColor: theme.headerBg }}>
+                        <td className="py-2.5 px-4 font-mono" style={{ color: theme.muted }}>{s.supplier_code}</td>
+                        <td className="py-2.5 px-3 font-medium">{s.supplier_name}</td>
+                        <td className="py-2.5 px-3" style={{ color: theme.muted }}>{s.category}</td>
+                        <td className="py-2.5 px-3 text-right font-mono">{s.lead_time_days}d</td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums">{s.po_count}</td>
+                        <td className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${s.actual_on_time_pct >= 93 ? "text-[#235E45]" : "text-[#B5382A]"}`}>
+                          {s.actual_on_time_pct.toFixed(1)}%
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums">{s.avg_fill_rate_pct.toFixed(1)}%</td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums">{s.avg_delay_days.toFixed(2)}d</td>
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold">{fmtUsd(s.total_procurement_spend)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+
             {isClothing && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <section
@@ -1634,6 +1688,81 @@ export function BrandAnalyticsView({
                           <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#235E45]">{r.restocked_count}</td>
                           <td className="py-2.5 px-3 text-right font-mono tabular-nums">{fmtUsd(r.refund_total)}</td>
                           <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#B5382A]">{fmtUsd(r.write_off_total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              </div>
+            )}
+
+            {isClothing && (extras.supplierReliability.length > 0 || extras.variantMovements.length > 0) && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <section
+                  className="lg:col-span-7 bg-white border overflow-x-auto"
+                  style={{ borderColor: theme.border }}
+                >
+                  <div
+                    className="px-5 py-3.5 border-b font-serif text-lg"
+                    style={{ borderColor: theme.border, backgroundColor: theme.headerBg }}
+                  >
+                    {isId ? "Keandalan Pemasok & Pengadaan" : "Supplier Reliability & Procurement"}
+                  </div>
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
+                        <th className="py-2.5 px-4">{isId ? "Kode" : "Code"}</th>
+                        <th className="py-2.5 px-3">{isId ? "Pemasok" : "Supplier"}</th>
+                        <th className="py-2.5 px-3 text-right">PO</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Tepat Waktu" : "On-Time"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Fill Rate" : "Fill Rate"}</th>
+                        <th className="py-2.5 px-4 text-right">{isId ? "Belanja" : "Spend"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {extras.supplierReliability.map((s) => (
+                        <tr key={s.supplier_code} className="border-b" style={{ borderColor: theme.headerBg }}>
+                          <td className="py-2.5 px-4 font-mono" style={{ color: theme.muted }}>{s.supplier_code}</td>
+                          <td className="py-2.5 px-3 font-medium">
+                            {s.supplier_name}
+                            <div className="text-[11px]" style={{ color: theme.muted }}>{s.category} ({s.lead_time_days}d)</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{s.po_count}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#235E45]">{s.actual_on_time_pct.toFixed(1)}%</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{s.avg_fill_rate_pct.toFixed(1)}%</td>
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold">{fmtUsd(s.total_procurement_spend)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+
+                <section
+                  className="lg:col-span-5 bg-white border overflow-x-auto"
+                  style={{ borderColor: theme.border }}
+                >
+                  <div
+                    className="px-5 py-3.5 border-b font-serif text-lg"
+                    style={{ borderColor: theme.border, backgroundColor: theme.headerBg }}
+                  >
+                    {isId ? "Buku Besar Mutasi Stok Varian" : "Variant Stock Movement Ledger"}
+                  </div>
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
+                        <th className="py-2.5 px-4">{isId ? "Jenis Mutasi" : "Movement Type"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Entri" : "Events"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Unit" : "Units"}</th>
+                        <th className="py-2.5 px-4 text-right">{isId ? "Nilai Biaya" : "Est. Cost Value"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {extras.variantMovements.map((m) => (
+                        <tr key={m.movement_type} className="border-b" style={{ borderColor: theme.headerBg }}>
+                          <td className="py-2.5 px-4 font-mono font-medium">{formatLabel(m.movement_type)}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{fmtNum(m.events)}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{fmtNum(m.total_units)} pcs</td>
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold">{fmtUsd(m.total_value)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1720,6 +1849,125 @@ export function BrandAnalyticsView({
               </div>
             )}
 
+            {isLogistics && extras.logisticsRoutes.length > 0 && (
+              <>
+                <section
+                  className="bg-white border overflow-x-auto"
+                  style={{ borderColor: theme.border }}
+                >
+                  <div
+                    className="px-5 py-3.5 border-b font-serif text-lg"
+                    style={{ borderColor: theme.border, backgroundColor: theme.headerBg }}
+                  >
+                    {isId ? "Kinerja Zona Rute Pengiriman" : "Delivery Route Zone Performance"}
+                  </div>
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
+                        <th className="py-2.5 px-4">{isId ? "Rute" : "Route"}</th>
+                        <th className="py-2.5 px-3">{isId ? "Zona" : "Zone"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Jarak" : "Avg Dist"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Kiriman" : "Shipments"}</th>
+                        <th className="py-2.5 px-3 text-right">On-Time SLA %</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Rata Waktu" : "Avg Time"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Pendapatan" : "Revenue"}</th>
+                        <th className="py-2.5 px-4 text-right">{isId ? "Margin Rute" : "Route Margin"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {extras.logisticsRoutes.map((rt) => (
+                        <tr key={rt.route_code} className="border-b" style={{ borderColor: theme.headerBg }}>
+                          <td className="py-2.5 px-4 font-mono font-semibold">{rt.route_code}</td>
+                          <td className="py-2.5 px-3 font-medium">{rt.zone_name}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{rt.avg_distance_km.toFixed(1)} km</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{fmtNum(rt.shipment_count)}</td>
+                          <td className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${rt.on_time_rate_pct >= 90 ? "text-[#235E45]" : "text-[#B5382A]"}`}>
+                            {rt.on_time_rate_pct.toFixed(1)}%
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{rt.avg_actual_min.toFixed(1)}m</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{fmtUsd(rt.total_shipping_revenue)}</td>
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#235E45]">{fmtUsd(rt.route_margin)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <section
+                    className="lg:col-span-6 bg-white border overflow-x-auto"
+                    style={{ borderColor: theme.border }}
+                  >
+                    <div
+                      className="px-5 py-3.5 border-b font-serif text-lg"
+                      style={{ borderColor: theme.border, backgroundColor: theme.headerBg }}
+                    >
+                      {isId ? "Kontrak Klien 3PL Eksternal" : "External 3PL Client Contracts"}
+                    </div>
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
+                          <th className="py-2.5 px-4">{isId ? "Kode" : "Code"}</th>
+                          <th className="py-2.5 px-3">{isId ? "Klien" : "Client"}</th>
+                          <th className="py-2.5 px-3 text-right">{isId ? "Min/Bln" : "Min/Mo"}</th>
+                          <th className="py-2.5 px-3 text-right">{isId ? "Tarif" : "Rate"}</th>
+                          <th className="py-2.5 px-4 text-right">SLA Target</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {extras.logisticsContracts.map((ct) => (
+                          <tr key={ct.contract_code} className="border-b" style={{ borderColor: theme.headerBg }}>
+                            <td className="py-2 px-4 font-mono">{ct.contract_code}</td>
+                            <td className="py-2 px-3 font-medium">
+                              {ct.client_name}
+                              <div className="text-[11px]" style={{ color: theme.muted }}>{ct.industry}</div>
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtNum(ct.monthly_min_shipments)}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtUsd(ct.rate_per_parcel)}</td>
+                            <td className="py-2 px-4 text-right font-mono tabular-nums text-[#235E45]">{ct.sla_target_pct.toFixed(1)}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </section>
+
+                  <section
+                    className="lg:col-span-6 bg-white border overflow-x-auto"
+                    style={{ borderColor: theme.border }}
+                  >
+                    <div
+                      className="px-5 py-3.5 border-b font-serif text-lg"
+                      style={{ borderColor: theme.border, backgroundColor: theme.headerBg }}
+                    >
+                      {isId ? "Log Perawatan Armada (15 Terbaru)" : "Fleet Maintenance Log (Recent 15)"}
+                    </div>
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
+                          <th className="py-2.5 px-4">{isId ? "Hari" : "Day"}</th>
+                          <th className="py-2.5 px-3">{isId ? "Unit" : "Vehicle"}</th>
+                          <th className="py-2.5 px-3">{isId ? "Jenis Servis" : "Service Type"}</th>
+                          <th className="py-2.5 px-3 text-right">{isId ? "Downtime" : "Downtime"}</th>
+                          <th className="py-2.5 px-4 text-right">{isId ? "Biaya" : "Cost"}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {extras.fleetMaintenance.map((fm, idx) => (
+                          <tr key={`${fm.sim_day}-${fm.vehicle_code}-${idx}`} className="border-b" style={{ borderColor: theme.headerBg }}>
+                            <td className="py-2 px-4 font-mono">D{String(fm.sim_day).padStart(3, "0")}</td>
+                            <td className="py-2 px-3 font-mono font-semibold">{fm.vehicle_code}</td>
+                            <td className="py-2 px-3">{fm.maintenance_type}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">{fm.downtime_hours.toFixed(1)}h</td>
+                            <td className="py-2 px-4 text-right font-mono tabular-nums text-[#B5382A]">{fmtUsd(fm.cost)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </section>
+                </div>
+              </>
+            )}
+
             {isBanking && (
               <section
                 className="bg-white border overflow-x-auto"
@@ -1768,6 +2016,96 @@ export function BrandAnalyticsView({
                   </tbody>
                 </table>
               </section>
+            )}
+
+            {isBanking && (extras.bankBranches.length > 0 || extras.bankScheduleHealth.length > 0) && (
+              <div className="space-y-6">
+                <section
+                  className="bg-white border overflow-x-auto"
+                  style={{ borderColor: theme.border }}
+                >
+                  <div
+                    className="px-5 py-3.5 border-b font-serif text-lg"
+                    style={{ borderColor: theme.border, backgroundColor: theme.headerBg }}
+                  >
+                    {isId ? "Kinerja Jaringan Cabang Bank" : "Branch Network Performance"}
+                  </div>
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
+                        <th className="py-2.5 px-4">{isId ? "Kode" : "Code"}</th>
+                        <th className="py-2.5 px-3">{isId ? "Cabang" : "Branch"}</th>
+                        <th className="py-2.5 px-3">{isId ? "Distrik" : "District"}</th>
+                        <th className="py-2.5 px-3">{isId ? "Manajer" : "Manager"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Rekening" : "Accounts"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Dana Pihak Ke-3" : "Deposits"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Kredit" : "Loans"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Saldo Kredit" : "Loan Balance"}</th>
+                        <th className="py-2.5 px-3 text-right">LDR %</th>
+                        <th className="py-2.5 px-4 text-right">NPL %</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {extras.bankBranches.map((br) => (
+                        <tr key={br.branch_code} className="border-b" style={{ borderColor: theme.headerBg }}>
+                          <td className="py-2.5 px-4 font-mono font-semibold">{br.branch_code}</td>
+                          <td className="py-2.5 px-3 font-medium">{br.branch_name}</td>
+                          <td className="py-2.5 px-3" style={{ color: theme.muted }}>{br.district}</td>
+                          <td className="py-2.5 px-3">{br.manager_name}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{br.account_count}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{fmtUsd(br.total_deposits, 0)}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{br.loan_count}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">{fmtUsd(br.total_loan_balance, 0)}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">{br.branch_ldr_pct.toFixed(1)}%</td>
+                          <td className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${br.branch_npl_pct <= 3 ? "text-[#235E45]" : "text-[#B5382A]"}`}>
+                            {br.branch_npl_pct.toFixed(2)}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+
+                <section
+                  className="bg-white border overflow-x-auto"
+                  style={{ borderColor: theme.border }}
+                >
+                  <div
+                    className="px-5 py-3.5 border-b font-serif text-lg"
+                    style={{ borderColor: theme.border, backgroundColor: theme.headerBg }}
+                  >
+                    {isId ? "Kesehatan Jadwal Angsuran Kredit" : "Loan Repayment Schedule Health"}
+                  </div>
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b font-mono uppercase" style={{ borderColor: theme.border, color: theme.muted }}>
+                        <th className="py-2.5 px-4">{isId ? "Tier Risiko" : "Risk Tier"}</th>
+                        <th className="py-2.5 px-3">{isId ? "Status Jadwal" : "Status"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Angsuran" : "Installments"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Pokok Terjadwal" : "Sched. Principal"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Bunga Terjadwal" : "Sched. Interest"}</th>
+                        <th className="py-2.5 px-3 text-right">{isId ? "Terbayar" : "Paid Amount"}</th>
+                        <th className="py-2.5 px-4 text-right">{isId ? "Rasio Koleksi" : "Collection %"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {extras.bankScheduleHealth.map((sc, idx) => (
+                        <tr key={`${sc.risk_tier}-${sc.schedule_status}-${idx}`} className="border-b" style={{ borderColor: theme.headerBg }}>
+                          <td className="py-2 px-4 font-mono font-semibold">{sc.risk_tier}</td>
+                          <td className="py-2 px-3 font-mono uppercase">{formatLabel(sc.schedule_status)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtNum(sc.installment_count)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtUsd(sc.total_scheduled_principal, 0)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtUsd(sc.total_scheduled_interest, 0)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold">{fmtUsd(sc.total_paid_amount, 0)}</td>
+                          <td className={`py-2 px-4 text-right font-mono tabular-nums font-semibold ${sc.collection_rate_pct >= 80 ? "text-[#235E45]" : "text-[#B5382A]"}`}>
+                            {sc.collection_rate_pct.toFixed(1)}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              </div>
             )}
           </div>
         )}

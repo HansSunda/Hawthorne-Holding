@@ -340,6 +340,23 @@ export async function simulateFnbDay(
     [fnbIds]
   );
 
+  const supRes = await client.query<{
+    id: number;
+    business_id: number;
+    supplier_code: string;
+    lead_time_days: number;
+    reliability_pct: string;
+  }>(
+    `SELECT id, business_id, supplier_code, lead_time_days, reliability_pct::text FROM suppliers WHERE business_id = ANY($1::int[]) AND is_active = true ORDER BY business_id, id`,
+    [fnbIds]
+  );
+  const suppliersByBiz = new Map<number, typeof supRes.rows>();
+  for (const s of supRes.rows) {
+    const arr = suppliersByBiz.get(s.business_id) ?? [];
+    arr.push(s);
+    suppliersByBiz.set(s.business_id, arr);
+  }
+
   const productsByBiz = new Map<number, SimProduct[]>();
   for (const r of prodRes.rows) {
     const item: SimProduct = {
@@ -1261,6 +1278,76 @@ export async function simulateFnbDay(
         pendingNewLots.map((l) => l.unit_cost),
       ]
     );
+
+    const poByBiz = new Map<number, { count: number; cost: number }>();
+    for (const lot of pendingNewLots) {
+      const cur = poByBiz.get(lot.business_id) ?? { count: 0, cost: 0 };
+      cur.count += 1;
+      cur.cost = round4(cur.cost + lot.qty_received * lot.unit_cost);
+      poByBiz.set(lot.business_id, cur);
+    }
+
+    const poBizIds: number[] = [];
+    const poSupIds: number[] = [];
+    const poCodes: string[] = [];
+    const poSimDays: number[] = [];
+    const poExpDays: number[] = [];
+    const poRecDays: number[] = [];
+    const poItems: number[] = [];
+    const poCosts: number[] = [];
+    const poOnTime: boolean[] = [];
+    const poFillRates: number[] = [];
+
+    for (const [bizId, agg] of poByBiz.entries()) {
+      const sups = suppliersByBiz.get(bizId);
+      if (!sups || sups.length === 0) continue;
+      const sup = sups[(simDay + bizId) % sups.length];
+      const onTime = rand() < Number(sup.reliability_pct) / 100;
+      const delay = onTime ? 0 : rand() < 0.7 ? 1 : 2;
+      const expectedDay = simDay + sup.lead_time_days;
+      const receivedDay = expectedDay + delay;
+      const fillRate = round2(onTime ? 97 + rand() * 3 : 90 + rand() * 7);
+
+      poBizIds.push(bizId);
+      poSupIds.push(sup.id);
+      poCodes.push(`PO-${sup.supplier_code}-D${String(simDay).padStart(3, "0")}`);
+      poSimDays.push(simDay);
+      poExpDays.push(expectedDay);
+      poRecDays.push(receivedDay);
+      poItems.push(agg.count);
+      poCosts.push(agg.cost);
+      poOnTime.push(onTime);
+      poFillRates.push(fillRate);
+    }
+
+    if (poCodes.length > 0) {
+      await client.query(
+        `
+        INSERT INTO purchase_orders (
+          business_id, supplier_id, po_code, sim_day, expected_day, received_day,
+          items_count, total_cost, on_time, fill_rate_pct, status
+        )
+        SELECT * FROM UNNEST(
+          $1::int[], $2::int[], $3::text[], $4::int[], $5::int[], $6::int[],
+          $7::int[], $8::numeric[], $9::boolean[], $10::numeric[], $11::text[]
+        )
+        ON CONFLICT (po_code) DO NOTHING
+        `,
+        [
+          poBizIds,
+          poSupIds,
+          poCodes,
+          poSimDays,
+          poExpDays,
+          poRecDays,
+          poItems,
+          poCosts,
+          poOnTime,
+          poFillRates,
+          poCodes.map(() => "received"),
+        ]
+      );
+    }
   }
 
   const dirtyAffs = Array.from(affinityMap.values()).filter((a) => a.dirty);

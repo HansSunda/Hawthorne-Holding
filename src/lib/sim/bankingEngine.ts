@@ -105,6 +105,12 @@ export async function simulateBankingDay(
     [bankId]
   );
 
+  const branchRes = await client.query<{ id: number }>(
+    `SELECT id FROM bank_branches WHERE bank_business_id = $1 AND is_active = true ORDER BY id`,
+    [bankId]
+  );
+  const branchIds = branchRes.rows.map((r) => r.id);
+
   const loanRes = await client.query<{
     id: string;
     loan_code: string;
@@ -215,6 +221,28 @@ export async function simulateBankingDay(
     txLoanIds.push(null);
     txAmounts.push(depositInterestExpense);
     txMemos.push("Daily external retail & SME deposit cost of funds");
+  }
+
+  // Representative retail & SME branch deposit/withdrawal & treasury sweep events
+  const cashFlowIsInflow = rand() >= 0.44;
+  txTypes.push(cashFlowIsInflow ? "deposit_inflow" : "withdrawal_outflow");
+  txIntercompany.push(false);
+  txCounterparties.push(null);
+  txLoanIds.push(null);
+  txAmounts.push(round2(2400 + rand() * 4800));
+  txMemos.push(
+    cashFlowIsInflow
+      ? "Retail & SME net customer branch deposit inflow"
+      : "Commercial client working capital withdrawal"
+  );
+
+  if (simDay % 5 === 0) {
+    txTypes.push("treasury_transfer");
+    txIntercompany.push(true);
+    txCounterparties.push(null);
+    txLoanIds.push(null);
+    txAmounts.push(round2(4500 + rand() * 3200));
+    txMemos.push("Holding cash-pool intercompany liquidity sweep");
   }
 
   const updatedLoanIds: number[] = [];
@@ -506,6 +534,8 @@ export async function simulateBankingDay(
       origFee = round4(requestedAmount * Math.max(0.001, effectiveOrigRate));
       const initAllowance = round4(requestedAmount * 0.005);
       const loanCode = `SV-LN-D${String(simDay).padStart(3, "0")}-${idx + 1}`;
+      const assignedBranchId =
+        branchIds.length > 0 ? branchIds[(simDay + idx) % branchIds.length] : null;
 
       const loanIns = await client.query<{ id: string }>(
         `
@@ -513,9 +543,9 @@ export async function simulateBankingDay(
           bank_business_id, loan_code, loan_scope, borrower_business_id,
           borrower_name, risk_tier, principal, outstanding_balance,
           interest_rate_apy, originated_day, days_past_due, status,
-          allowance_balance, collateral_ltv_pct
+          allowance_balance, collateral_ltv_pct, branch_id
         )
-        VALUES ($1, $2, 'external_sme', NULL, $3, $4, $5, $5, $6, $7, 0, 'active', $8, $9)
+        VALUES ($1, $2, 'external_sme', NULL, $3, $4, $5, $5, $6, $7, 0, 'active', $8, $9, $10)
         ON CONFLICT (loan_code) DO UPDATE SET
           outstanding_balance = EXCLUDED.outstanding_balance
         RETURNING id::text
@@ -530,10 +560,46 @@ export async function simulateBankingDay(
           simDay,
           initAllowance,
           collateralLtv,
+          assignedBranchId,
         ]
       );
 
       disbursedLoanId = Number(loanIns.rows[0].id);
+
+      const mPrin = round4(requestedAmount / 12);
+      const mInt = round4((requestedAmount * proposedApy) / 12);
+      const sLoanIds: number[] = [];
+      const sInst: number[] = [];
+      const sDue: number[] = [];
+      const sPrinArr: number[] = [];
+      const sIntArr: number[] = [];
+      for (let inst = 1; inst <= 12; inst++) {
+        sLoanIds.push(disbursedLoanId);
+        sInst.push(inst);
+        sDue.push(simDay + inst * 30);
+        sPrinArr.push(mPrin);
+        sIntArr.push(mInt);
+      }
+      await client.query(
+        `
+        INSERT INTO bank_loan_schedules (
+          loan_id, installment_no, due_day, scheduled_principal, scheduled_interest, paid_amount, status
+        )
+        SELECT * FROM UNNEST(
+          $1::bigint[], $2::int[], $3::int[], $4::numeric[], $5::numeric[], $6::numeric[], $7::text[]
+        )
+        ON CONFLICT (loan_id, installment_no) DO NOTHING
+        `,
+        [
+          sLoanIds,
+          sInst,
+          sDue,
+          sPrinArr,
+          sIntArr,
+          sInst.map(() => 0),
+          sInst.map(() => "due"),
+        ]
+      );
       totalLoans = round4(totalLoans + requestedAmount);
       originationFeeIncome = round4(originationFeeIncome + origFee);
       loanLossProvision = round4(loanLossProvision + initAllowance);
@@ -595,6 +661,29 @@ export async function simulateBankingDay(
       ]
     );
   }
+
+  // Update maturing loan repayment schedule installments through simDay
+  await client.query(
+    `
+    UPDATE bank_loan_schedules AS s
+    SET
+      status = CASE
+        WHEN l.status IN ('active', 'repaid') THEN 'paid'
+        WHEN l.status = 'written_off' THEN 'defaulted'
+        ELSE 'overdue'
+      END,
+      paid_amount = CASE
+        WHEN l.status IN ('active', 'repaid') THEN ROUND((s.scheduled_principal + s.scheduled_interest)::numeric, 4)
+        ELSE s.paid_amount
+      END
+    FROM bank_loans l
+    WHERE l.id = s.loan_id
+      AND l.bank_business_id = $1
+      AND s.due_day <= $2
+      AND s.status = 'due'
+    `,
+    [bankId, simDay]
+  );
 
   if (txTypes.length > 0) {
     await client.query(

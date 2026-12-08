@@ -100,6 +100,22 @@ const ALLOWED_EXPORT_QUERIES: Record<
     filteredBySlug:
       "SELECT * FROM v_fnb_inventory_waste WHERE slug = $1 ORDER BY code",
   },
+  v_supplier_reliability_summary: {
+    base: "SELECT * FROM v_supplier_reliability_summary ORDER BY slug, supplier_code",
+    filteredBySlug:
+      "SELECT * FROM v_supplier_reliability_summary WHERE slug = $1 ORDER BY supplier_code",
+  },
+  v_logistics_route_contract_perf: {
+    base: "SELECT * FROM v_logistics_route_contract_perf ORDER BY route_code",
+    filteredBySlug:
+      "SELECT * FROM v_logistics_route_contract_perf WHERE slug = $1 ORDER BY route_code",
+  },
+  v_bank_branch_performance: {
+    base: "SELECT * FROM v_bank_branch_performance ORDER BY branch_code",
+  },
+  v_bank_repayment_schedule_health: {
+    base: "SELECT * FROM v_bank_repayment_schedule_health ORDER BY branch_code, risk_tier, schedule_status",
+  },
 };
 
 function escapeCsvCell(val: unknown): string {

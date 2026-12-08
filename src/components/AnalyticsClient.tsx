@@ -58,6 +58,22 @@ const STAR_SCHEMA_EXPORTS = [
   { name: "fact_orders_header", label: "fact_orders_header (Orders Microdata)" },
   { name: "fact_shipments_sla", label: "fact_shipments_sla (Parcels Microdata)" },
   { name: "v_fnb_inventory_waste", label: "v_fnb_inventory_waste (Spoilage)" },
+  {
+    name: "v_supplier_reliability_summary",
+    label: "v_supplier_reliability_summary (Procurement & SLA)",
+  },
+  {
+    name: "v_logistics_route_contract_perf",
+    label: "v_logistics_route_contract_perf (Zone SLA & Margin)",
+  },
+  {
+    name: "v_bank_branch_performance",
+    label: "v_bank_branch_performance (Branch LDR & NPL)",
+  },
+  {
+    name: "v_bank_repayment_schedule_health",
+    label: "v_bank_repayment_schedule_health (Loan Installments)",
+  },
 ];
 
 function fmtUsd(val: number): string {

@@ -207,6 +207,23 @@ export async function simulateClothingDay(
        AND $2 <= end_day`,
     [brandIds, simDay]
   );
+
+  const supRes = await client.query<{
+    id: number;
+    business_id: number;
+    supplier_code: string;
+    lead_time_days: number;
+    reliability_pct: string;
+  }>(
+    `SELECT id, business_id, supplier_code, lead_time_days, reliability_pct::text FROM suppliers WHERE business_id = ANY($1::int[]) AND is_active = true ORDER BY business_id, id`,
+    [brandIds]
+  );
+  const suppliersByBiz = new Map<number, typeof supRes.rows>();
+  for (const s of supRes.rows) {
+    const arr = suppliersByBiz.get(s.business_id) ?? [];
+    arr.push(s);
+    suppliersByBiz.set(s.business_id, arr);
+  }
   const productMarkdownMap = new Map<number, number>();
   const brandHasMarkdown = new Map<number, number>();
   for (const m of mdRes.rows) {
@@ -306,6 +323,16 @@ export async function simulateClothingDay(
   }
 
   const pendingOrders: PendingOrder[] = [];
+  const pendingMovements: Array<{
+    business_id: number;
+    variant_id: number;
+    sim_day: number;
+    movement_type: "restock" | "sale" | "return_restock" | "write_off";
+    qty_delta: number;
+    unit_cost: number;
+    note: string;
+  }> = [];
+  const pendingRestockPos = new Map<number, { items: number; cost: number }>();
   const pendingPnl: Array<{
     business_id: number;
     sim_day: number;
@@ -485,7 +512,26 @@ export async function simulateClothingDay(
           unitCost: restockable ? 0 : unitCost,
           restockable,
         };
+        pendingMovements.push({
+          business_id: biz.id,
+          variant_id: chosenVar.variant_id,
+          sim_day: simDay,
+          movement_type: restockable ? "return_restock" : "write_off",
+          qty_delta: restockable ? 1 : -1,
+          unit_cost: unitCost,
+          note: `Return ${returnCandidate.reason}`,
+        });
       }
+
+      pendingMovements.push({
+        business_id: biz.id,
+        variant_id: chosenVar.variant_id,
+        sim_day: simDay,
+        movement_type: "sale",
+        qty_delta: -1,
+        unit_cost: unitCost,
+        note: `Apparel ${channel} sale`,
+      });
 
       const satisfactionScore = round2(
         isReturned
@@ -563,6 +609,19 @@ export async function simulateClothingDay(
           inventoryPurchasesCash = round4(
             inventoryPurchasesCash + buyQty * v.unit_cost
           );
+          pendingMovements.push({
+            business_id: biz.id,
+            variant_id: v.variant_id,
+            sim_day: simDay,
+            movement_type: "restock",
+            qty_delta: buyQty,
+            unit_cost: v.unit_cost,
+            note: `Auto-replenish to par ${parTarget}`,
+          });
+          const curPo = pendingRestockPos.get(biz.id) ?? { items: 0, cost: 0 };
+          curPo.items += buyQty;
+          curPo.cost = round4(curPo.cost + buyQty * v.unit_cost);
+          pendingRestockPos.set(biz.id, curPo);
         }
       }
     }
@@ -883,6 +942,60 @@ export async function simulateClothingDay(
         dirtyVars.map((v) => v.days_on_hand),
       ]
     );
+  }
+
+  if (pendingMovements.length > 0) {
+    await client.query(
+      `
+      INSERT INTO variant_stock_movements (
+        business_id, variant_id, sim_day, movement_type, qty_delta, unit_cost, note
+      )
+      SELECT * FROM UNNEST(
+        $1::int[], $2::bigint[], $3::int[], $4::text[], $5::int[], $6::numeric[], $7::text[]
+      )
+      `,
+      [
+        pendingMovements.map((m) => m.business_id),
+        pendingMovements.map((m) => m.variant_id),
+        pendingMovements.map((m) => m.sim_day),
+        pendingMovements.map((m) => m.movement_type),
+        pendingMovements.map((m) => m.qty_delta),
+        pendingMovements.map((m) => m.unit_cost),
+        pendingMovements.map((m) => m.note),
+      ]
+    );
+  }
+
+  if (pendingRestockPos.size > 0) {
+    for (const [bizId, agg] of pendingRestockPos.entries()) {
+      const sups = suppliersByBiz.get(bizId);
+      if (!sups || sups.length === 0) continue;
+      const sup = sups[(simDay + bizId) % sups.length];
+      const onTime = rand() < Number(sup.reliability_pct) / 100;
+      const delay = onTime ? 0 : 1;
+      await client.query(
+        `
+        INSERT INTO purchase_orders (
+          business_id, supplier_id, po_code, sim_day, expected_day, received_day,
+          items_count, total_cost, on_time, fill_rate_pct, status
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'received')
+        ON CONFLICT (po_code) DO NOTHING
+        `,
+        [
+          bizId,
+          sup.id,
+          `PO-${sup.supplier_code}-D${String(simDay).padStart(3, "0")}`,
+          simDay,
+          simDay + sup.lead_time_days,
+          simDay + sup.lead_time_days + delay,
+          agg.items,
+          agg.cost,
+          onTime,
+          round2(onTime ? 97 + rand() * 3 : 91 + rand() * 6),
+        ]
+      );
+    }
   }
 
   const dirtyAffs = Array.from(affinityMap.values()).filter((a) => a.dirty);

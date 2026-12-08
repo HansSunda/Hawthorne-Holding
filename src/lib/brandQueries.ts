@@ -1973,6 +1973,71 @@ export interface BrandAnalyticsExtras {
     provisions: number;
     recoveries: number;
   };
+  supplierReliability: Array<{
+    supplier_code: string;
+    supplier_name: string;
+    category: string;
+    lead_time_days: number;
+    po_count: number;
+    actual_on_time_pct: number;
+    avg_fill_rate_pct: number;
+    total_procurement_spend: number;
+    avg_delay_days: number;
+  }>;
+  variantMovements: Array<{
+    movement_type: string;
+    events: number;
+    total_units: number;
+    total_value: number;
+  }>;
+  logisticsRoutes: Array<{
+    route_code: string;
+    zone_name: string;
+    avg_distance_km: number;
+    shipment_count: number;
+    on_time_rate_pct: number;
+    avg_actual_min: number;
+    total_shipping_revenue: number;
+    route_margin: number;
+  }>;
+  logisticsContracts: Array<{
+    contract_code: string;
+    client_name: string;
+    industry: string;
+    monthly_min_shipments: number;
+    rate_per_parcel: number;
+    sla_target_pct: number;
+    status: string;
+  }>;
+  fleetMaintenance: Array<{
+    sim_day: number;
+    vehicle_code: string;
+    maintenance_type: string;
+    downtime_hours: number;
+    cost: number;
+    status: string;
+  }>;
+  bankBranches: Array<{
+    branch_code: string;
+    branch_name: string;
+    district: string;
+    manager_name: string;
+    account_count: number;
+    total_deposits: number;
+    loan_count: number;
+    total_loan_balance: number;
+    branch_ldr_pct: number;
+    branch_npl_pct: number;
+  }>;
+  bankScheduleHealth: Array<{
+    risk_tier: string;
+    schedule_status: string;
+    installment_count: number;
+    total_scheduled_principal: number;
+    total_scheduled_interest: number;
+    total_paid_amount: number;
+    collection_rate_pct: number;
+  }>;
 }
 
 export async function loadBrandAnalyticsExtras(
@@ -2009,6 +2074,13 @@ export async function loadBrandAnalyticsExtras(
     bankRatioRows,
     bankTxMixRows,
     bankDayTypeRows,
+    supRelRows,
+    varMoveRows,
+    logRouteRows,
+    logContractRows,
+    fleetMaintRows,
+    bankBranchRows,
+    bankSchedRows,
   ] = await Promise.all([
     sql`
       SELECT
@@ -2466,6 +2538,122 @@ export async function loadBrandAnalyticsExtras(
           GROUP BY 1
         `
       : Promise.resolve([]),
+    isCommerce
+      ? sql`
+          SELECT
+            supplier_code,
+            supplier_name,
+            category,
+            lead_time_days,
+            po_count,
+            actual_on_time_pct::float8 AS actual_on_time_pct,
+            avg_fill_rate_pct::float8 AS avg_fill_rate_pct,
+            total_procurement_spend::float8 AS total_procurement_spend,
+            avg_delay_days::float8 AS avg_delay_days
+          FROM v_supplier_reliability_summary
+          WHERE business_id = ${brand.id}
+          ORDER BY total_procurement_spend DESC
+        `
+      : Promise.resolve([]),
+    brand.sector === "clothing"
+      ? sql`
+          SELECT
+            movement_type,
+            COUNT(*)::int AS events,
+            COALESCE(SUM(ABS(qty_delta)), 0)::int AS total_units,
+            ROUND(COALESCE(SUM(ABS(qty_delta) * unit_cost), 0), 2)::float8 AS total_value
+          FROM variant_stock_movements
+          WHERE business_id = ${brand.id}
+          GROUP BY movement_type
+          ORDER BY total_units DESC
+        `
+      : Promise.resolve([]),
+    brand.sector === "logistics"
+      ? sql`
+          SELECT
+            route_code,
+            zone_name,
+            avg_distance_km::float8 AS avg_distance_km,
+            shipment_count,
+            on_time_rate_pct::float8 AS on_time_rate_pct,
+            avg_actual_min::float8 AS avg_actual_min,
+            total_shipping_revenue::float8 AS total_shipping_revenue,
+            route_margin::float8 AS route_margin
+          FROM v_logistics_route_contract_perf
+          WHERE business_id = ${brand.id}
+          ORDER BY route_code
+        `
+      : Promise.resolve([]),
+    brand.sector === "logistics"
+      ? sql`
+          SELECT
+            contract_code,
+            client_name,
+            industry,
+            monthly_min_shipments,
+            rate_per_parcel::float8 AS rate_per_parcel,
+            sla_target_pct::float8 AS sla_target_pct,
+            status
+          FROM logistics_contracts
+          WHERE business_id = ${brand.id}
+          ORDER BY monthly_min_shipments DESC
+        `
+      : Promise.resolve([]),
+    brand.sector === "logistics"
+      ? sql`
+          SELECT
+            sim_day,
+            vehicle_code,
+            maintenance_type,
+            downtime_hours::float8 AS downtime_hours,
+            cost::float8 AS cost,
+            status
+          FROM fleet_maintenance_events
+          WHERE business_id = ${brand.id}
+          ORDER BY sim_day DESC, id DESC
+          LIMIT 15
+        `
+      : Promise.resolve([]),
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            branch_code,
+            branch_name,
+            district,
+            manager_name,
+            account_count,
+            total_deposits::float8 AS total_deposits,
+            loan_count,
+            total_loan_balance::float8 AS total_loan_balance,
+            branch_ldr_pct::float8 AS branch_ldr_pct,
+            branch_npl_pct::float8 AS branch_npl_pct
+          FROM v_bank_branch_performance
+          WHERE bank_business_id = ${brand.id}
+          ORDER BY branch_code
+        `
+      : Promise.resolve([]),
+    brand.sector === "banking"
+      ? sql`
+          SELECT
+            risk_tier,
+            schedule_status,
+            SUM(installment_count)::int AS installment_count,
+            ROUND(COALESCE(SUM(total_scheduled_principal), 0), 2)::float8 AS total_scheduled_principal,
+            ROUND(COALESCE(SUM(total_scheduled_interest), 0), 2)::float8 AS total_scheduled_interest,
+            ROUND(COALESCE(SUM(total_paid_amount), 0), 2)::float8 AS total_paid_amount,
+            ROUND(
+              COALESCE(
+                100.0 * SUM(total_paid_amount) / NULLIF(SUM(total_scheduled_principal + total_scheduled_interest), 0),
+                0
+              )::numeric,
+              2
+            )::float8 AS collection_rate_pct
+          FROM v_bank_repayment_schedule_health
+          WHERE bank_business_id = ${brand.id}
+          GROUP BY risk_tier, schedule_status
+          ORDER BY risk_tier, schedule_status
+        `
+      : Promise.resolve([]),
   ]);
 
   const productBreakdown = prodRows as BrandAnalyticsExtras["productBreakdown"];
@@ -2607,6 +2795,13 @@ export async function loadBrandAnalyticsExtras(
     bankLatestRatios:
       (bankRatioRows[0] as BrandAnalyticsExtras["bankLatestRatios"]) ?? null,
     bankFeeMetrics: feeRow,
+    supplierReliability: supRelRows as BrandAnalyticsExtras["supplierReliability"],
+    variantMovements: varMoveRows as BrandAnalyticsExtras["variantMovements"],
+    logisticsRoutes: logRouteRows as BrandAnalyticsExtras["logisticsRoutes"],
+    logisticsContracts: logContractRows as BrandAnalyticsExtras["logisticsContracts"],
+    fleetMaintenance: fleetMaintRows as BrandAnalyticsExtras["fleetMaintenance"],
+    bankBranches: bankBranchRows as BrandAnalyticsExtras["bankBranches"],
+    bankScheduleHealth: bankSchedRows as BrandAnalyticsExtras["bankScheduleHealth"],
   };
 }
 
