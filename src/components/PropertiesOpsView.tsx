@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Building2,
   Wrench,
@@ -15,6 +15,10 @@ import {
   Lock,
   ArrowUpRight,
   Search,
+  Play,
+  Pause,
+  RefreshCw,
+  RotateCcw,
 } from "lucide-react";
 import { AdvanceDaysControl } from "@/components/AdvanceDaysControl";
 import type { BrandTheme } from "@/lib/brandThemes";
@@ -48,15 +52,57 @@ export function PropertiesOpsView({
   dataset,
 }: PropertiesOpsViewProps) {
   const router = useRouter();
-  const { locale, fmtUsd, fmtPct, fmtDate } = useI18n();
+  const { locale, t, fmtUsd, fmtPct, fmtDate } = useI18n();
   const isId = locale === "id";
   const canManage = user?.role === "manager" || user?.role === "admin";
+  const isAdmin = user?.role === "admin";
   const currentSimDay = clock?.current_sim_day ?? brand.current_sim_day;
 
   const [activeTab, setActiveTab] = useState<OpsTab>("properties");
+  const [busy, setBusy] = useState(false);
   const [advancing, setAdvancing] = useState(false);
+  const [advanceProgress, setAdvanceProgress] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [isAutoRunning, setIsAutoRunning] = useState(Boolean(brand.is_auto_running));
+  const [speed, setSpeed] = useState<number>(clock?.speed_multiplier ?? 1);
+  const [seedInput, setSeedInput] = useState("20260101");
+
+  useEffect(() => {
+    setIsAutoRunning(Boolean(brand.is_auto_running));
+  }, [brand.is_auto_running]);
+
+  useEffect(() => {
+    if (typeof clock?.speed_multiplier === "number") {
+      setSpeed(clock.speed_multiplier);
+    }
+  }, [clock?.speed_multiplier]);
+
+  useEffect(() => {
+    if (!isAutoRunning) return;
+    const id = setInterval(async () => {
+      try {
+        const res = await fetch("/api/ops/tick", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          ticked?: boolean;
+          result?: { toDay: number };
+        };
+        if (data.ticked) {
+          setFeedback({
+            type: "ok",
+            text: isId
+              ? `Auto-Run mensimulasikan Hari ${data.result?.toDay} untuk ${brand.brand_name}.`
+              : `Auto-Run simulated Day ${data.result?.toDay} for ${brand.brand_name}.`,
+          });
+          router.refresh();
+        }
+      } catch {
+        // ignore polling error
+      }
+    }, 15000);
+    return () => clearInterval(id);
+  }, [isAutoRunning, brand.brand_name, isId, router]);
 
   const {
     properties,
@@ -138,32 +184,174 @@ export function PropertiesOpsView({
   const [sellPropBuyer, setSellPropBuyer] = useState("Pacific Institutional REIT");
   const [sellPropPrice, setSellPropPrice] = useState("");
 
-  async function handleAdvance(days: number) {
+  async function toggleBrandAuto() {
     if (!canManage) return;
-    setAdvancing(true);
+    setBusy(true);
+    setFeedback(null);
+    const nextEnabled = !isAutoRunning;
+    try {
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_company_auto",
+          businessId: brand.id,
+          enabled: nextEnabled,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFeedback({ type: "err", text: data.error ?? "Failed to update Auto-Run toggle." });
+        return;
+      }
+      setIsAutoRunning(nextEnabled);
+      setFeedback({
+        type: "ok",
+        text: `${brand.brand_name} Auto-Run ${nextEnabled ? "STARTED" : "PAUSED"}.`,
+      });
+      router.refresh();
+    } catch {
+      setFeedback({ type: "err", text: "Network error updating Auto-Run toggle." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateSpeed(nextSpeed: number) {
+    if (!canManage) return;
+    setSpeed(nextSpeed);
     setFeedback(null);
     try {
       const res = await fetch("/api/ops/sim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ days }),
+        body: JSON.stringify({
+          action: "set_speed",
+          speed_multiplier: nextSpeed,
+        }),
       });
-      const data = (await res.json()) as { error?: string; toDay?: number; maxAbsDrift?: number };
+      const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setFeedback({ type: "err", text: data.error ?? "Simulation advance failed." });
-      } else {
-        setFeedback({
-          type: "ok",
-          text: isId
-            ? `Simulasi dimajukan ke Hari ${data.toDay} (Max Drift: ${(data.maxAbsDrift ?? 0).toFixed(4)}).`
-            : `Simulation advanced to Day ${data.toDay} (Max Drift: ${(data.maxAbsDrift ?? 0).toFixed(4)}).`,
-        });
-        router.refresh();
+        setFeedback({ type: "err", text: data.error ?? "Failed to update simulation speed." });
+        return;
       }
+      setFeedback({
+        type: "ok",
+        text: isId
+          ? `Kecepatan Auto-Run diperbarui ke ${nextSpeed}×.`
+          : `Auto-Run cadence updated to ${nextSpeed}×.`,
+      });
+      router.refresh();
+    } catch {
+      setFeedback({ type: "err", text: "Network error updating speed." });
+    }
+  }
+
+  async function resetDataset() {
+    if (!isAdmin) return;
+    if (
+      !window.confirm(
+        isId
+          ? "Reset seluruh dataset Hawthorne Holding (ke-10 perusahaan termasuk Hawthorne Properties) kembali ke Hari 0 (2026-01-01) dengan seed ini? Seluruh transaksi, P&L, dan log simulasi akan di-reset."
+          : "Reset the entire Hawthorne Holding dataset (all 10 companies including Hawthorne Properties) back to Day 0 (2026-01-01) with this seed? All transactions, P&L, and simulation logs will be reset."
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const seedNum = Number(seedInput) || 20260101;
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset_simulation", seed: seedNum }),
+      });
+      const data = (await res.json()) as { error?: string; seed?: number };
+      if (!res.ok) {
+        setFeedback({ type: "err", text: data.error ?? "Failed to reset dataset." });
+        return;
+      }
+      setIsAutoRunning(false);
+      setSpeed(1);
+      setFeedback({
+        type: "ok",
+        text: isId
+          ? `Dataset di-reset bersih ke Hari 0 (2026-01-01) dengan seed deterministik ${data.seed ?? seedNum}.`
+          : `Dataset reset cleanly to Day 0 (2026-01-01) with deterministic seed ${data.seed ?? seedNum}.`,
+      });
+      router.refresh();
+    } catch {
+      setFeedback({ type: "err", text: "Network error while resetting dataset." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAdvance(requestedDays: number) {
+    if (!canManage) return;
+    const totalDays = Math.max(1, Math.min(365, Math.floor(Number(requestedDays) || 1)));
+    const CHUNK_SIZE = 7;
+
+    setBusy(true);
+    setAdvancing(true);
+    setAdvanceProgress(totalDays > CHUNK_SIZE ? `0/${totalDays}D` : null);
+    setFeedback(null);
+
+    let remaining = totalDays;
+    let completed = 0;
+    let lastToDay = 0;
+
+    try {
+      while (remaining > 0) {
+        const chunk = Math.min(CHUNK_SIZE, remaining);
+        if (totalDays > CHUNK_SIZE) {
+          setAdvanceProgress(`${completed}/${totalDays}D`);
+        }
+        const res = await fetch("/api/ops/sim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "advance",
+            days: chunk,
+            respectAutoToggles: isAutoRunning,
+          }),
+        });
+        const data = (await res.json()) as {
+          error?: string;
+          result?: { toDay: number; maxAbsDrift?: number };
+        };
+        if (!res.ok || !data.result) {
+          setFeedback({ type: "err", text: data.error ?? "Simulation advance failed." });
+          if (completed > 0) {
+            router.refresh();
+          }
+          return;
+        }
+        lastToDay = data.result.toDay;
+        completed += chunk;
+        remaining -= chunk;
+        if (totalDays > CHUNK_SIZE) {
+          setAdvanceProgress(`${completed}/${totalDays}D`);
+        }
+      }
+
+      setFeedback({
+        type: "ok",
+        text: isId
+          ? `Simulasi dijalankan ${totalDays} hari hingga Hari ${lastToDay}.`
+          : `Simulated ${totalDays} day(s) through Day ${lastToDay}.`,
+      });
+      router.refresh();
     } catch {
       setFeedback({ type: "err", text: "Network error advancing simulation." });
+      if (completed > 0) {
+        router.refresh();
+      }
     } finally {
+      setAdvanceProgress(null);
       setAdvancing(false);
+      setBusy(false);
     }
   }
 
@@ -283,15 +471,86 @@ export function PropertiesOpsView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+            <button
+              type="button"
+              disabled={!canManage || busy}
+              onClick={() => void toggleBrandAuto()}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 border transition-colors disabled:opacity-50 cursor-pointer ${
+                isAutoRunning
+                  ? "bg-[#263B35] text-white border-[#263B35]"
+                  : "bg-white hover:border-black"
+              }`}
+              style={isAutoRunning ? undefined : { borderColor: theme.ink, color: theme.ink }}
+            >
+              {isAutoRunning ? (
+                <>
+                  <Pause className="w-3.5 h-3.5" /> {t.common.paused}
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5" /> {t.ops.enableAll.split(" ")[0]}
+                </>
+              )}
+            </button>
+            <select
+              aria-label="Simulation speed"
+              disabled={!canManage || busy}
+              value={String(speed)}
+              onChange={(e) => void updateSpeed(Number(e.target.value))}
+              className="px-2.5 py-2 bg-white border disabled:opacity-50"
+              style={{ borderColor: theme.border, color: theme.ink }}
+            >
+              <option value="1">1× (5m/day)</option>
+              <option value="4">4× (75s/day)</option>
+              <option value="12">12× (25s/day)</option>
+            </select>
+            <div className="h-6 w-px mx-0.5 hidden sm:block" style={{ backgroundColor: theme.border }} />
             <AdvanceDaysControl
-              disabled={!canManage}
+              disabled={!canManage || busy}
               advancing={advancing}
+              progressLabel={advanceProgress}
               onAdvance={handleAdvance}
               inkColor={theme.ink}
               borderColor={theme.border}
               mutedColor={theme.muted}
             />
+            {isAdmin && (
+              <div
+                className="flex items-center border bg-white"
+                style={{ borderColor: theme.border }}
+              >
+                <input
+                  type="number"
+                  aria-label="Deterministic seed"
+                  value={seedInput}
+                  onChange={(e) => setSeedInput(e.target.value)}
+                  disabled={busy}
+                  className="w-24 px-2 py-2 text-xs font-mono focus:outline-none disabled:opacity-50"
+                />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void resetDataset()}
+                  className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-mono uppercase text-[#B5382A] border-l hover:bg-[#B5382A]/10 disabled:opacity-50 cursor-pointer"
+                  style={{ borderColor: theme.border }}
+                  title="Reset Holding dataset back to Day 0 (Admin only)"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {t.common.reset}
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => router.refresh()}
+              className="p-2 border bg-white hover:border-black cursor-pointer"
+              style={{ borderColor: theme.border, color: theme.muted }}
+              title="Refresh Ledger"
+              aria-label="Refresh Ledger"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
             <Link
               href={`/brands/${brand.slug}`}
               className="px-3 py-2 border bg-white text-xs font-mono hover:opacity-85"
