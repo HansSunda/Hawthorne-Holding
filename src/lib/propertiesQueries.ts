@@ -483,3 +483,155 @@ export async function loadPropertyDetail(
     financing: finRows as PropertyFinancingRow[],
   };
 }
+
+export interface PropertyTenantDirectoryRow {
+  id: number;
+  tenant_code: string;
+  tenant_name: string;
+  tenant_type: string;
+  industry: string;
+  credit_rating: string;
+  payment_reliability: number;
+}
+
+export interface PropertyOpsLeaseRow extends PropertyLeaseRow {
+  property_id: number;
+  property_code: string;
+  property_name: string;
+}
+
+export interface PropertyOpsMaintenanceRow extends PropertyMaintenanceRow {
+  property_id: number;
+  property_code: string;
+  property_name: string;
+}
+
+export interface PropertySaleRow {
+  id: number;
+  sale_code: string;
+  project_name: string | null;
+  sim_day: number;
+  sim_date: string;
+  buyer_name: string;
+  unit_label: string;
+  units_count: number;
+  sale_price: number;
+  cost_of_sales: number;
+  development_profit: number;
+  division: string;
+}
+
+export interface PropertyBankAppRow {
+  id: number;
+  application_code: string;
+  sim_day: number;
+  applicant_name: string;
+  requested_amount: number;
+  dscr: number;
+  collateral_ltv_pct: number;
+  proposed_apy: number;
+  decision: string;
+  rejection_reason: string | null;
+}
+
+export interface PropertyOpsDataset extends PropertyPortfolioDataset {
+  tenants: PropertyTenantDirectoryRow[];
+  leases: PropertyOpsLeaseRow[];
+  maintenanceLogs: PropertyOpsMaintenanceRow[];
+  sales: PropertySaleRow[];
+  bankApps: PropertyBankAppRow[];
+}
+
+export async function loadPropertyOpsDataset(
+  ctx: BrandBaseContext
+): Promise<PropertyOpsDataset> {
+  const sql = getSql();
+  const bizId = ctx.brand.id;
+
+  const [base, tenRows, leaseRows, maintRows, saleRows, appRows] =
+    await Promise.all([
+      loadPropertyPortfolioOverview(ctx),
+      sql`
+        SELECT
+          id, tenant_code, tenant_name, tenant_type, industry,
+          credit_rating, payment_reliability::float8 AS payment_reliability
+        FROM property_tenants
+        WHERE business_id = ${bizId}
+        ORDER BY id ASC
+      `,
+      sql`
+        SELECT
+          l.id::int AS id, l.property_id, p.property_code, p.property_name,
+          l.lease_code, t.tenant_code, t.tenant_name, t.tenant_type,
+          t.industry, t.credit_rating, l.units_leased,
+          l.monthly_rent::float8 AS monthly_rent,
+          l.monthly_service_charge::float8 AS monthly_service_charge,
+          l.security_deposit::float8 AS security_deposit,
+          l.start_day, l.end_day, l.duration_months, l.is_intercompany,
+          l.arrears_balance::float8 AS arrears_balance,
+          l.days_overdue, l.status
+        FROM property_leases l
+        JOIN properties p ON p.id = l.property_id
+        JOIN property_tenants t ON t.id = l.tenant_id
+        WHERE l.business_id = ${bizId}
+        ORDER BY
+          CASE l.status
+            WHEN 'expiring_soon' THEN 1
+            WHEN 'active' THEN 2
+            WHEN 'pending' THEN 3
+            ELSE 4
+          END,
+          l.arrears_balance DESC,
+          l.id DESC
+      `,
+      sql`
+        SELECT
+          ml.id::int AS id, ml.property_id, p.property_code, p.property_name,
+          ml.sim_day, ml.sim_date::text AS sim_date,
+          ml.maintenance_type, ml.category, ml.vendor_name,
+          ml.cost::float8 AS cost, ml.status, ml.notes
+        FROM property_maintenance_logs ml
+        JOIN properties p ON p.id = ml.property_id
+        WHERE ml.business_id = ${bizId}
+        ORDER BY ml.sim_day DESC, ml.id DESC
+        LIMIT 60
+      `,
+      sql`
+        SELECT
+          ps.id::int AS id, ps.sale_code, dp.project_name,
+          ps.sim_day, ps.sim_date::text AS sim_date,
+          ps.buyer_name, ps.unit_label, ps.units_count,
+          ps.sale_price::float8 AS sale_price,
+          ps.cost_of_sales::float8 AS cost_of_sales,
+          ps.development_profit::float8 AS development_profit,
+          ps.division
+        FROM property_sales ps
+        LEFT JOIN development_projects dp ON dp.id = ps.project_id
+        WHERE ps.business_id = ${bizId}
+        ORDER BY ps.sim_day DESC, ps.id DESC
+        LIMIT 50
+      `,
+      sql`
+        SELECT
+          id::int AS id, application_code, sim_day, applicant_name,
+          requested_amount::float8 AS requested_amount,
+          dscr::float8 AS dscr,
+          collateral_ltv_pct::float8 AS collateral_ltv_pct,
+          proposed_apy::float8 AS proposed_apy,
+          decision, rejection_reason
+        FROM bank_loan_applications
+        WHERE borrower_business_id = ${bizId}
+        ORDER BY sim_day DESC, id DESC
+        LIMIT 20
+      `,
+    ]);
+
+  return {
+    ...base,
+    tenants: tenRows as PropertyTenantDirectoryRow[],
+    leases: leaseRows as PropertyOpsLeaseRow[],
+    maintenanceLogs: maintRows as PropertyOpsMaintenanceRow[],
+    sales: saleRows as PropertySaleRow[],
+    bankApps: appRows as PropertyBankAppRow[],
+  };
+}

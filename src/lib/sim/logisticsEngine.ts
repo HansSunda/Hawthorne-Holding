@@ -18,6 +18,7 @@ export interface LogisticsDaySummary {
   externalRevenue: number;
   netProfit: number;
   maxAbsDrift: number;
+  icWarehouseRentPaid: number;
   cairnMdrLink: SubsidiaryMdrLink;
 }
 
@@ -26,7 +27,7 @@ export async function simulateLogisticsDay(
   simDay: number,
   simDate: string,
   internalDeliveries: DeliveryOrderLink[],
-  options?: { bankActive?: boolean }
+  options?: { bankActive?: boolean; propActive?: boolean }
 ): Promise<LogisticsDaySummary> {
   const rand = createPrng(20261500, simDay);
 
@@ -110,6 +111,38 @@ export async function simulateLogisticsDay(
     [cairnId]
   );
   const contractIds = contractRes.rows.map((r) => r.id);
+
+  const propActive = options?.propActive ?? true;
+  let icWarehouseRent = 0;
+  let icPropBizId: number | null = null;
+  if (propActive) {
+    const icLeaseRes = await client.query<{
+      business_id: number;
+      monthly_rent: string;
+      monthly_service_charge: string;
+    }>(
+      `
+      SELECT business_id, monthly_rent::text, monthly_service_charge::text
+      FROM property_leases
+      WHERE counterparty_business_id = $1
+        AND is_intercompany = true
+        AND (
+          status IN ('active', 'expiring_soon')
+          OR (status = 'pending' AND start_day <= $2)
+        )
+      ORDER BY id ASC
+      `,
+      [cairnId, simDay]
+    );
+    for (const lr of icLeaseRes.rows) {
+      icPropBizId = lr.business_id;
+      icWarehouseRent = round4(
+        icWarehouseRent +
+          round2(Number(lr.monthly_rent) / 30) +
+          round2(Number(lr.monthly_service_charge) / 30)
+      );
+    }
+  }
 
   function pickRouteId(distanceKm: number): number | null {
     if (routeIds.length === 0) return null;
@@ -348,13 +381,16 @@ export async function simulateLogisticsDay(
   // External card settlement MDR (~90% of external 3PL revenue)
   const bankActive = options?.bankActive ?? true;
   const bankFees = bankActive ? round4(externalRevenue * 0.9 * mdrRate) : 0;
+  const totalRentOverhead = Math.max(rentAndOverhead, icWarehouseRent);
+  const externalRentOverhead = round4(totalRentOverhead - icWarehouseRent);
+  const totalIntercompanyExpense = round4(bankFees + icWarehouseRent);
   const netRevenue = round4(intercompanyRevenue + externalRevenue);
   const baseDispatchLabor = round4(2 * 8 * hourlyWage);
   const laborCost = round4(totalDriverCost + baseDispatchLabor);
   const cogs = round4(totalFuelCost);
 
   const netProfit = round4(
-    netRevenue - cogs - laborCost - rentAndOverhead - marketingCost - bankFees
+    netRevenue - cogs - laborCost - totalRentOverhead - marketingCost - bankFees
   );
 
   const endingCash = round4(Number(cairn.cash_balance) + netProfit);
@@ -435,15 +471,26 @@ export async function simulateLogisticsDay(
       elimination_category: null,
     });
   }
-  if (rentAndOverhead > 0) {
+  if (externalRentOverhead > 0) {
     ledgerLines.push({
       account_code: "6200",
       account_name: "Hub Rent & Overhead",
-      debit: rentAndOverhead,
+      debit: externalRentOverhead,
       credit: 0,
       is_intercompany: false,
       counterparty_business_id: null,
       elimination_category: null,
+    });
+  }
+  if (icWarehouseRent > 0) {
+    ledgerLines.push({
+      account_code: "6210",
+      account_name: "Intercompany Warehouse Lease Expense",
+      debit: icWarehouseRent,
+      credit: 0,
+      is_intercompany: true,
+      counterparty_business_id: icPropBizId,
+      elimination_category: "intercompany_rent",
     });
   }
   if (marketingCost > 0) {
@@ -485,7 +532,7 @@ export async function simulateLogisticsDay(
       bank_fees_and_interest, intercompany_expense, net_profit, ending_cash,
       accounting_drift
     )
-    VALUES ($1, $2, $3::date, $4, $5, 0, $5, $6, $7, 0, $8, $9, $10, 0, $11, $11, $12, $13, 0)
+    VALUES ($1, $2, $3::date, $4, $5, 0, $5, $6, $7, 0, $8, $9, $10, 0, $11, $12, $13, $14, 0)
     ON CONFLICT (business_id, sim_day) DO UPDATE SET
       orders_count = EXCLUDED.orders_count,
       gross_revenue = EXCLUDED.gross_revenue,
@@ -510,9 +557,10 @@ export async function simulateLogisticsDay(
       intercompanyRevenue,
       cogs,
       laborCost,
-      rentAndOverhead,
+      totalRentOverhead,
       marketingCost,
       bankFees,
+      totalIntercompanyExpense,
       netProfit,
       endingCash,
     ]
@@ -560,6 +608,7 @@ export async function simulateLogisticsDay(
     externalRevenue,
     netProfit,
     maxAbsDrift: Math.abs(imbalance),
+    icWarehouseRentPaid: icWarehouseRent,
     cairnMdrLink: {
       businessId: cairnId,
       slug: "cairn-courier",

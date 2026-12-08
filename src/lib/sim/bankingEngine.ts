@@ -9,6 +9,7 @@ import {
 export interface BankingDaySummary {
   mdrIncome: number;
   loanInterestIncome: number;
+  icLoanInterestIncome: number;
   originationFeeIncome: number;
   recoveryIncome: number;
   netRevenue: number;
@@ -257,6 +258,7 @@ export async function simulateBankingDay(
   const updatedLoanRecovered: number[] = [];
 
   let loanInterestIncome = 0;
+  let icLoanInterestIncome = 0;
   let originationFeeIncome = 0;
   let recoveryIncome = 0;
   let loanLossProvision = 0;
@@ -278,30 +280,35 @@ export async function simulateBankingDay(
     const collatLtv = Number(loan.collateral_ltv_pct ?? 70);
 
     if (status === "active") {
+      const isIcLoan =
+        loan.loan_scope === "internal_credit_line" && loan.borrower_business_id !== null;
       const interest = round4((bal * apy) / 365);
       const repay = round4(Math.min(bal, bal * 0.00085));
       loanInterestIncome = round4(loanInterestIncome + interest);
+      if (isIcLoan) {
+        icLoanInterestIncome = round4(icLoanInterestIncome + interest);
+      }
       cumInt = round4(cumInt + interest);
       bal = round4(Math.max(0, bal - repay));
       cumPrin = round4(cumPrin + repay);
 
       txTypes.push("loan_interest_income");
-      txIntercompany.push(false);
-      txCounterparties.push(null);
+      txIntercompany.push(isIcLoan);
+      txCounterparties.push(isIcLoan ? loan.borrower_business_id : null);
       txLoanIds.push(lid);
       txAmounts.push(interest);
       txMemos.push(`Interest accrual ${loan.loan_code} (${loan.risk_tier})`);
 
       if (repay > 0) {
         txTypes.push("principal_repayment");
-        txIntercompany.push(false);
-        txCounterparties.push(null);
+        txIntercompany.push(isIcLoan);
+        txCounterparties.push(isIcLoan ? loan.borrower_business_id : null);
         txLoanIds.push(lid);
         txAmounts.push(repay);
         txMemos.push(`Scheduled principal amortization ${loan.loan_code}`);
       }
 
-      if (simDay - loan.originated_day >= 30) {
+      if (!isIcLoan && simDay - loan.originated_day >= 30) {
         const delinqProb =
           loan.risk_tier === "Subprime"
             ? 0.0032
@@ -801,14 +808,25 @@ export async function simulateBankingDay(
     });
   }
 
-  if (loanInterestIncome > 0) {
+  const externalLoanInterest = round4(loanInterestIncome - icLoanInterestIncome);
+  if (externalLoanInterest > 0) {
     ledgerLines.push({
       account_code: "4020",
       account_name: "External SME Loan Interest Income",
       debit: 0,
-      credit: loanInterestIncome,
+      credit: externalLoanInterest,
       is_intercompany: false,
       elimination_category: null,
+    });
+  }
+  if (icLoanInterestIncome > 0) {
+    ledgerLines.push({
+      account_code: "4065",
+      account_name: "Intercompany CRE Loan Interest Income",
+      debit: 0,
+      credit: icLoanInterestIncome,
+      is_intercompany: true,
+      elimination_category: "intercompany_loan_interest",
     });
   }
   if (originationFeeIncome > 0) {
@@ -929,7 +947,7 @@ export async function simulateBankingDay(
       simDate,
       txTypes.length,
       netRevenue,
-      mdrIncome,
+      round4(mdrIncome + icLoanInterestIncome),
       cogs,
       wasteAndProvisions,
       laborCost,
@@ -975,6 +993,7 @@ export async function simulateBankingDay(
   return {
     mdrIncome,
     loanInterestIncome,
+    icLoanInterestIncome,
     originationFeeIncome,
     recoveryIncome,
     netRevenue,

@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { simulateFnbDay } from "@/lib/sim/fnbEngine";
 import { simulateClothingDay } from "@/lib/sim/clothingEngine";
 import { simulateLogisticsDay } from "@/lib/sim/logisticsEngine";
+import { simulateRealEstateDay } from "@/lib/sim/realEstateEngine";
 import { simulateBankingDay } from "@/lib/sim/bankingEngine";
 
 let sharedPool: Pool | null = null;
@@ -51,6 +52,7 @@ export async function advanceHoldingSimulation(
       ? new Set(options.activeSlugs)
       : undefined;
   const cairnActive = !activeSet || activeSet.has("cairn-courier");
+  const propActive = !activeSet || activeSet.has("hawthorne-properties");
   const bankActive = !activeSet || activeSet.has("sterling-vale");
 
   try {
@@ -114,7 +116,7 @@ export async function advanceHoldingSimulation(
             currentDay,
             simDateStr,
             allInternalDeliveries,
-            { bankActive }
+            { bankActive, propActive }
           )
         : {
             totalShipments: 0,
@@ -126,14 +128,37 @@ export async function advanceHoldingSimulation(
             externalRevenue: 0,
             netProfit: 0,
             maxAbsDrift: 0,
+            icWarehouseRentPaid: 0,
             cairnMdrLink: null,
           };
 
-      // 4. Commercial Banking Sector (Sterling & Vale)
+      // 4. Real Estate Sector (Hawthorne Properties Group)
+      const propRes = propActive
+        ? await simulateRealEstateDay(client, currentDay, simDateStr, {
+            cairnActive,
+            bankActive,
+            icWarehouseRentFromCairn: logRes.icWarehouseRentPaid,
+          })
+        : {
+            ordersCount: 0,
+            rentalRevenue: 0,
+            salesRevenue: 0,
+            icRentRevenue: 0,
+            icLoanInterestExpense: 0,
+            netRevenue: 0,
+            netProfit: 0,
+            endingCash: 0,
+            occupancyRatePct: 0,
+            maxAbsDrift: 0,
+            propMdrLink: null,
+          };
+
+      // 5. Commercial Banking Sector (Sterling & Vale)
       const allSubsidiaryLinks = [
         ...fnbRes.mdrLinks,
         ...clothRes.mdrLinks,
         ...(logRes.cairnMdrLink ? [logRes.cairnMdrLink] : []),
+        ...(propRes.propMdrLink ? [propRes.propMdrLink] : []),
       ];
       const bankRes = bankActive
         ? await simulateBankingDay(
@@ -145,6 +170,7 @@ export async function advanceHoldingSimulation(
         : {
             mdrIncome: 0,
             loanInterestIncome: 0,
+            icLoanInterestIncome: 0,
             originationFeeIncome: 0,
             recoveryIncome: 0,
             netRevenue: 0,
@@ -162,8 +188,9 @@ export async function advanceHoldingSimulation(
         fnbRes.brandsSimulated +
         clothRes.brandsSimulated +
         (cairnActive ? 1 : 0) +
+        (propActive ? 1 : 0) +
         (bankActive ? 1 : 0);
-      totalOrders += fnbRes.totalOrders + clothRes.totalOrders;
+      totalOrders += fnbRes.totalOrders + clothRes.totalOrders + propRes.ordersCount;
       totalShipments += logRes.totalShipments;
       lastOnTimeRatePct = logRes.onTimeRatePct;
 
@@ -172,12 +199,18 @@ export async function advanceHoldingSimulation(
         clothRes.totalNetRevenue +
         logRes.intercompanyRevenue +
         logRes.externalRevenue +
+        propRes.netRevenue +
         bankRes.netRevenue;
-      const dayIntercompany = logRes.intercompanyRevenue + bankRes.mdrIncome;
+      const dayIntercompany =
+        logRes.intercompanyRevenue +
+        bankRes.mdrIncome +
+        propRes.icRentRevenue +
+        bankRes.icLoanInterestIncome;
       const dayProfit =
         fnbRes.totalNetProfit +
         clothRes.totalNetProfit +
         logRes.netProfit +
+        propRes.netProfit +
         bankRes.netProfit;
 
       totalStandaloneRev =
@@ -196,6 +229,7 @@ export async function advanceHoldingSimulation(
         fnbRes.maxAbsDrift,
         clothRes.maxAbsDrift,
         logRes.maxAbsDrift,
+        propRes.maxAbsDrift,
         bankRes.maxAbsDrift
       );
     }
