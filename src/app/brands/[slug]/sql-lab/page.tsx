@@ -15,7 +15,27 @@ export default async function BrandSqlLabPage(context: {
     loadSqlTablesMeta(),
   ]);
 
-  const scopedQuery = `-- Read-only SQL Lab scoped to ${ctx.brand.brand_name} (${ctx.brand.slug})
+  const scopedQuery =
+    ctx.brand.slug === "hawthorne-properties"
+      ? `-- Read-only SQL Lab scoped to ${ctx.brand.brand_name} (${ctx.brand.slug})
+-- Real Estate Star Schema views: dim_property, dim_property_tenant, dim_development_project,
+--   fact_property_daily_performance, fact_property_rental_ledger, v_property_portfolio_summary,
+--   v_property_division_pnl, v_property_investment_valuation, v_property_development_scorecard,
+--   v_property_tenant_scorecard, v_property_diagnostics
+SELECT
+  property_code,
+  property_name,
+  division,
+  occupancy_rate_pct,
+  monthly_rental_income,
+  monthly_operating_expenses,
+  monthly_noi,
+  cap_rate_pct,
+  current_book_value,
+  estimated_market_value
+FROM public.v_property_portfolio_summary
+ORDER BY estimated_market_value DESC;`
+      : `-- Read-only SQL Lab scoped to ${ctx.brand.brand_name} (${ctx.brand.slug})
 SELECT
   sim_day,
   sim_date,

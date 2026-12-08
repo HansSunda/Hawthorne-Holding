@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db";
 import type { BrandBaseContext } from "@/lib/brandQueries";
+import { loadEvaluatedDecisions, type DecisionEvaluation } from "@/lib/decisionEval";
 
 export interface PropertySummaryRow {
   property_id: number;
@@ -633,5 +634,265 @@ export async function loadPropertyOpsDataset(
     maintenanceLogs: maintRows as PropertyOpsMaintenanceRow[],
     sales: saleRows as PropertySaleRow[],
     bankApps: appRows as PropertyBankAppRow[],
+  };
+}
+
+export interface PropertyInvestmentValuationRow {
+  sim_day: number;
+  sim_date: string;
+  active_properties: number;
+  total_acquisition_cost: number;
+  total_book_value: number;
+  total_estimated_market_value: number;
+  unrealized_appraisal_surplus: number;
+  cash_balance: number;
+  accounts_receivable: number;
+  cip_development_inventory: number;
+  accounting_total_assets: number;
+  accounting_total_liabilities: number;
+  accounting_book_nav: number;
+  appraised_nav_memo: number;
+  total_annualized_noi: number;
+  portfolio_cap_rate_pct: number;
+  gross_rental_yield_pct: number;
+  debt_to_asset_pct: number;
+  portfolio_ltv_pct: number;
+  portfolio_dscr: number;
+  annualized_interest_cost: number;
+}
+
+export interface PropertyTenantScorecardRow {
+  tenant_id: number;
+  tenant_code: string;
+  tenant_name: string;
+  tenant_type: string;
+  industry: string;
+  credit_rating: string;
+  payment_reliability: number;
+  lease_count: number;
+  active_units_leased: number;
+  active_monthly_rent: number;
+  current_arrears: number;
+  max_days_overdue: number;
+  next_lease_expiry_day: number;
+  avg_lease_months: number;
+  has_intercompany_lease: boolean;
+  total_billed: number;
+  total_collected: number;
+  overdue_events: number;
+  collection_rate_pct: number;
+  revenue_share_pct: number;
+}
+
+export interface PropertyDiagnosticRow {
+  diagnostic_code: string;
+  severity: "critical" | "warning" | "info";
+  entity_scope: string;
+  entity_code: string;
+  entity_name: string;
+  period_window: string;
+  metric_value: number;
+  benchmark_value: number;
+  summary_en: string;
+  summary_id: string;
+  implication_en: string;
+  implication_id: string;
+}
+
+export interface PropertyDailyPortfolioAggRow {
+  sim_day: number;
+  sim_date: string;
+  total_units: number;
+  occupied_units: number;
+  occupancy_rate_pct: number;
+  rental_revenue: number;
+  service_and_parking_revenue: number;
+  operating_expenses: number;
+  maintenance_cost: number;
+  noi: number;
+  depreciation_expense: number;
+  book_value: number;
+  estimated_market_value: number;
+}
+
+export interface PropertyRawDailyRow {
+  property_id: number;
+  property_code: string;
+  property_name: string;
+  division: string;
+  sim_day: number;
+  sim_date: string;
+  total_units: number;
+  occupied_units: number;
+  occupancy_rate_pct: number;
+  rental_revenue: number;
+  service_and_parking_revenue: number;
+  operating_expenses: number;
+  maintenance_cost: number;
+  noi: number;
+  depreciation_expense: number;
+  book_value: number;
+  estimated_market_value: number;
+}
+
+export interface PropertyAnalyticsDataset extends PropertyOpsDataset {
+  valuation: PropertyInvestmentValuationRow | null;
+  tenantScorecard: PropertyTenantScorecardRow[];
+  diagnostics: PropertyDiagnosticRow[];
+  balanceSheetHistory: PropertyBalanceSheetSnapshot[];
+  dailyPortfolioTrend: PropertyDailyPortfolioAggRow[];
+  rawPropertyDaily: PropertyRawDailyRow[];
+  decisions: DecisionEvaluation[];
+}
+
+export async function loadPropertyAnalyticsDataset(
+  ctx: BrandBaseContext
+): Promise<PropertyAnalyticsDataset> {
+  const sql = getSql();
+  const bizId = ctx.brand.id;
+
+  const [
+    opsBase,
+    valRows,
+    tenScoreRows,
+    diagRows,
+    bsHistRows,
+    dailyAggRows,
+    rawDailyRows,
+    decisions,
+  ] = await Promise.all([
+    loadPropertyOpsDataset(ctx),
+    sql`
+      SELECT
+        sim_day, sim_date::text AS sim_date, active_properties,
+        total_acquisition_cost::float8 AS total_acquisition_cost,
+        total_book_value::float8 AS total_book_value,
+        total_estimated_market_value::float8 AS total_estimated_market_value,
+        unrealized_appraisal_surplus::float8 AS unrealized_appraisal_surplus,
+        cash_balance::float8 AS cash_balance,
+        accounts_receivable::float8 AS accounts_receivable,
+        cip_development_inventory::float8 AS cip_development_inventory,
+        accounting_total_assets::float8 AS accounting_total_assets,
+        accounting_total_liabilities::float8 AS accounting_total_liabilities,
+        accounting_book_nav::float8 AS accounting_book_nav,
+        appraised_nav_memo::float8 AS appraised_nav_memo,
+        total_annualized_noi::float8 AS total_annualized_noi,
+        portfolio_cap_rate_pct::float8 AS portfolio_cap_rate_pct,
+        gross_rental_yield_pct::float8 AS gross_rental_yield_pct,
+        debt_to_asset_pct::float8 AS debt_to_asset_pct,
+        portfolio_ltv_pct::float8 AS portfolio_ltv_pct,
+        portfolio_dscr::float8 AS portfolio_dscr,
+        annualized_interest_cost::float8 AS annualized_interest_cost
+      FROM v_property_investment_valuation
+      LIMIT 1
+    `,
+    sql`
+      SELECT
+        tenant_id, tenant_code, tenant_name, tenant_type, industry,
+        credit_rating, payment_reliability::float8 AS payment_reliability,
+        lease_count, active_units_leased,
+        active_monthly_rent::float8 AS active_monthly_rent,
+        current_arrears::float8 AS current_arrears,
+        max_days_overdue, next_lease_expiry_day,
+        avg_lease_months::float8 AS avg_lease_months,
+        has_intercompany_lease,
+        total_billed::float8 AS total_billed,
+        total_collected::float8 AS total_collected,
+        overdue_events,
+        collection_rate_pct::float8 AS collection_rate_pct,
+        revenue_share_pct::float8 AS revenue_share_pct
+      FROM v_property_tenant_scorecard
+      ORDER BY total_collected DESC
+    `,
+    sql`
+      SELECT
+        diagnostic_code, severity, entity_scope, entity_code, entity_name,
+        period_window,
+        metric_value::float8 AS metric_value,
+        benchmark_value::float8 AS benchmark_value,
+        summary_en, summary_id, implication_en, implication_id
+      FROM v_property_diagnostics
+      ORDER BY
+        CASE severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END,
+        diagnostic_code ASC
+    `,
+    sql`
+      SELECT
+        sim_day, sim_date::text AS sim_date,
+        cash_balance::float8 AS cash_balance,
+        accounts_receivable::float8 AS accounts_receivable,
+        cip_development_inventory::float8 AS cip_development_inventory,
+        gross_property_assets::float8 AS gross_property_assets,
+        accumulated_depreciation::float8 AS accumulated_depreciation,
+        net_property_assets::float8 AS net_property_assets,
+        total_assets::float8 AS total_assets,
+        accounts_payable::float8 AS accounts_payable,
+        security_deposits_liability::float8 AS security_deposits_liability,
+        total_debt::float8 AS total_debt,
+        intercompany_bank_debt::float8 AS intercompany_bank_debt,
+        total_liabilities::float8 AS total_liabilities,
+        paid_in_equity::float8 AS paid_in_equity,
+        retained_earnings::float8 AS retained_earnings,
+        total_equity::float8 AS total_equity,
+        balance_sheet_imbalance::float8 AS balance_sheet_imbalance,
+        operating_cash_flow::float8 AS operating_cash_flow,
+        investing_cash_flow::float8 AS investing_cash_flow,
+        financing_cash_flow::float8 AS financing_cash_flow,
+        estimated_portfolio_market_value::float8 AS estimated_portfolio_market_value
+      FROM property_balance_sheet_daily
+      WHERE business_id = ${bizId}
+      ORDER BY sim_day ASC
+    `,
+    sql`
+      SELECT
+        sim_day,
+        sim_date::text AS sim_date,
+        SUM(total_units)::int AS total_units,
+        SUM(occupied_units)::int AS occupied_units,
+        ROUND(COALESCE(100.0 * SUM(occupied_units) / NULLIF(SUM(total_units), 0), 0), 2)::float8 AS occupancy_rate_pct,
+        ROUND(SUM(rental_revenue), 2)::float8 AS rental_revenue,
+        ROUND(SUM(service_and_parking_revenue), 2)::float8 AS service_and_parking_revenue,
+        ROUND(SUM(operating_expenses), 2)::float8 AS operating_expenses,
+        ROUND(SUM(maintenance_cost), 2)::float8 AS maintenance_cost,
+        ROUND(SUM(noi), 2)::float8 AS noi,
+        ROUND(SUM(depreciation_expense), 2)::float8 AS depreciation_expense,
+        ROUND(SUM(book_value), 2)::float8 AS book_value,
+        ROUND(SUM(estimated_market_value), 2)::float8 AS estimated_market_value
+      FROM property_daily_metrics
+      WHERE business_id = ${bizId}
+      GROUP BY sim_day, sim_date
+      ORDER BY sim_day ASC
+    `,
+    sql`
+      SELECT
+        m.property_id, p.property_code, p.property_name, p.division,
+        m.sim_day, m.sim_date::text AS sim_date,
+        m.total_units, m.occupied_units,
+        m.occupancy_rate_pct::float8 AS occupancy_rate_pct,
+        m.rental_revenue::float8 AS rental_revenue,
+        m.service_and_parking_revenue::float8 AS service_and_parking_revenue,
+        m.operating_expenses::float8 AS operating_expenses,
+        m.maintenance_cost::float8 AS maintenance_cost,
+        m.noi::float8 AS noi,
+        m.depreciation_expense::float8 AS depreciation_expense,
+        m.book_value::float8 AS book_value,
+        m.estimated_market_value::float8 AS estimated_market_value
+      FROM property_daily_metrics m
+      JOIN properties p ON p.id = m.property_id
+      WHERE m.business_id = ${bizId}
+      ORDER BY m.sim_day ASC, m.property_id ASC
+    `,
+    loadEvaluatedDecisions({ businessId: bizId }),
+  ]);
+
+  return {
+    ...opsBase,
+    valuation: (valRows[0] as PropertyInvestmentValuationRow | undefined) ?? null,
+    tenantScorecard: tenScoreRows as PropertyTenantScorecardRow[],
+    diagnostics: diagRows as PropertyDiagnosticRow[],
+    balanceSheetHistory: bsHistRows as PropertyBalanceSheetSnapshot[],
+    dailyPortfolioTrend: dailyAggRows as PropertyDailyPortfolioAggRow[],
+    rawPropertyDaily: rawDailyRows as PropertyRawDailyRow[],
+    decisions,
   };
 }

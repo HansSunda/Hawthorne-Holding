@@ -76,6 +76,20 @@ export async function POST(req: NextRequest) {
       campaignId?: number;
       discountPct?: number;
       durationDays?: number;
+      // Real Estate Operating Params & Specific Controls
+      rent_rate_multiplier?: number;
+      sale_price_multiplier?: number;
+      lease_incentive_pct?: number;
+      daily_maintenance_budget?: number;
+      daily_facility_budget?: number;
+      daily_security_budget?: number;
+      occupancy_strategy?: string;
+      propertyId?: number;
+      listingStatus?: string;
+      projectId?: number;
+      priorityLevel?: string;
+      constructionBudget?: number;
+      amount?: number;
     };
 
     const businessId = Number(body.businessId);
@@ -526,6 +540,205 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, decisionId }, { status: 201 });
     }
 
+    if (decisionType === "real_estate_listing_status") {
+      const propertyId = Number(body.propertyId);
+      const listingStatus = String(body.listingStatus ?? "").trim();
+      const allowedStatuses = new Set([
+        "leased",
+        "for_lease",
+        "for_sale",
+        "under_development",
+        "sold",
+        "held",
+      ]);
+      if (!propertyId || !allowedStatuses.has(listingStatus)) {
+        return NextResponse.json(
+          { error: "Valid propertyId and listingStatus are required." },
+          { status: 400 }
+        );
+      }
+      const pRows = await sql`
+        SELECT id, property_code, property_name, listing_status
+        FROM properties
+        WHERE id = ${propertyId} AND business_id = ${businessId}
+        LIMIT 1
+      `;
+      const prop = pRows[0] as
+        | { id: number; property_code: string; property_name: string; listing_status: string }
+        | undefined;
+      if (!prop) {
+        return NextResponse.json({ error: "Property not found." }, { status: 404 });
+      }
+      await sql`
+        UPDATE properties
+        SET listing_status = ${listingStatus}
+        WHERE id = ${propertyId} AND business_id = ${businessId}
+      `;
+      const logTitle =
+        (body.title ?? "").trim() ||
+        `${prop.property_code} listing status: ${prop.listing_status} -> ${listingStatus}`;
+      const decisionId = await insertDecisionLog(
+        "real_estate_listing_status",
+        logTitle,
+        rationale || `Updated ${prop.property_name} market listing status to ${listingStatus}.`,
+        { property_code: prop.property_code, listing_status: prop.listing_status },
+        { property_code: prop.property_code, listing_status: listingStatus }
+      );
+      return NextResponse.json({ ok: true, decisionId }, { status: 201 });
+    }
+
+    if (decisionType === "real_estate_project_priority") {
+      const projectId = Number(body.projectId);
+      const priorityLevel = String(body.priorityLevel ?? "").trim();
+      const allowedPri = new Set(["high", "normal", "low"]);
+      if (!projectId || !allowedPri.has(priorityLevel)) {
+        return NextResponse.json(
+          { error: "Valid projectId and priorityLevel (high | normal | low) required." },
+          { status: 400 }
+        );
+      }
+      const dpRows = await sql`
+        SELECT id, project_code, project_name, priority_level, construction_budget::float8 AS construction_budget
+        FROM development_projects
+        WHERE id = ${projectId} AND business_id = ${businessId}
+        LIMIT 1
+      `;
+      const dp = dpRows[0] as
+        | {
+            id: number;
+            project_code: string;
+            project_name: string;
+            priority_level: string;
+            construction_budget: number;
+          }
+        | undefined;
+      if (!dp) {
+        return NextResponse.json({ error: "Development project not found." }, { status: 404 });
+      }
+      const nextBudget =
+        body.constructionBudget !== undefined && Number(body.constructionBudget) >= 50000
+          ? Math.round(Number(body.constructionBudget) * 100) / 100
+          : dp.construction_budget;
+
+      await sql`
+        UPDATE development_projects
+        SET priority_level = ${priorityLevel}, construction_budget = ${nextBudget}
+        WHERE id = ${projectId} AND business_id = ${businessId}
+      `;
+      const logTitle =
+        (body.title ?? "").trim() ||
+        `${dp.project_code} dev priority: ${dp.priority_level} -> ${priorityLevel}`;
+      const decisionId = await insertDecisionLog(
+        "real_estate_project_priority",
+        logTitle,
+        rationale ||
+          `Updated ${dp.project_name} priority to ${priorityLevel} and budget to $${nextBudget.toLocaleString()}.`,
+        {
+          project_code: dp.project_code,
+          priority_level: dp.priority_level,
+          construction_budget: dp.construction_budget,
+        },
+        {
+          project_code: dp.project_code,
+          priority_level: priorityLevel,
+          construction_budget: nextBudget,
+        }
+      );
+      return NextResponse.json({ ok: true, decisionId }, { status: 201 });
+    }
+
+    if (decisionType === "real_estate_equity_injection") {
+      const amount = Math.round(Number(body.amount ?? 0) * 100) / 100;
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 10000000) {
+        return NextResponse.json(
+          { error: "Positive equity injection amount (up to $10,000,000) required." },
+          { status: 400 }
+        );
+      }
+
+      const bsRows = await sql`
+        SELECT
+          sim_day,
+          cash_balance::float8 AS cash_balance,
+          total_assets::float8 AS total_assets,
+          paid_in_equity::float8 AS paid_in_equity,
+          total_equity::float8 AS total_equity,
+          financing_cash_flow::float8 AS financing_cash_flow
+        FROM property_balance_sheet_daily
+        WHERE business_id = ${businessId}
+        ORDER BY sim_day DESC
+        LIMIT 1
+      `;
+      const curBs = bsRows[0] as
+        | {
+            sim_day: number;
+            cash_balance: number;
+            total_assets: number;
+            paid_in_equity: number;
+            total_equity: number;
+            financing_cash_flow: number;
+          }
+        | undefined;
+      if (!curBs) {
+        return NextResponse.json(
+          { error: "Property balance sheet snapshot not found." },
+          { status: 404 }
+        );
+      }
+
+      const nextCash = Math.round((curBs.cash_balance + amount) * 10000) / 10000;
+      const nextAssets = Math.round((curBs.total_assets + amount) * 10000) / 10000;
+      const nextPaidIn = Math.round((curBs.paid_in_equity + amount) * 10000) / 10000;
+      const nextEquity = Math.round((curBs.total_equity + amount) * 10000) / 10000;
+      const nextFcf = Math.round((curBs.financing_cash_flow + amount) * 10000) / 10000;
+
+      await sql`
+        UPDATE property_balance_sheet_daily
+        SET
+          cash_balance = ${nextCash},
+          total_assets = ${nextAssets},
+          paid_in_equity = ${nextPaidIn},
+          total_equity = ${nextEquity},
+          financing_cash_flow = ${nextFcf},
+          balance_sheet_imbalance = 0
+        WHERE business_id = ${businessId} AND sim_day = ${curBs.sim_day}
+      `;
+      await sql`
+        UPDATE businesses SET cash_balance = ${nextCash} WHERE id = ${businessId}
+      `;
+      await sql`
+        UPDATE bank_accounts
+        SET balance = ${nextCash}
+        WHERE owner_business_id = ${businessId} AND account_scope = 'internal_subsidiary'
+      `;
+      await sql`
+        UPDATE daily_business_pnl
+        SET ending_cash = ${nextCash}
+        WHERE business_id = ${businessId} AND sim_day = ${curBs.sim_day}
+      `;
+      await sql`
+        INSERT INTO ledger_entries (
+          business_id, sim_day, account_code, account_name, debit, credit,
+          is_intercompany, memo
+        )
+        VALUES
+          (${businessId}, ${simDay}, '1000', 'Cash', ${amount}, 0, false, ${`D${simDay} Paid-In Equity Injection`}),
+          (${businessId}, ${simDay}, '3100', 'Paid-In Equity Capital', 0, ${amount}, false, ${`D${simDay} Paid-In Equity Injection`})
+      `;
+
+      const logTitle =
+        (body.title ?? "").trim() ||
+        `Paid-in Equity Capital Injection: +$${amount.toLocaleString()}`;
+      const decisionId = await insertDecisionLog(
+        "real_estate_equity_injection",
+        logTitle,
+        rationale || `Allocated $${amount.toLocaleString()} paid-in equity into Hawthorne Properties Group.`,
+        { paid_in_equity: curBs.paid_in_equity, cash_balance: curBs.cash_balance },
+        { paid_in_equity: nextPaidIn, cash_balance: nextCash }
+      );
+      return NextResponse.json({ ok: true, decisionId, nextCash }, { status: 201 });
+    }
+
     // Default / Backwards-compatible Holding + Marketing & Staffing/Operations levers
     const title = (body.title ?? "").trim();
     if (!title) {
@@ -552,7 +765,14 @@ export async function POST(req: NextRequest) {
         COALESCE(p.deposit_apy_spread, 0)::float8 AS deposit_apy_spread,
         COALESCE(p.sla_target_multiplier, 1)::float8 AS sla_target_multiplier,
         COALESCE(p.fuel_surcharge_per_km, 0.48)::float8 AS fuel_surcharge_per_km,
-        COALESCE(p.max_stops_per_driver, 24) AS max_stops_per_driver
+        COALESCE(p.max_stops_per_driver, 24) AS max_stops_per_driver,
+        COALESCE(p.rent_rate_multiplier, 1.0)::float8 AS rent_rate_multiplier,
+        COALESCE(p.sale_price_multiplier, 1.0)::float8 AS sale_price_multiplier,
+        COALESCE(p.lease_incentive_pct, 0)::float8 AS lease_incentive_pct,
+        COALESCE(p.daily_maintenance_budget, 450)::float8 AS daily_maintenance_budget,
+        COALESCE(p.daily_facility_budget, 320)::float8 AS daily_facility_budget,
+        COALESCE(p.daily_security_budget, 220)::float8 AS daily_security_budget,
+        COALESCE(p.occupancy_strategy, 'balanced') AS occupancy_strategy
       FROM business_operating_params p
       WHERE p.business_id = ${businessId}
       LIMIT 1
@@ -576,6 +796,13 @@ export async function POST(req: NextRequest) {
           sla_target_multiplier: number;
           fuel_surcharge_per_km: number;
           max_stops_per_driver: number;
+          rent_rate_multiplier: number;
+          sale_price_multiplier: number;
+          lease_incentive_pct: number;
+          daily_maintenance_budget: number;
+          daily_facility_budget: number;
+          daily_security_budget: number;
+          occupancy_strategy: string;
         }
       | undefined;
 
@@ -650,6 +877,34 @@ export async function POST(req: NextRequest) {
       12,
       Math.min(40, Math.round(Number(body.max_stops_per_driver ?? before.max_stops_per_driver)))
     );
+    const nextRentRateMult = Math.max(
+      0.6,
+      Math.min(1.6, Number(body.rent_rate_multiplier ?? before.rent_rate_multiplier))
+    );
+    const nextSalePriceMult = Math.max(
+      0.7,
+      Math.min(1.5, Number(body.sale_price_multiplier ?? before.sale_price_multiplier))
+    );
+    const nextLeaseIncentive = Math.max(
+      0,
+      Math.min(30, Number(body.lease_incentive_pct ?? before.lease_incentive_pct))
+    );
+    const nextMaintBudget = Math.max(
+      0,
+      Math.min(5000, Number(body.daily_maintenance_budget ?? before.daily_maintenance_budget))
+    );
+    const nextFacilityBudget = Math.max(
+      0,
+      Math.min(5000, Number(body.daily_facility_budget ?? before.daily_facility_budget))
+    );
+    const nextSecurityBudget = Math.max(
+      0,
+      Math.min(5000, Number(body.daily_security_budget ?? before.daily_security_budget))
+    );
+    const allowedOccStrat = new Set(["maximize_occupancy", "balanced", "yield_focus"]);
+    const nextOccStrategy = allowedOccStrat.has(String(body.occupancy_strategy ?? ""))
+      ? String(body.occupancy_strategy)
+      : before.occupancy_strategy;
 
     await sql`
       UPDATE business_operating_params
@@ -670,6 +925,13 @@ export async function POST(req: NextRequest) {
         sla_target_multiplier = ${nextSlaMult},
         fuel_surcharge_per_km = ${nextFuelSurcharge},
         max_stops_per_driver = ${nextMaxStops},
+        rent_rate_multiplier = ${nextRentRateMult},
+        sale_price_multiplier = ${nextSalePriceMult},
+        lease_incentive_pct = ${nextLeaseIncentive},
+        daily_maintenance_budget = ${nextMaintBudget},
+        daily_facility_budget = ${nextFacilityBudget},
+        daily_security_budget = ${nextSecurityBudget},
+        occupancy_strategy = ${nextOccStrategy},
         updated_at = now()
       WHERE business_id = ${businessId}
     `;
@@ -691,6 +953,13 @@ export async function POST(req: NextRequest) {
       sla_target_multiplier: before.sla_target_multiplier,
       fuel_surcharge_per_km: before.fuel_surcharge_per_km,
       max_stops_per_driver: before.max_stops_per_driver,
+      rent_rate_multiplier: before.rent_rate_multiplier,
+      sale_price_multiplier: before.sale_price_multiplier,
+      lease_incentive_pct: before.lease_incentive_pct,
+      daily_maintenance_budget: before.daily_maintenance_budget,
+      daily_facility_budget: before.daily_facility_budget,
+      daily_security_budget: before.daily_security_budget,
+      occupancy_strategy: before.occupancy_strategy,
     };
     const paramAfter = {
       price_multiplier: nextPrice,
@@ -709,6 +978,13 @@ export async function POST(req: NextRequest) {
       sla_target_multiplier: nextSlaMult,
       fuel_surcharge_per_km: nextFuelSurcharge,
       max_stops_per_driver: nextMaxStops,
+      rent_rate_multiplier: nextRentRateMult,
+      sale_price_multiplier: nextSalePriceMult,
+      lease_incentive_pct: nextLeaseIncentive,
+      daily_maintenance_budget: nextMaintBudget,
+      daily_facility_budget: nextFacilityBudget,
+      daily_security_budget: nextSecurityBudget,
+      occupancy_strategy: nextOccStrategy,
     };
 
     const decisionId = await insertDecisionLog(

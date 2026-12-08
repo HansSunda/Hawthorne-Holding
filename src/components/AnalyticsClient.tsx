@@ -32,8 +32,8 @@ interface AnalyticsClientProps {
 }
 
 const STAR_SCHEMA_EXPORTS = [
-  { name: "dim_business", label: "dim_business (9 Entities)" },
-  { name: "dim_sector", label: "dim_sector (5 Sectors)" },
+  { name: "dim_business", label: "dim_business (10 Entities)" },
+  { name: "dim_sector", label: "dim_sector (6 Sectors)" },
   { name: "dim_date", label: "dim_date (Calendar)" },
   { name: "dim_customer", label: "dim_customer (300 Pool)" },
   { name: "dim_product", label: "dim_product (SKU Catalog)" },

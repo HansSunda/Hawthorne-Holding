@@ -139,8 +139,8 @@ const DEFAULT_HOLDING_THEME: BrandTheme = {
   counterMain: "#2B3242",
   storefrontTabLabel: "Storefront",
   eyebrow: "CONSOLIDATED MULTI-SECTOR HOLDING",
-  headline: "Nine autonomous subsidiaries, reconciled on one group ledger.",
-  subtitle: "Shared customer pools, inter-company logistics, and merchant banking.",
+  headline: "Ten autonomous subsidiaries, reconciled on one group ledger.",
+  subtitle: "Shared customer pools, inter-company logistics, real estate, and merchant banking.",
 };
 
 const BRAND_THEMES: Record<string, BrandTheme> = {

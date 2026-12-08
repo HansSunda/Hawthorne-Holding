@@ -19,6 +19,17 @@ export interface SectorAuditMetrics {
   after_avg_util_pct?: number;
   before_avg_delivery_cost?: number;
   after_avg_delivery_cost?: number;
+  // Real Estate (Hawthorne Properties Group)
+  before_avg_occupancy_pct?: number;
+  after_avg_occupancy_pct?: number;
+  before_avg_noi?: number;
+  after_avg_noi?: number;
+  before_avg_rental_rev?: number;
+  after_avg_rental_rev?: number;
+  before_avg_prop_opex?: number;
+  after_avg_prop_opex?: number;
+  before_avg_ocf?: number;
+  after_avg_ocf?: number;
 }
 
 export interface DecisionEvaluation {
@@ -123,8 +134,9 @@ export async function loadEvaluatedDecisions(filter?: {
 
   const hasBanking = decisions.some((d) => d.sector === "banking");
   const hasLogistics = decisions.some((d) => d.sector === "logistics");
+  const hasRealEstate = decisions.some((d) => d.sector === "real_estate");
 
-  const [pnlRows, bankRatioRows, bankTxRows, fleetRows, shipCostRows] =
+  const [pnlRows, bankRatioRows, bankTxRows, fleetRows, shipCostRows, propMetricsRows, propBsRows] =
     await Promise.all([
       sql`
         SELECT
@@ -181,6 +193,26 @@ export async function loadEvaluatedDecisions(filter?: {
             GROUP BY sim_day
           `
         : Promise.resolve([]),
+      hasRealEstate
+        ? sql`
+            SELECT
+              sim_day,
+              ROUND(AVG(occupancy_rate_pct), 2)::float8 AS occupancy_rate_pct,
+              ROUND(SUM(rental_revenue + service_and_parking_revenue), 2)::float8 AS rental_rev,
+              ROUND(SUM(operating_expenses + maintenance_cost), 2)::float8 AS prop_opex,
+              ROUND(SUM(noi), 2)::float8 AS noi
+            FROM property_daily_metrics
+            GROUP BY sim_day
+          `
+        : Promise.resolve([]),
+      hasRealEstate
+        ? sql`
+            SELECT
+              sim_day,
+              operating_cash_flow::float8 AS ocf
+            FROM property_balance_sheet_daily
+          `
+        : Promise.resolve([]),
     ]);
 
   type PnlEntry = {
@@ -215,6 +247,23 @@ export async function loadEvaluatedDecisions(filter?: {
   const shipCostByDay = new Map<number, number>();
   for (const r of shipCostRows as Array<{ sim_day: number; delivery_cost: number }>) {
     shipCostByDay.set(r.sim_day, r.delivery_cost);
+  }
+  const propMetricsByDay = new Map<
+    number,
+    { occupancy_rate_pct: number; rental_rev: number; prop_opex: number; noi: number }
+  >();
+  for (const r of propMetricsRows as Array<{
+    sim_day: number;
+    occupancy_rate_pct: number;
+    rental_rev: number;
+    prop_opex: number;
+    noi: number;
+  }>) {
+    propMetricsByDay.set(r.sim_day, r);
+  }
+  const propOcfByDay = new Map<number, number>();
+  for (const r of propBsRows as Array<{ sim_day: number; ocf: number }>) {
+    propOcfByDay.set(r.sim_day, r.ocf);
   }
 
   return decisions.map((d) => {
@@ -329,6 +378,41 @@ export async function loadEvaluatedDecisions(filter?: {
       );
       sectorMetrics.after_avg_delivery_cost = roundAvg(
         aDays.map((day) => shipCostByDay.get(day) ?? 0)
+      );
+    }
+
+    if (d.sector === "real_estate") {
+      const bDays = tBefore.map((x) => x.sim_day);
+      const aDays = tAfter.map((x) => x.sim_day);
+      sectorMetrics.before_avg_occupancy_pct = roundAvg(
+        bDays.map((day) => propMetricsByDay.get(day)?.occupancy_rate_pct ?? 0)
+      );
+      sectorMetrics.after_avg_occupancy_pct = roundAvg(
+        aDays.map((day) => propMetricsByDay.get(day)?.occupancy_rate_pct ?? 0)
+      );
+      sectorMetrics.before_avg_rental_rev = roundAvg(
+        bDays.map((day) => propMetricsByDay.get(day)?.rental_rev ?? 0)
+      );
+      sectorMetrics.after_avg_rental_rev = roundAvg(
+        aDays.map((day) => propMetricsByDay.get(day)?.rental_rev ?? 0)
+      );
+      sectorMetrics.before_avg_prop_opex = roundAvg(
+        bDays.map((day) => propMetricsByDay.get(day)?.prop_opex ?? 0)
+      );
+      sectorMetrics.after_avg_prop_opex = roundAvg(
+        aDays.map((day) => propMetricsByDay.get(day)?.prop_opex ?? 0)
+      );
+      sectorMetrics.before_avg_noi = roundAvg(
+        bDays.map((day) => propMetricsByDay.get(day)?.noi ?? 0)
+      );
+      sectorMetrics.after_avg_noi = roundAvg(
+        aDays.map((day) => propMetricsByDay.get(day)?.noi ?? 0)
+      );
+      sectorMetrics.before_avg_ocf = roundAvg(
+        bDays.map((day) => propOcfByDay.get(day) ?? 0)
+      );
+      sectorMetrics.after_avg_ocf = roundAvg(
+        aDays.map((day) => propOcfByDay.get(day) ?? 0)
       );
     }
 

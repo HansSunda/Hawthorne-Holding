@@ -5,9 +5,11 @@ import {
   loadBrandBaseContext,
 } from "@/lib/brandQueries";
 import { loadCairnLogisticsDataset } from "@/lib/cairnLogisticsQueries";
+import { loadPropertyAnalyticsDataset } from "@/lib/propertiesQueries";
 import { AppShell } from "@/components/AppShell";
 import { BrandAnalyticsView } from "@/components/BrandAnalyticsView";
 import { CairnLogisticsAnalyticsView } from "@/components/CairnLogisticsAnalyticsView";
+import { PropertiesAnalyticsView } from "@/components/PropertiesAnalyticsView";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,27 @@ export default async function BrandAnalyticsPage(context: {
         activeBrandSlug={ctx.brand.slug}
       >
         <CairnLogisticsAnalyticsView
+          brand={ctx.brand}
+          theme={theme}
+          params={ctx.params}
+          isReconciled={ctx.isReconciled}
+          pnlHistory={ctx.pnlHistory}
+          dataset={dataset}
+        />
+      </AppShell>
+    );
+  }
+
+  if (ctx.brand.slug === "hawthorne-properties") {
+    const dataset = await loadPropertyAnalyticsDataset(ctx);
+    return (
+      <AppShell
+        user={user}
+        clock={ctx.clock}
+        consolidatedCash={ctx.consolidatedCash}
+        activeBrandSlug={ctx.brand.slug}
+      >
+        <PropertiesAnalyticsView
           brand={ctx.brand}
           theme={theme}
           params={ctx.params}

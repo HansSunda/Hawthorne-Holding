@@ -110,6 +110,14 @@ export function AppShell({
         { href: `/brands/${activeBrandSlug}/decisions`, label: t.nav.decisions },
         { href: `/brands/${activeBrandSlug}/analytics`, label: t.nav.analytics },
         { href: `/brands/${activeBrandSlug}/sql-lab`, label: t.nav.sqlLab },
+        ...(activeBrandSlug === "hawthorne-properties"
+          ? [
+              {
+                href: `/brands/${activeBrandSlug}/configuration`,
+                label: t.nav.configuration,
+              },
+            ]
+          : []),
       ]
     : [
         { href: "/", label: t.nav.holding },
