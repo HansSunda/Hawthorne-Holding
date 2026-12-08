@@ -31,12 +31,12 @@ interface PropertiesAnalyticsViewProps {
 type AnalyticsTab =
   | "executive"
   | "portfolio"
-  | "rental"
+  | "tenants"
   | "development"
   | "financials"
-  | "valuation"
-  | "tenants"
   | "diagnostics";
+
+type Granularity = "daily" | "weekly" | "monthly";
 
 const PROPERTY_EXPORTS = [
   "v_property_portfolio_summary",
@@ -98,6 +98,7 @@ export function PropertiesAnalyticsView({
 
   const [tab, setTab] = useState<AnalyticsTab>("executive");
   const [dateRange, setDateRange] = useState<"all" | "60d" | "30d" | "14d">("all");
+  const [granularity, setGranularity] = useState<Granularity>("daily");
   const [divisionFilter, setDivisionFilter] = useState<string>("all");
   const [selectedExport, setSelectedExport] = useState<string>("v_property_portfolio_summary");
 
@@ -117,7 +118,7 @@ export function PropertiesAnalyticsView({
     decisions,
   } = dataset;
 
-  const maxDay = pnlHistory.length > 0 ? pnlHistory[pnlHistory.length - 1].sim_day : 366;
+  const maxDay = pnlHistory.length > 0 ? pnlHistory[pnlHistory.length - 1].sim_day : 0;
   const minDayFilter =
     dateRange === "all"
       ? 0
@@ -187,6 +188,55 @@ export function PropertiesAnalyticsView({
       }));
   }, [rawPropertyDaily, filteredProps, minDayFilter]);
 
+  const aggregatedSeries = useMemo(() => {
+    const bucketKey = (day: number) => {
+      if (granularity === "daily") return day;
+      if (granularity === "weekly") return Math.floor(Math.max(0, day - 1) / 7) + 1;
+      return Math.floor(Math.max(0, day - 1) / 30) + 1;
+    };
+    const bucketLabel = (key: number) =>
+      granularity === "daily" ? `D${key}` : granularity === "weekly" ? `W${key}` : `M${key}`;
+
+    const revBuckets = new Map<number, { key: number; label: string; net_revenue: number; net_profit: number }>();
+    for (const r of filteredPnl) {
+      const k = bucketKey(r.sim_day);
+      const cur = revBuckets.get(k) ?? { key: k, label: bucketLabel(k), net_revenue: 0, net_profit: 0 };
+      cur.net_revenue += r.net_revenue;
+      cur.net_profit += r.net_profit;
+      revBuckets.set(k, cur);
+    }
+
+    const noiBuckets = new Map<
+      number,
+      { key: number; label: string; noi: number; opex: number; rental_rev: number; occ_sum: number; cnt: number }
+    >();
+    for (const d of filteredDailyAgg) {
+      const k = bucketKey(d.sim_day);
+      const cur = noiBuckets.get(k) ?? {
+        key: k,
+        label: bucketLabel(k),
+        noi: 0,
+        opex: 0,
+        rental_rev: 0,
+        occ_sum: 0,
+        cnt: 0,
+      };
+      cur.noi += d.noi;
+      cur.opex += d.opex + d.maint;
+      cur.rental_rev += d.rental_rev;
+      cur.occ_sum += d.occ_pct;
+      cur.cnt += 1;
+      noiBuckets.set(k, cur);
+    }
+
+    return {
+      revSeries: Array.from(revBuckets.values()).sort((a, b) => a.key - b.key),
+      noiSeries: Array.from(noiBuckets.values())
+        .sort((a, b) => a.key - b.key)
+        .map((x) => ({ ...x, avg_occ_pct: x.cnt > 0 ? x.occ_sum / x.cnt : 0 })),
+    };
+  }, [filteredPnl, filteredDailyAgg, granularity]);
+
   const execMetrics = useMemo(() => {
     const totalRev = filteredPnl.reduce((s, r) => s + r.net_revenue, 0);
     const totalSalesRev = sales
@@ -241,17 +291,15 @@ export function PropertiesAnalyticsView({
 
   const tabItems: Array<{ key: AnalyticsTab; label: string }> = [
     { key: "executive", label: isId ? "Ringkasan Eksekutif" : "Executive Overview" },
-    { key: "portfolio", label: isId ? "Portofolio Aset" : "Property Portfolio" },
-    { key: "rental", label: isId ? "Sewa & Okupansi" : "Rental & Occupancy" },
+    { key: "portfolio", label: isId ? "Performa Properti" : "Property Performance" },
+    { key: "tenants", label: isId ? "Tenant & Penyewaan" : "Tenant & Leasing" },
     { key: "development", label: isId ? "Pengembangan Proyek" : "Development" },
-    { key: "financials", label: isId ? "Laporan Keuangan" : "Financials" },
-    { key: "valuation", label: isId ? "Investasi & Valuasi" : "Investment & Valuation" },
-    { key: "tenants", label: isId ? "Analitik Tenant" : "Tenants" },
-    { key: "diagnostics", label: isId ? "Diagnostik Bisnis" : "Diagnostics" },
+    { key: "financials", label: isId ? "Keuangan & Valuasi" : "Financials & Valuation" },
+    { key: "diagnostics", label: isId ? "Diagnostik SQL" : "SQL Diagnostics" },
   ];
 
-  const maxRevBar = Math.max(1, ...filteredPnl.map((r) => r.net_revenue));
-  const maxNoiBar = Math.max(1, ...filteredDailyAgg.map((d) => Math.abs(d.noi)));
+  const maxRevBar = Math.max(1, ...aggregatedSeries.revSeries.map((r) => r.net_revenue));
+  const maxNoiBar = Math.max(1, ...aggregatedSeries.noiSeries.map((d) => Math.abs(d.noi)));
 
   return (
     <div style={{ backgroundColor: theme.bg, color: theme.ink }} className="min-h-screen">
@@ -266,7 +314,7 @@ export function PropertiesAnalyticsView({
               <Building2 className="w-3.5 h-3.5" />
               <span>STAR SCHEMA REAL ESTATE BI · 11 SQL VIEWS</span>
               <span>·</span>
-              <span className={isReconciled ? "text-emerald-800" : "text-red-700"}>
+              <span className={isReconciled ? "text-[#263B35]" : "text-red-700"}>
                 {isReconciled ? "0.0000 DRIFT" : "DRIFT"}
               </span>
             </div>
@@ -314,7 +362,7 @@ export function PropertiesAnalyticsView({
       </section>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Global Filters & Tab Bar */}
+        {/* Global Filters, Aggregation Toggle & Tab Bar */}
         <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -336,7 +384,33 @@ export function PropertiesAnalyticsView({
                 </button>
               ))}
 
-              <div className="h-4 w-px bg-[#DDD6C8] mx-2" />
+              <div className="h-4 w-px mx-2" style={{ backgroundColor: theme.border }} />
+
+              <span className="text-[11px] font-mono uppercase mr-1" style={{ color: theme.muted }}>
+                {isId ? "Agregasi:" : "Granularity:"}
+              </span>
+              {(
+                [
+                  ["daily", isId ? "Harian" : "Daily"],
+                  ["weekly", isId ? "Mingguan" : "Weekly"],
+                  ["monthly", isId ? "Bulanan" : "Monthly"],
+                ] as const
+              ).map(([gr, lbl]) => (
+                <button
+                  key={gr}
+                  type="button"
+                  onClick={() => setGranularity(gr)}
+                  className="px-2.5 py-1 text-[11px] font-mono uppercase border cursor-pointer"
+                  style={{
+                    borderColor: granularity === gr ? theme.accent : theme.border,
+                    backgroundColor: granularity === gr ? theme.headerBg : "#FFFFFF",
+                  }}
+                >
+                  {lbl}
+                </button>
+              ))}
+
+              <div className="h-4 w-px mx-2" style={{ backgroundColor: theme.border }} />
 
               <span className="text-[11px] font-mono uppercase mr-1" style={{ color: theme.muted }}>
                 {isId ? "Divisi:" : "Division:"}
@@ -386,6 +460,20 @@ export function PropertiesAnalyticsView({
         {/* TAB 1: EXECUTIVE OVERVIEW */}
         {tab === "executive" && (
           <div className="space-y-5">
+            {pnlHistory.length === 0 && (
+              <div
+                className="flex items-start gap-2.5 px-4 py-3 border bg-white text-xs"
+                style={{ borderColor: theme.border, color: theme.muted }}
+              >
+                <Info className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "#B08D57" }} />
+                <span>
+                  {isId
+                    ? "Dataset berada pada Hari 0 (Neraca Pembukaan). Metrik portofolio aset, nilai buku, utang CRE, CIP proyek, dan sewa aktif mencerminkan posisi Hari 0 aktual; majukan simulasi (+1/+7 Hari) di Keputusan atau Operasional untuk mengisi seri pendapatan & NOI."
+                    : "Dataset is currently at Day 0 (Opening Balance Sheet). Book Value, CRE Debt, Development CIP, and Occupancy reflect exact Day 0 positions; advance the simulation (+1/+7 Days) on Decisions or Operations to populate realized revenue & NOI series."}
+                </span>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
               <div className="bg-white border p-3.5" style={{ borderColor: theme.border }}>
                 <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>
@@ -397,7 +485,7 @@ export function PropertiesAnalyticsView({
                 <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>
                   {isId ? "Est. Nilai Pasar*" : "Est. Market Value*"}
                 </div>
-                <div className="mt-1 font-serif text-xl tabular-nums" style={{ color: theme.accent }}>
+                <div className="mt-1 font-serif text-xl tabular-nums" style={{ color: "#B08D57" }}>
                   {fmtUsd(execMetrics.mktVal, 0)}
                 </div>
               </div>
@@ -437,7 +525,7 @@ export function PropertiesAnalyticsView({
                 <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>
                   {isId ? "NOI Aset (Periode)" : "Property NOI (Window)"}
                 </div>
-                <div className="mt-1 font-serif text-xl tabular-nums text-emerald-700">{fmtUsd(execMetrics.totalNoi, 0)}</div>
+                <div className="mt-1 font-serif text-xl tabular-nums text-[#263B35]">{fmtUsd(execMetrics.totalNoi, 0)}</div>
               </div>
               <div className="bg-white border p-3.5" style={{ borderColor: theme.border }}>
                 <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>EBITDA</div>
@@ -461,7 +549,7 @@ export function PropertiesAnalyticsView({
                 <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>
                   {isId ? "Piutang Tertunggak" : "Outstanding AR"}
                 </div>
-                <div className="mt-1 font-serif text-xl tabular-nums text-amber-800">
+                <div className="mt-1 font-serif text-xl tabular-nums" style={{ color: "#B08D57" }}>
                   {fmtUsd(balanceSheet?.accounts_receivable ?? 0, 2)}
                 </div>
               </div>
@@ -469,106 +557,130 @@ export function PropertiesAnalyticsView({
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="bg-white border p-4 space-y-2" style={{ borderColor: theme.border }}>
-                <h3 className="font-serif text-lg">
-                  {isId ? "Pendapatan Harian Perusahaan (Sewa + Penjualan Unit)" : "Daily Corporate Revenue (Rental + Unit Sales)"}
-                </h3>
-                <div className="flex items-end gap-0.5 h-36 pt-3 border-b" style={{ borderColor: theme.border }}>
-                  {filteredPnl.map((r) => (
-                    <div
-                      key={r.sim_day}
-                      title={`D${r.sim_day}: Rev ${fmtUsd(r.net_revenue, 0)} | Net Profit ${fmtUsd(r.net_profit, 0)}`}
-                      className="flex-1 flex flex-col justify-end h-full"
-                    >
-                      <div
-                        style={{
-                          height: `${Math.max(5, Math.round((r.net_revenue / maxRevBar) * 100))}%`,
-                          backgroundColor: r.net_revenue > 20000 ? theme.wallDark : theme.accent,
-                        }}
-                      />
-                    </div>
-                  ))}
+                <div className="flex justify-between items-center">
+                  <h3 className="font-serif text-lg">
+                    {isId ? "Pendapatan Perusahaan (Sewa + Penjualan Unit)" : "Corporate Revenue (Rental + Unit Sales)"}
+                  </h3>
+                  <span className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>{granularity}</span>
                 </div>
+                {aggregatedSeries.revSeries.length === 0 ? (
+                  <p className="text-xs py-10 text-center" style={{ color: theme.muted }}>
+                    {isId ? "Belum ada transaksi pendapatan pada Hari 0." : "No revenue transactions recorded at Day 0."}
+                  </p>
+                ) : (
+                  <div className="flex items-end gap-0.5 h-36 pt-3 border-b" style={{ borderColor: theme.border }}>
+                    {aggregatedSeries.revSeries.map((r) => (
+                      <div
+                        key={r.key}
+                        title={`${r.label}: Rev ${fmtUsd(r.net_revenue, 0)} | Net Profit ${fmtUsd(r.net_profit, 0)}`}
+                        className="flex-1 flex flex-col justify-end h-full"
+                      >
+                        <div
+                          style={{
+                            height: `${Math.max(5, Math.round((r.net_revenue / maxRevBar) * 100))}%`,
+                            backgroundColor: r.net_revenue > 20000 ? "#263B35" : "#B08D57",
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="bg-white border p-4 space-y-2" style={{ borderColor: theme.border }}>
-                <h3 className="font-serif text-lg">
-                  {isId ? "Tren NOI Harian Portofolio (Property Level)" : "Daily Property NOI Trend (fact_property_daily_performance)"}
-                </h3>
-                <div className="flex items-end gap-0.5 h-36 pt-3 border-b" style={{ borderColor: theme.border }}>
-                  {filteredDailyAgg.map((d) => (
-                    <div
-                      key={d.sim_day}
-                      title={`D${d.sim_day}: NOI ${fmtUsd(d.noi, 2)} | Occ ${d.occ_pct.toFixed(1)}%`}
-                      className="flex-1 flex flex-col justify-end h-full"
-                    >
-                      <div
-                        style={{
-                          height: `${Math.max(8, Math.round((Math.abs(d.noi) / maxNoiBar) * 100))}%`,
-                          backgroundColor: d.noi >= 0 ? "#2E5A44" : "#B91C1C",
-                        }}
-                      />
-                    </div>
-                  ))}
+                <div className="flex justify-between items-center">
+                  <h3 className="font-serif text-lg">
+                    {isId ? "Tren NOI Portofolio (fact_property_daily_performance)" : "Property NOI Trend (fact_property_daily_performance)"}
+                  </h3>
+                  <span className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>{granularity}</span>
                 </div>
+                {aggregatedSeries.noiSeries.length === 0 ? (
+                  <p className="text-xs py-10 text-center" style={{ color: theme.muted }}>
+                    {isId ? "Belum ada NOI aset direalisasi pada Hari 0." : "No realized property NOI recorded at Day 0."}
+                  </p>
+                ) : (
+                  <div className="flex items-end gap-0.5 h-36 pt-3 border-b" style={{ borderColor: theme.border }}>
+                    {aggregatedSeries.noiSeries.map((d) => (
+                      <div
+                        key={d.key}
+                        title={`${d.label}: NOI ${fmtUsd(d.noi, 2)} | Occ ${d.avg_occ_pct.toFixed(1)}%`}
+                        className="flex-1 flex flex-col justify-end h-full"
+                      >
+                        <div
+                          style={{
+                            height: `${Math.max(8, Math.round((Math.abs(d.noi) / maxNoiBar) * 100))}%`,
+                            backgroundColor: d.noi >= 0 ? "#263B35" : "#B91C1C",
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 2: PROPERTY PORTFOLIO */}
+        {/* TAB 2: PROPERTY PERFORMANCE */}
         {tab === "portfolio" && (
-          <div className="bg-white border p-4 space-y-4" style={{ borderColor: theme.border }}>
-            <h2 className="font-serif text-xl">
-              {isId ? "Alokasi Aset, Nilai Buku vs Appraisal Simulasi & Riwayat Akuisisi" : "Asset Allocation, Book vs. Appraisal & Acquisition History"}
-            </h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
-                    <th className="py-2 pr-2">Code</th>
-                    <th className="py-2 px-2">Property / Division</th>
-                    <th className="py-2 px-2">Acq. Date</th>
-                    <th className="py-2 px-2 text-right">Acq. Cost</th>
-                    <th className="py-2 px-2 text-right">Book Value</th>
-                    <th className="py-2 px-2 text-right">Est. Market*</th>
-                    <th className="py-2 px-2 text-right">Appreciation*</th>
-                    <th className="py-2 pl-2 text-right">Portfolio Weight</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredProps.map((p) => {
-                    const weight =
-                      execMetrics.mktVal > 0 ? (100 * p.estimated_market_value) / execMetrics.mktVal : 0;
-                    return (
-                      <tr key={p.property_id} className="border-b" style={{ borderColor: theme.border }}>
-                        <td className="py-2 pr-2 font-mono">{p.property_code}</td>
-                        <td className="py-2 px-2">
-                          <div className="font-medium">{p.property_name}</div>
-                          <div className="text-[11px]" style={{ color: theme.muted }}>
-                            {p.division} · {p.property_category} · {p.location}
-                          </div>
-                        </td>
-                        <td className="py-2 px-2 font-mono">{p.acquisition_date} (D{p.acquisition_day})</td>
-                        <td className="py-2 px-2 text-right font-mono">{fmtUsd(p.acquisition_cost, 0)}</td>
-                        <td className="py-2 px-2 text-right font-mono">{fmtUsd(p.current_book_value, 0)}</td>
-                        <td className="py-2 px-2 text-right font-mono font-semibold">{fmtUsd(p.estimated_market_value, 0)}</td>
-                        <td className="py-2 px-2 text-right font-mono text-emerald-700">+{p.unrealized_appreciation_pct.toFixed(1)}%</td>
-                        <td className="py-2 pl-2 text-right font-mono">{weight.toFixed(1)}%</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          <div className="space-y-4">
+            <div className="bg-white border p-4 space-y-4" style={{ borderColor: theme.border }}>
+              <h2 className="font-serif text-xl">
+                {isId ? "Alokasi Aset, Nilai Buku vs Appraisal Simulasi & Riwayat Akuisisi" : "Asset Allocation, Book vs. Appraisal & Valuation"}
+              </h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
+                      <th className="py-2 pr-2">Code</th>
+                      <th className="py-2 px-2">{isId ? "Properti / Divisi" : "Property / Division"}</th>
+                      <th className="py-2 px-2">{isId ? "Tgl Akuisisi" : "Acq. Date"}</th>
+                      <th className="py-2 px-2 text-right">{isId ? "Harga Perolehan" : "Acq. Cost"}</th>
+                      <th className="py-2 px-2 text-right">{isId ? "Nilai Buku" : "Book Value"}</th>
+                      <th className="py-2 px-2 text-right">{isId ? "Est. Pasar*" : "Est. Market*"}</th>
+                      <th className="py-2 px-2 text-right">NOI (30d)</th>
+                      <th className="py-2 px-2 text-right">Cap Rate</th>
+                      <th className="py-2 pl-2 text-right">{isId ? "Bobot" : "Weight"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredProps.map((p) => {
+                      const weight =
+                        execMetrics.mktVal > 0 ? (100 * p.estimated_market_value) / execMetrics.mktVal : 0;
+                      return (
+                        <tr key={p.property_id} className="border-b" style={{ borderColor: theme.border }}>
+                          <td className="py-2 pr-2 font-mono">{p.property_code}</td>
+                          <td className="py-2 px-2">
+                            <div className="font-medium">{p.property_name}</div>
+                            <div className="text-[11px]" style={{ color: theme.muted }}>
+                              {p.division} · {p.property_category} · {p.location}
+                            </div>
+                          </td>
+                          <td className="py-2 px-2 font-mono">{p.acquisition_date} (D{p.acquisition_day})</td>
+                          <td className="py-2 px-2 text-right font-mono">{fmtUsd(p.acquisition_cost, 0)}</td>
+                          <td className="py-2 px-2 text-right font-mono">{fmtUsd(p.current_book_value, 0)}</td>
+                          <td className="py-2 px-2 text-right font-mono font-semibold" style={{ color: "#B08D57" }}>
+                            {fmtUsd(p.estimated_market_value, 0)}
+                          </td>
+                          <td className="py-2 px-2 text-right font-mono text-[#263B35]">{fmtUsd(p.monthly_noi, 0)}</td>
+                          <td className="py-2 px-2 text-right font-mono">{fmtPct(p.cap_rate_pct, 2)}</td>
+                          <td className="py-2 pl-2 text-right font-mono">{weight.toFixed(1)}%</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
 
-        {/* TAB 3: RENTAL & OCCUPANCY */}
-        {tab === "rental" && (
+        {/* TAB 3: TENANT & LEASING */}
+        {tab === "tenants" && (
           <div className="space-y-4">
             <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
               <h2 className="font-serif text-xl">
-                {isId ? "Performa Sewa, Okupansi & Tunggakan per Properti" : "Occupancy, Rental Yield & Arrears by Property"}
+                {isId ? "Okupansi, Yield & Tunggakan per Properti" : "Occupancy, Rental Yield & Arrears by Property"}
               </h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
@@ -592,8 +704,51 @@ export function PropertiesAnalyticsView({
                         <td className="py-2 px-2 text-right font-mono">{fmtPct(Math.max(0, 100 - p.occupancy_rate_pct), 1)}</td>
                         <td className="py-2 px-2 text-right font-mono">{fmtUsd(p.monthly_rental_income, 0)}</td>
                         <td className="py-2 px-2 text-right font-mono">{fmtPct(p.rental_yield_pct, 2)}</td>
-                        <td className={`py-2 pl-2 text-right font-mono ${p.arrears_balance > 0 ? "text-amber-800 font-semibold" : ""}`}>
+                        <td className="py-2 pl-2 text-right font-mono" style={p.arrears_balance > 0 ? { color: "#B08D57", fontWeight: 600 } : undefined}>
                           {fmtUsd(p.arrears_balance, 2)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
+              <h2 className="font-serif text-xl">
+                {isId ? "Konsentrasi Tenant & Perilaku Pembayaran (v_property_tenant_scorecard)" : "Tenant Concentration & Payment Behavior (v_property_tenant_scorecard)"}
+              </h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
+                      <th className="py-2 pr-2">Tenant</th>
+                      <th className="py-2 px-2">Type / Rating</th>
+                      <th className="py-2 px-2 text-right">Units</th>
+                      <th className="py-2 px-2 text-right">Avg Term</th>
+                      <th className="py-2 px-2 text-right">Collected</th>
+                      <th className="py-2 px-2 text-right">Rev Share</th>
+                      <th className="py-2 px-2 text-right">Collection Rate</th>
+                      <th className="py-2 pl-2 text-right">Arrears</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tenantScorecard.map((tRow) => (
+                      <tr key={tRow.tenant_id} className="border-b" style={{ borderColor: theme.border }}>
+                        <td className="py-2 pr-2 font-medium">
+                          {tRow.tenant_name}
+                          {tRow.has_intercompany_lease && (
+                            <span className="ml-1.5 px-1.5 py-0.5 text-[9px] font-mono" style={{ backgroundColor: "#D5CBB9", color: "#263B35" }}>IC</span>
+                          )}
+                        </td>
+                        <td className="py-2 px-2 font-mono text-[11px]">{tRow.tenant_type} · {tRow.credit_rating}</td>
+                        <td className="py-2 px-2 text-right font-mono">{tRow.active_units_leased}</td>
+                        <td className="py-2 px-2 text-right font-mono">{tRow.avg_lease_months.toFixed(1)}m</td>
+                        <td className="py-2 px-2 text-right font-mono">{fmtUsd(tRow.total_collected, 0)}</td>
+                        <td className="py-2 px-2 text-right font-mono">{fmtPct(tRow.revenue_share_pct, 1)}</td>
+                        <td className="py-2 px-2 text-right font-mono">{fmtPct(tRow.collection_rate_pct, 1)}</td>
+                        <td className="py-2 pl-2 text-right font-mono" style={tRow.current_arrears > 0 ? { color: "#B08D57", fontWeight: 600 } : undefined}>
+                          {fmtUsd(tRow.current_arrears, 2)}
                         </td>
                       </tr>
                     ))}
@@ -662,11 +817,11 @@ export function PropertiesAnalyticsView({
                         <div className="text-[11px]" style={{ color: theme.muted }}>{dp.contractor_name} · {dp.location}</div>
                       </td>
                       <td className="py-2.5 px-2 text-right font-mono">{dp.construction_progress_pct.toFixed(1)}%</td>
-                      <td className={`py-2.5 px-2 text-right font-mono ${dp.delay_days > 0 ? "text-amber-700 font-semibold" : ""}`}>{dp.delay_days}d</td>
+                      <td className="py-2.5 px-2 text-right font-mono" style={dp.delay_days > 0 ? { color: "#B08D57", fontWeight: 600 } : undefined}>{dp.delay_days}d</td>
                       <td className="py-2.5 px-2 text-right font-mono">{dp.budget_utilization_pct.toFixed(1)}%</td>
                       <td className="py-2.5 px-2 text-right font-mono">{fmtUsd(dp.cip_inventory_balance, 0)}</td>
                       <td className="py-2.5 px-2 text-right font-mono">{dp.units_sold}/{dp.total_units}</td>
-                      <td className="py-2.5 px-2 text-right font-mono text-emerald-700 font-semibold">{fmtUsd(dp.realized_profit, 0)}</td>
+                      <td className="py-2.5 px-2 text-right font-mono text-[#263B35] font-semibold">{fmtUsd(dp.realized_profit, 0)}</td>
                       <td className="py-2.5 pl-2 text-right font-mono">{dp.expected_roi_pct.toFixed(1)}% / {dp.realized_roi_pct.toFixed(1)}%</td>
                     </tr>
                   ))}
@@ -676,60 +831,9 @@ export function PropertiesAnalyticsView({
           </div>
         )}
 
-        {/* TAB 5: FINANCIALS */}
+        {/* TAB 5: FINANCIALS & INVESTMENT VALUATION */}
         {tab === "financials" && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="bg-white border p-4 space-y-2 text-xs" style={{ borderColor: theme.border }}>
-              <h2 className="font-serif text-lg border-b pb-2" style={{ borderColor: theme.border }}>
-                {isId ? `Laporan Laba Rugi (${dateRange.toUpperCase()})` : `Income Statement (${dateRange.toUpperCase()})`}
-              </h2>
-              <div className="flex justify-between py-1"><span>Rental & Service Revenue</span><span className="font-mono">{fmtUsd(execMetrics.totalRentRev, 2)}</span></div>
-              <div className="flex justify-between py-1"><span>Property Development Sales Revenue</span><span className="font-mono">{fmtUsd(execMetrics.totalSalesRev, 2)}</span></div>
-              <div className="flex justify-between py-1 font-semibold border-y" style={{ borderColor: theme.border }}><span>Total Net Revenue</span><span className="font-mono">{fmtUsd(execMetrics.totalRev, 2)}</span></div>
-              <div className="flex justify-between py-1"><span>Direct Prop OpEx, Maint & Cost of Sales</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalCogs, 2)})</span></div>
-              <div className="flex justify-between py-1"><span>Property & Leasing Staff Labor</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalLabor, 2)})</span></div>
-              <div className="flex justify-between py-1"><span>HQ & Asset Management Overhead</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalHq, 2)})</span></div>
-              <div className="flex justify-between py-1"><span>Leasing & Brokerage Marketing</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalMkt, 2)})</span></div>
-              <div className="flex justify-between py-1 font-semibold border-t" style={{ borderColor: theme.border }}><span>EBITDA</span><span className="font-mono">{fmtUsd(execMetrics.ebitda, 2)}</span></div>
-              <div className="flex justify-between py-1"><span>Building Depreciation (Non-Cash)</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalDepr, 2)})</span></div>
-              <div className="flex justify-between py-1"><span>CRE Debt Interest Expense</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalInterest, 2)})</span></div>
-              <div className="flex justify-between py-1.5 font-semibold border-t text-sm" style={{ borderColor: theme.border }}><span>Net Profit (Reconciled)</span><span className="font-mono text-emerald-700">{fmtUsd(execMetrics.totalProfit, 2)}</span></div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="bg-white border p-4 space-y-2 text-xs" style={{ borderColor: theme.border }}>
-                <h2 className="font-serif text-lg border-b pb-2" style={{ borderColor: theme.border }}>
-                  {isId ? "Profitabilitas Divisi (v_property_division_pnl)" : "Division Profitability (v_property_division_pnl)"}
-                </h2>
-                {divisionPnl.map((d) => (
-                  <div key={d.division} className="flex justify-between py-1.5 border-b" style={{ borderColor: theme.border }}>
-                    <span className="font-mono uppercase">{d.division}</span>
-                    <span className="font-mono">
-                      Rev {fmtUsd(d.total_division_revenue, 0)} · NOI {fmtUsd(d.total_noi, 0)} · Sales Profit {fmtUsd(d.development_sales_profit, 0)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {balanceSheet && (
-                <div className="bg-white border p-4 space-y-2 text-xs" style={{ borderColor: theme.border }}>
-                  <h2 className="font-serif text-lg border-b pb-2" style={{ borderColor: theme.border }}>
-                    {isId ? "Arus Kas & Neraca Terakhir" : "Cash Flow & Balance Sheet Snapshot"} (D{balanceSheet.sim_day})
-                  </h2>
-                  <div className="flex justify-between py-1"><span>Operating Cash Flow (Latest Day)</span><span className="font-mono">{fmtUsd(balanceSheet.operating_cash_flow, 2)}</span></div>
-                  <div className="flex justify-between py-1"><span>Investing Cash Flow (CIP / CapEx)</span><span className="font-mono">{fmtUsd(balanceSheet.investing_cash_flow, 2)}</span></div>
-                  <div className="flex justify-between py-1"><span>Financing Cash Flow (Debt / Equity)</span><span className="font-mono">{fmtUsd(balanceSheet.financing_cash_flow, 2)}</span></div>
-                  <div className="flex justify-between py-1 border-t font-semibold" style={{ borderColor: theme.border }}><span>Total Assets = Liabilities + Equity</span><span className="font-mono">{fmtUsd(balanceSheet.total_assets, 2)}</span></div>
-                  <div className="flex justify-between text-[11px] font-mono text-emerald-700"><span>Balance Sheet Imbalance</span><span>{balanceSheet.balance_sheet_imbalance.toFixed(4)}</span></div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 6: INVESTMENT & VALUATION */}
-        {tab === "valuation" && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="bg-white border p-4" style={{ borderColor: theme.border }}>
                 <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>Book NAV (Accounting Equity)</div>
@@ -737,7 +841,7 @@ export function PropertiesAnalyticsView({
               </div>
               <div className="bg-white border p-4" style={{ borderColor: theme.border }}>
                 <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>Appraised NAV Memo* (Non-Cash)</div>
-                <div className="mt-1 font-serif text-2xl" style={{ color: theme.accent }}>{fmtUsd(valuation?.appraised_nav_memo ?? 0, 0)}</div>
+                <div className="mt-1 font-serif text-2xl" style={{ color: "#B08D57" }}>{fmtUsd(valuation?.appraised_nav_memo ?? 0, 0)}</div>
               </div>
               <div className="bg-white border p-4" style={{ borderColor: theme.border }}>
                 <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>Portfolio Cap Rate / Rental Yield</div>
@@ -746,10 +850,64 @@ export function PropertiesAnalyticsView({
                 </div>
               </div>
               <div className="bg-white border p-4" style={{ borderColor: theme.border }}>
-                <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>LTV / Debt-to-Asset / DSCR</div>
+                <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>LTV / DSCR</div>
                 <div className="mt-1 font-serif text-2xl">
                   {fmtPct(valuation?.portfolio_ltv_pct ?? 0, 1)} · {valuation?.portfolio_dscr.toFixed(2)}×
                 </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="bg-white border p-4 space-y-2 text-xs" style={{ borderColor: theme.border }}>
+                <h2 className="font-serif text-lg border-b pb-2" style={{ borderColor: theme.border }}>
+                  {isId ? `Laporan Laba Rugi (${dateRange.toUpperCase()})` : `Income Statement (${dateRange.toUpperCase()})`}
+                </h2>
+                <div className="flex justify-between py-1"><span>Rental &amp; Service Revenue</span><span className="font-mono">{fmtUsd(execMetrics.totalRentRev, 2)}</span></div>
+                <div className="flex justify-between py-1"><span>Property Development Sales Revenue</span><span className="font-mono">{fmtUsd(execMetrics.totalSalesRev, 2)}</span></div>
+                <div className="flex justify-between py-1 font-semibold border-y" style={{ borderColor: theme.border }}><span>Total Net Revenue</span><span className="font-mono">{fmtUsd(execMetrics.totalRev, 2)}</span></div>
+                <div className="flex justify-between py-1"><span>Direct Prop OpEx, Maint &amp; Cost of Sales</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalCogs, 2)})</span></div>
+                <div className="flex justify-between py-1"><span>Property &amp; Leasing Staff Labor</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalLabor, 2)})</span></div>
+                <div className="flex justify-between py-1"><span>HQ &amp; Asset Management Overhead</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalHq, 2)})</span></div>
+                <div className="flex justify-between py-1"><span>Leasing &amp; Brokerage Marketing</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalMkt, 2)})</span></div>
+                <div className="flex justify-between py-1 font-semibold border-t" style={{ borderColor: theme.border }}><span>EBITDA</span><span className="font-mono">{fmtUsd(execMetrics.ebitda, 2)}</span></div>
+                <div className="flex justify-between py-1"><span>Building Depreciation (Non-Cash)</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalDepr, 2)})</span></div>
+                <div className="flex justify-between py-1"><span>CRE Debt Interest Expense</span><span className="font-mono text-red-700">({fmtUsd(execMetrics.totalInterest, 2)})</span></div>
+                <div className="flex justify-between py-1.5 font-semibold border-t text-sm" style={{ borderColor: theme.border }}><span>Net Profit (Reconciled)</span><span className="font-mono text-[#263B35]">{fmtUsd(execMetrics.totalProfit, 2)}</span></div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="bg-white border p-4 space-y-2 text-xs" style={{ borderColor: theme.border }}>
+                  <h2 className="font-serif text-lg border-b pb-2" style={{ borderColor: theme.border }}>
+                    {isId ? "Profitabilitas Divisi (v_property_division_pnl)" : "Division Profitability (v_property_division_pnl)"}
+                  </h2>
+                  {divisionPnl.length === 0 ? (
+                    <p style={{ color: theme.muted }}>
+                      {isId ? "Belum ada P&L divisi tercatat pada Hari 0." : "No division P&L recorded at Day 0 yet."}
+                    </p>
+                  ) : (
+                    divisionPnl.map((d) => (
+                      <div key={d.division} className="flex justify-between py-1.5 border-b" style={{ borderColor: theme.border }}>
+                        <span className="font-mono uppercase">{d.division}</span>
+                        <span className="font-mono">
+                          Rev {fmtUsd(d.total_division_revenue, 0)} · NOI {fmtUsd(d.total_noi, 0)} · Sales Profit {fmtUsd(d.development_sales_profit, 0)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {balanceSheet && (
+                  <div className="bg-white border p-4 space-y-2 text-xs" style={{ borderColor: theme.border }}>
+                    <h2 className="font-serif text-lg border-b pb-2" style={{ borderColor: theme.border }}>
+                      {isId ? "Arus Kas & Neraca Terakhir" : "Cash Flow & Balance Sheet Snapshot"} (D{balanceSheet.sim_day})
+                    </h2>
+                    <div className="flex justify-between py-1"><span>Operating Cash Flow</span><span className="font-mono">{fmtUsd(balanceSheet.operating_cash_flow, 2)}</span></div>
+                    <div className="flex justify-between py-1"><span>Investing Cash Flow (CIP / CapEx)</span><span className="font-mono">{fmtUsd(balanceSheet.investing_cash_flow, 2)}</span></div>
+                    <div className="flex justify-between py-1"><span>Financing Cash Flow (Debt / Equity)</span><span className="font-mono">{fmtUsd(balanceSheet.financing_cash_flow, 2)}</span></div>
+                    <div className="flex justify-between py-1 border-t font-semibold" style={{ borderColor: theme.border }}><span>Total Assets = Liabilities + Equity</span><span className="font-mono">{fmtUsd(balanceSheet.total_assets, 2)}</span></div>
+                    <div className="flex justify-between text-[11px] font-mono text-[#263B35]"><span>Balance Sheet Imbalance</span><span>{balanceSheet.balance_sheet_imbalance.toFixed(4)}</span></div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -760,11 +918,11 @@ export function PropertiesAnalyticsView({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
                 <div className="border p-3" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
                   <div className="font-mono text-[10px] uppercase" style={{ color: theme.muted }}>Estimated 10Y DCF NPV (@ 8.5%)</div>
-                  <div className="mt-1 font-serif text-2xl text-emerald-700">{fmtUsd(dcfMetrics.npv, 0)}</div>
+                  <div className="mt-1 font-serif text-2xl text-[#263B35]">{fmtUsd(dcfMetrics.npv, 0)}</div>
                 </div>
                 <div className="border p-3" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
                   <div className="font-mono text-[10px] uppercase" style={{ color: theme.muted }}>Estimated Unlevered IRR</div>
-                  <div className="mt-1 font-serif text-2xl" style={{ color: theme.accent }}>{dcfMetrics.irrPct.toFixed(2)}%</div>
+                  <div className="mt-1 font-serif text-2xl" style={{ color: "#B08D57" }}>{dcfMetrics.irrPct.toFixed(2)}%</div>
                 </div>
                 <div className="border p-3" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
                   <div className="font-mono text-[10px] uppercase" style={{ color: theme.muted }}>Unrealized Appraisal Surplus*</div>
@@ -775,61 +933,15 @@ export function PropertiesAnalyticsView({
                 <Info className="w-4 h-4 shrink-0 mt-0.5" style={{ color: theme.accent }} />
                 <span>
                   {isId
-                    ? "Asumsi Metodologi DCF: Investasi awal = total_acquisition_cost; arus kas Tahun 1 = total_annualized_noi (trailing 30 hari disetahunkan); tingkat pertumbuhan NOI = 2,5%/tahun; tingkat diskonto WACC = 8,5%; exit cap rate Tahun 10 = 7,5%. Penilaian appraisal bersifat informasional dan tidak dibukukan sebagai kas atau pendapatan."
-                    : "DCF Methodology Disclosure: Initial basis = total_acquisition_cost; Year 1 cash flow = trailing 30d annualized NOI; NOI growth = 2.5%/yr; discount rate = 8.5%; Year-10 exit cap rate = 7.5%. Simulated appraisals are strictly non-cash valuation memos."}
+                    ? "Asumsi Metodologi DCF: Investasi awal = total_acquisition_cost; arus kas Tahun 1 = total_annualized_noi (trailing 30 hari disetahunkan); tingkat pertumbuhan NOI = 2,5%/tahun; tingkat diskonto WACC = 8,5%; exit cap rate Tahun 10 = 7,5%. Pada Hari 0 (0h direalisasi), IRR & NPV bernilai 0 hingga arus kas operasional tercatat."
+                    : "DCF Methodology Disclosure: Initial basis = total_acquisition_cost; Year 1 cash flow = trailing 30d annualized NOI; NOI growth = 2.5%/yr; discount rate = 8.5%; Year-10 exit cap rate = 7.5%. At Day 0 (0d realized NOI), DCF IRR/NPV remain 0 until operating history accrues."}
                 </span>
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 7: TENANTS */}
-        {tab === "tenants" && (
-          <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
-            <h2 className="font-serif text-xl">
-              {isId ? "Konsentrasi Tenant, Perilaku Pembayaran & Kolektibilitas (v_property_tenant_scorecard)" : "Tenant Concentration, Payment Behavior & AR (v_property_tenant_scorecard)"}
-            </h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
-                    <th className="py-2 pr-2">Tenant</th>
-                    <th className="py-2 px-2">Type / Rating</th>
-                    <th className="py-2 px-2 text-right">Units</th>
-                    <th className="py-2 px-2 text-right">Avg Term</th>
-                    <th className="py-2 px-2 text-right">Collected</th>
-                    <th className="py-2 px-2 text-right">Rev Share</th>
-                    <th className="py-2 px-2 text-right">Collection Rate</th>
-                    <th className="py-2 pl-2 text-right">Arrears</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tenantScorecard.map((tRow) => (
-                    <tr key={tRow.tenant_id} className="border-b" style={{ borderColor: theme.border }}>
-                      <td className="py-2 pr-2 font-medium">
-                        {tRow.tenant_name}
-                        {tRow.has_intercompany_lease && (
-                          <span className="ml-1.5 px-1.5 py-0.5 text-[9px] font-mono bg-amber-100 text-amber-900">IC</span>
-                        )}
-                      </td>
-                      <td className="py-2 px-2 font-mono text-[11px]">{tRow.tenant_type} · {tRow.credit_rating}</td>
-                      <td className="py-2 px-2 text-right font-mono">{tRow.active_units_leased}</td>
-                      <td className="py-2 px-2 text-right font-mono">{tRow.avg_lease_months.toFixed(1)}m</td>
-                      <td className="py-2 px-2 text-right font-mono">{fmtUsd(tRow.total_collected, 0)}</td>
-                      <td className="py-2 px-2 text-right font-mono">{fmtPct(tRow.revenue_share_pct, 1)}</td>
-                      <td className="py-2 px-2 text-right font-mono">{fmtPct(tRow.collection_rate_pct, 1)}</td>
-                      <td className={`py-2 pl-2 text-right font-mono ${tRow.current_arrears > 0 ? "text-amber-800 font-semibold" : ""}`}>
-                        {fmtUsd(tRow.current_arrears, 2)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 8: EMERGENT DIAGNOSTICS */}
+        {/* TAB 6: SQL DIAGNOSTICS */}
         {tab === "diagnostics" && (
           <div className="space-y-4">
             <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
@@ -837,7 +949,7 @@ export function PropertiesAnalyticsView({
                 {isId ? "Diagnostik Bisnis Real Estat Langsung (v_property_diagnostics)" : "SQL-Derived Real Estate Diagnostics (v_property_diagnostics)"}
               </h2>
               {diagnostics.length === 0 ? (
-                <div className="flex items-center gap-2 py-6 text-xs text-emerald-800">
+                <div className="flex items-center gap-2 py-6 text-xs text-[#263B35]">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
                     {isId

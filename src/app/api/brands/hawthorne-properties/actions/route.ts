@@ -1438,6 +1438,353 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, remainingBalance: nextBal });
     }
 
+    // 12. Sell Owned Property Asset (Divestment)
+    if (action === "sell_owned_property") {
+      const propertyId = Number(body.propertyId);
+      const buyerName = String(body.buyerName ?? "Institutional Real Estate Buyer").trim();
+      const rationale = String(body.rationale ?? "Portfolio capital recycling").trim();
+
+      const pRes = await client.query<{
+        id: number;
+        property_code: string;
+        property_name: string;
+        division: "commercial" | "development" | "residential";
+        status: string;
+        occupied_units: number;
+        total_units: number;
+        acquisition_cost: string;
+        accumulated_depreciation: string;
+        current_book_value: string;
+        estimated_market_value: string;
+      }>(
+        `SELECT * FROM properties WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+        [propertyId, propId]
+      );
+      const prop = pRes.rows[0];
+      if (!prop || prop.status !== "active") {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "Property is not active or does not exist." },
+          { status: 404 }
+        );
+      }
+      if (prop.occupied_units > 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            error: `Cannot sell ${prop.property_code} while ${prop.occupied_units} units have active leases. Terminate or relocate leases first.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const activeDebtRes = await client.query<{ cnt: number }>(
+        `SELECT COUNT(*)::int AS cnt FROM property_financing WHERE property_id = $1 AND status = 'active' AND outstanding_balance > 0.01`,
+        [propertyId]
+      );
+      if ((activeDebtRes.rows[0]?.cnt ?? 0) > 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            error: `Repay active CRE mortgage tied to ${prop.property_code} before divesting this asset.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const acqCost = round2(Number(prop.acquisition_cost));
+      const accumDepr = round2(Number(prop.accumulated_depreciation));
+      const bookVal = round2(Math.max(0, acqCost - accumDepr));
+      const estMkt = round2(Number(prop.estimated_market_value));
+      const requestedPrice = body.salePrice ? round2(Number(body.salePrice)) : estMkt;
+      if (!Number.isFinite(requestedPrice) || requestedPrice <= 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "Valid positive disposal sale price required." },
+          { status: 400 }
+        );
+      }
+
+      const salePrice = requestedPrice;
+      const gainOrLoss = round2(salePrice - bookVal);
+      const saleCode = `DISP-${prop.property_code}-D${simDay}-${Math.floor(100 + Math.random() * 899)}`;
+
+      await client.query(
+        `
+        UPDATE properties
+        SET
+          status = 'sold',
+          listing_status = 'sold',
+          sold_units = total_units,
+          for_sale_units = 0,
+          current_book_value = 0,
+          accumulated_depreciation = 0
+        WHERE id = $1
+        `,
+        [propertyId]
+      );
+
+      await client.query(
+        `
+        INSERT INTO property_sales (
+          business_id, property_id, project_id, sale_code,
+          sim_day, sim_date, buyer_name, unit_label, units_count,
+          sale_price, cost_of_sales, development_profit, division
+        )
+        VALUES ($1,$2,NULL,$3,$4,$5::date,$6,'WHOLE-ASSET',$7,$8,$9,$10,$11)
+        `,
+        [
+          propId,
+          propertyId,
+          saleCode,
+          simDay,
+          simDate,
+          buyerName,
+          prop.total_units,
+          salePrice,
+          bookVal,
+          gainOrLoss,
+          prop.division,
+        ]
+      );
+
+      const disposalLines: Array<{ code: string; name: string; debit: number; credit: number }> = [
+        { code: "1000", name: "Cash", debit: salePrice, credit: 0 },
+        { code: "1500", name: "Property & Land Fixed Assets", debit: 0, credit: acqCost },
+      ];
+      if (accumDepr > 0) {
+        disposalLines.push({
+          code: "1590",
+          name: "Accumulated Depreciation — Properties",
+          debit: accumDepr,
+          credit: 0,
+        });
+      }
+      if (gainOrLoss >= 0) {
+        disposalLines.push({
+          code: "4250",
+          name: "Property Disposal Revenue / Gain",
+          debit: 0,
+          credit: gainOrLoss,
+        });
+      } else {
+        disposalLines.push({
+          code: "5150",
+          name: "Loss on Property Disposal",
+          debit: Math.abs(gainOrLoss),
+          credit: 0,
+        });
+      }
+      await postBalancedLedger(client, propId, simDay, `Disposal ${saleCode}`, disposalLines);
+
+      await client.query(
+        `
+        UPDATE daily_business_pnl
+        SET
+          orders_count = orders_count + 1,
+          gross_revenue = gross_revenue + $1,
+          net_revenue = net_revenue + $1,
+          cogs = cogs + $2,
+          net_profit = net_profit + $3
+        WHERE business_id = $4 AND sim_day = $5
+        `,
+        [salePrice, bookVal, gainOrLoss, propId, simDay]
+      );
+
+      await applyBalanceSheetDelta(client, propId, simDay, {
+        cash: salePrice,
+        grossProp: -acqCost,
+        accumDepr: -accumDepr,
+        retained: gainOrLoss,
+        icf: salePrice,
+        marketValDelta: -estMkt,
+      });
+
+      await client.query(
+        `
+        INSERT INTO management_decisions (
+          business_id, sim_day, decision_type, title, description,
+          parameter_before, parameter_after, actor_user_id, actor_email
+        )
+        VALUES ($1, $2, 'real_estate_property_sale', $3, $4, $5::jsonb, $6::jsonb, $7::uuid, $8)
+        `,
+        [
+          propId,
+          simDay,
+          `Divest ${prop.property_name} (${prop.property_code})`,
+          rationale,
+          JSON.stringify({ status: "active", book_value: bookVal, estimated_market_value: estMkt }),
+          JSON.stringify({ status: "sold", sale_price: salePrice, gain_or_loss: gainOrLoss, buyer: buyerName }),
+          actor.id,
+          actor.email,
+        ]
+      );
+
+      void logSystemEvent({
+        category: "decision",
+        action: "sell_owned_property",
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        statusCode: 200,
+        severity: "info",
+        details: { propertyId, saleCode, salePrice, gainOrLoss },
+      });
+
+      await client.query("COMMIT");
+      return NextResponse.json({ ok: true, saleCode, salePrice, gainOrLoss });
+    }
+
+    // 13. Update Tenant Lease Terms (Rent, Service Charge, Duration)
+    if (action === "update_lease_terms") {
+      const leaseId = Number(body.leaseId);
+      const monthlyRent = round2(Number(body.monthlyRent ?? 0));
+      const monthlyServiceCharge = Math.max(0, round2(Number(body.monthlyServiceCharge ?? 0)));
+      const durationMonths = Math.max(3, Math.round(Number(body.durationMonths ?? 12)));
+      const rationale = String(body.rationale ?? "Lease commercial terms renegotiation").trim();
+
+      const lRes = await client.query<{
+        id: string;
+        lease_code: string;
+        monthly_rent: string;
+        monthly_service_charge: string;
+        duration_months: number;
+        start_day: number;
+        status: string;
+      }>(
+        `SELECT id::text, lease_code, monthly_rent::text, monthly_service_charge::text, duration_months, start_day, status FROM property_leases WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+        [leaseId, propId]
+      );
+      const l = lRes.rows[0];
+      if (!l || monthlyRent <= 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "Active lease and positive monthly rent required." },
+          { status: 400 }
+        );
+      }
+
+      const nextEndDay = Math.max(simDay + 30, l.start_day + durationMonths * 30);
+      await client.query(
+        `
+        UPDATE property_leases
+        SET
+          monthly_rent = $1,
+          monthly_service_charge = $2,
+          duration_months = $3,
+          end_day = $4
+        WHERE id = $5
+        `,
+        [monthlyRent, monthlyServiceCharge, durationMonths, nextEndDay, leaseId]
+      );
+
+      await client.query(
+        `
+        INSERT INTO management_decisions (
+          business_id, sim_day, decision_type, title, description,
+          parameter_before, parameter_after, actor_user_id, actor_email
+        )
+        VALUES ($1, $2, 'real_estate_lease_terms', $3, $4, $5::jsonb, $6::jsonb, $7::uuid, $8)
+        `,
+        [
+          propId,
+          simDay,
+          `Update Lease Terms: ${l.lease_code}`,
+          rationale,
+          JSON.stringify({
+            monthly_rent: Number(l.monthly_rent),
+            monthly_service_charge: Number(l.monthly_service_charge),
+            duration_months: l.duration_months,
+          }),
+          JSON.stringify({
+            monthly_rent: monthlyRent,
+            monthly_service_charge: monthlyServiceCharge,
+            duration_months: durationMonths,
+          }),
+          actor.id,
+          actor.email,
+        ]
+      );
+
+      await client.query("COMMIT");
+      return NextResponse.json({ ok: true, leaseCode: l.lease_code });
+    }
+
+    // 14. Approve or Adjust Development Project Budget & Priority
+    if (action === "approve_development_project") {
+      const projectId = Number(body.projectId);
+      const constructionBudget = body.constructionBudget ? round2(Number(body.constructionBudget)) : null;
+      const priorityLevel = body.priorityLevel ? String(body.priorityLevel) : null;
+      const rationale = String(body.rationale ?? "Development project approval & budget allocation").trim();
+
+      const dpRes = await client.query<{
+        id: number;
+        project_code: string;
+        project_name: string;
+        status: string;
+        priority_level: string;
+        construction_budget: string;
+      }>(
+        `SELECT id, project_code, project_name, status, priority_level, construction_budget::text FROM development_projects WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+        [projectId, propId]
+      );
+      const dp = dpRes.rows[0];
+      if (!dp) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ error: "Development project not found." }, { status: 404 });
+      }
+
+      const nextStatus =
+        dp.status === "planning" || dp.status === "on_hold" ? "under_construction" : dp.status;
+      const nextPriority =
+        priorityLevel && ["high", "normal", "low"].includes(priorityLevel)
+          ? priorityLevel
+          : dp.priority_level;
+      const nextBudget =
+        constructionBudget && constructionBudget > 0
+          ? constructionBudget
+          : Number(dp.construction_budget);
+
+      await client.query(
+        `
+        UPDATE development_projects
+        SET status = $1, priority_level = $2, construction_budget = $3
+        WHERE id = $4
+        `,
+        [nextStatus, nextPriority, nextBudget, projectId]
+      );
+
+      await client.query(
+        `
+        INSERT INTO management_decisions (
+          business_id, sim_day, decision_type, title, description,
+          parameter_before, parameter_after, actor_user_id, actor_email
+        )
+        VALUES ($1, $2, 'real_estate_project_approval', $3, $4, $5::jsonb, $6::jsonb, $7::uuid, $8)
+        `,
+        [
+          propId,
+          simDay,
+          `Approve & Allocate ${dp.project_code}`,
+          rationale,
+          JSON.stringify({
+            status: dp.status,
+            priority_level: dp.priority_level,
+            construction_budget: Number(dp.construction_budget),
+          }),
+          JSON.stringify({
+            status: nextStatus,
+            priority_level: nextPriority,
+            construction_budget: nextBudget,
+          }),
+          actor.id,
+          actor.email,
+        ]
+      );
+
+      await client.query("COMMIT");
+      return NextResponse.json({ ok: true, projectCode: dp.project_code, status: nextStatus });
+    }
+
     await client.query("ROLLBACK");
     return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
   } catch (err) {

@@ -96,6 +96,7 @@ export async function advanceHoldingSimulation(
         activeSlugs: activeSet,
         cairnActive,
         bankActive,
+        propActive,
       });
 
       // 2. Clothing Sector (up to 2 Apparel Brands)
@@ -103,6 +104,7 @@ export async function advanceHoldingSimulation(
         activeSlugs: activeSet,
         cairnActive,
         bankActive,
+        propActive,
       });
 
       // 3. Logistics Sector (Cairn Courier Co.)
@@ -137,6 +139,7 @@ export async function advanceHoldingSimulation(
         ? await simulateRealEstateDay(client, currentDay, simDateStr, {
             cairnActive,
             bankActive,
+            activeSlugs: activeSet,
             icWarehouseRentFromCairn: logRes.icWarehouseRentPaid,
           })
         : {

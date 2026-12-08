@@ -99,6 +99,7 @@ export async function simulateClothingDay(
 
   const cairnActive = options?.cairnActive ?? true;
   const bankActive = options?.bankActive ?? true;
+  const propActive = options?.propActive ?? true;
 
   const clothingBrands: ClothingBiz[] = bizRes.rows
     .filter(
@@ -139,6 +140,42 @@ export async function simulateClothingDay(
   }
 
   const brandIds = clothingBrands.map((b) => b.id);
+
+  // Optional internal retail boutique lease obligations owed to Hawthorne Properties
+  const icRetailRentByBiz = new Map<number, { amount: number; propBizId: number | null }>();
+  if (propActive) {
+    const icLeaseRes = await client.query<{
+      counterparty_business_id: number;
+      business_id: number;
+      monthly_rent: string;
+      monthly_service_charge: string;
+    }>(
+      `
+      SELECT counterparty_business_id, business_id, monthly_rent::text, monthly_service_charge::text
+      FROM property_leases
+      WHERE counterparty_business_id = ANY($1::int[])
+        AND is_intercompany = true
+        AND (
+          status IN ('active', 'expiring_soon')
+          OR (status = 'pending' AND start_day <= $2)
+        )
+      ORDER BY id ASC
+      `,
+      [brandIds, simDay]
+    );
+    for (const lr of icLeaseRes.rows) {
+      const cur = icRetailRentByBiz.get(lr.counterparty_business_id) ?? {
+        amount: 0,
+        propBizId: lr.business_id,
+      };
+      cur.amount = round4(
+        cur.amount +
+          round2(Number(lr.monthly_rent) / 30) +
+          round2(Number(lr.monthly_service_charge) / 30)
+      );
+      icRetailRentByBiz.set(lr.counterparty_business_id, cur);
+    }
+  }
 
   const varRes = await client.query<{
     variant_id: string;
@@ -633,12 +670,15 @@ export async function simulateClothingDay(
     const openSpanHours = Math.max(4, Math.min(16, biz.close_hour - biz.open_hour));
     const shiftHours = Math.max(4, Math.round(openSpanHours * 0.9));
     const laborCost = round4(biz.staff_per_shift * shiftHours * biz.hourly_wage);
-    const rentAndOverhead = round4(biz.daily_rent_overhead);
+    const icLeaseInfo = icRetailRentByBiz.get(biz.id);
+    const icRetailRent = icLeaseInfo?.amount ?? 0;
+    const externalRentOverhead = Math.max(0, round4(biz.daily_rent_overhead - icRetailRent));
+    const rentAndOverhead = round4(externalRentOverhead + icRetailRent);
     const marketingCost = round4(biz.daily_marketing_budget);
     const shippingExpense = round4(
       deliveryCount * CLOTHING_INTERNAL_SHIPPING_COST
     );
-    const intercompanyExpense = round4(shippingExpense + bankFees);
+    const intercompanyExpense = round4(shippingExpense + bankFees + icRetailRent);
 
     const netProfit = round4(
       netRevenue -
@@ -710,7 +750,20 @@ export async function simulateClothingDay(
     pushLine("5000", "Cost of Goods Sold", cogsTotal, 0);
     pushLine("5055", "Customer Returns & Write-Offs", wasteAndReturnsCost, 0);
     pushLine("6100", "Store Labor Expense", laborCost, 0);
-    pushLine("6200", "Rent & Overhead", rentAndOverhead, 0);
+    if (externalRentOverhead > 0) {
+      pushLine("6200", "Rent & Overhead", externalRentOverhead, 0);
+    }
+    if (icRetailRent > 0) {
+      pushLine(
+        "6210",
+        "Intercompany Retail Lease Expense",
+        icRetailRent,
+        0,
+        true,
+        icLeaseInfo?.propBizId ?? null,
+        "intercompany_rent"
+      );
+    }
     pushLine("6300", "Marketing Expense", marketingCost, 0);
     pushLine(
       "6400",

@@ -5,7 +5,7 @@ import {
   loadBrandDecisionsData,
   loadBrandDecisionsExtras,
 } from "@/lib/brandQueries";
-import { loadPropertyPortfolioOverview } from "@/lib/propertiesQueries";
+import { loadPropertyOpsDataset } from "@/lib/propertiesQueries";
 import { AppShell } from "@/components/AppShell";
 import { BrandDecisionsView } from "@/components/BrandDecisionsView";
 import { PropertiesDecisionsView } from "@/components/PropertiesDecisionsView";
@@ -25,7 +25,7 @@ export default async function BrandDecisionsPage(context: {
   if (ctx.brand.slug === "hawthorne-properties") {
     const [decisions, dataset] = await Promise.all([
       loadBrandDecisionsData(ctx),
-      loadPropertyPortfolioOverview(ctx),
+      loadPropertyOpsDataset(ctx),
     ]);
     return (
       <AppShell

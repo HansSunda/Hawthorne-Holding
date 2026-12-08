@@ -16,7 +16,7 @@ import {
 import type { DecisionEvaluation } from "@/app/api/decisions/route";
 import type { BrandTheme } from "@/lib/brandThemes";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
-import type { PropertyPortfolioDataset } from "@/lib/propertiesQueries";
+import type { PropertyOpsDataset } from "@/lib/propertiesQueries";
 import type {
   AuthUser,
   BusinessOperatingParams,
@@ -31,10 +31,10 @@ interface PropertiesDecisionsViewProps {
   theme: BrandTheme;
   params: BusinessOperatingParams;
   decisions: DecisionEvaluation[];
-  dataset: PropertyPortfolioDataset;
+  dataset: PropertyOpsDataset;
 }
 
-type DecisionTab = "pricing" | "development" | "maintenance" | "financing";
+type DecisionTab = "pricing" | "acquisitions" | "development" | "maintenance";
 
 export function PropertiesDecisionsView({
   user,
@@ -55,56 +55,61 @@ export function PropertiesDecisionsView({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  // Category A: Pricing & Leasing
+  // Category A: Pricing, Leasing & Lease Terms
   const [rentMult, setRentMult] = useState(String(params.rent_rate_multiplier ?? 1.0));
   const [saleMult, setSaleMult] = useState(String(params.sale_price_multiplier ?? 1.0));
   const [incentivePct, setIncentivePct] = useState(String(params.lease_incentive_pct ?? 0));
   const [occStrategy, setOccStrategy] = useState(params.occupancy_strategy ?? "balanced");
   const [pricingRationale, setPricingRationale] = useState("");
-  const [listingPropId, setListingPropId] = useState<number>(
-    dataset.properties[0]?.property_id ?? 0
-  );
-  const [listingStatus, setListingStatus] = useState<string>(
-    dataset.properties[0]?.listing_status ?? "leased"
-  );
+
+  const activeLeases = dataset.leases.filter((l) => l.status !== "terminated");
+  const [leaseId, setLeaseId] = useState<number>(activeLeases[0]?.id ?? 0);
+  const selectedLease = activeLeases.find((l) => l.id === leaseId) ?? activeLeases[0];
+  const [leaseRent, setLeaseRent] = useState(String(selectedLease?.monthly_rent ?? 2500));
+  const [leaseSvc, setLeaseSvc] = useState(String(selectedLease?.monthly_service_charge ?? 220));
+  const [leaseDur, setLeaseDur] = useState(String(selectedLease?.duration_months ?? 12));
+  const [leaseRationale, setLeaseRationale] = useState("");
+
+  // Category B: Acquisitions, Disposals & Listing Status
+  const availMarket = dataset.marketListings.filter((m) => m.is_available);
+  const [acqListingId, setAcqListingId] = useState<number>(availMarket[0]?.id ?? 0);
+  const [acqLtvPct, setAcqLtvPct] = useState("50");
+
+  const vacantAssets = dataset.properties.filter((p) => p.status === "active" && p.occupied_units === 0);
+  const [sellPropId, setSellPropId] = useState<number>(vacantAssets[0]?.property_id ?? 0);
+  const [sellBuyer, setSellBuyer] = useState("Pacific Institutional REIT");
+  const [sellPrice, setSellPrice] = useState("");
+  const [sellRationale, setSellRationale] = useState("");
+
+  const [listingPropId, setListingPropId] = useState<number>(dataset.properties[0]?.property_id ?? 0);
+  const [listingStatus, setListingStatus] = useState<string>(dataset.properties[0]?.listing_status ?? "leased");
   const [listingRationale, setListingRationale] = useState("");
 
-  // Category B: Development & Investment
-  const [devProjId, setDevProjId] = useState<number>(
-    dataset.projects[0]?.project_id ?? 0
-  );
-  const selectedProj =
-    dataset.projects.find((p) => p.project_id === devProjId) ?? dataset.projects[0];
-  const [devPriority, setDevPriority] = useState<string>(
-    selectedProj?.priority_level ?? "normal"
-  );
+  // Category C: Development Approval, Budgets & CapEx Renovations
+  const [devProjId, setDevProjId] = useState<number>(dataset.projects[0]?.project_id ?? 0);
+  const selectedProj = dataset.projects.find((p) => p.project_id === devProjId) ?? dataset.projects[0];
+  const [devPriority, setDevPriority] = useState<string>(selectedProj?.priority_level ?? "normal");
   const [devBudget, setDevBudget] = useState<string>(
     selectedProj ? String(selectedProj.construction_budget) : "500000"
   );
   const [devRationale, setDevRationale] = useState("");
 
-  // Category C: Maintenance & Operations
-  const [maintBudget, setMaintBudget] = useState(
-    String(params.daily_maintenance_budget ?? 450)
-  );
-  const [facBudget, setFacBudget] = useState(
-    String(params.daily_facility_budget ?? 320)
-  );
-  const [secBudget, setSecBudget] = useState(
-    String(params.daily_security_budget ?? 220)
-  );
+  const [capexPropId, setCapexPropId] = useState<number>(dataset.properties[0]?.property_id ?? 0);
+  const [capexScope, setCapexScope] = useState("Lobby & ESG HVAC Modernization CapEx");
+  const [capexCost, setCapexCost] = useState("25000");
+  const [capexVendor, setCapexVendor] = useState("Cascade Structural CapEx Ltd.");
+
+  // Category D: Maintenance Budgets, Staffing & Financing
+  const [maintBudget, setMaintBudget] = useState(String(params.daily_maintenance_budget ?? 450));
+  const [facBudget, setFacBudget] = useState(String(params.daily_facility_budget ?? 320));
+  const [secBudget, setSecBudget] = useState(String(params.daily_security_budget ?? 220));
   const [staffCount, setStaffCount] = useState(String(params.staff_per_shift ?? 8));
-  const [hqOverhead, setHqOverhead] = useState(
-    String(params.daily_rent_overhead ?? 380)
-  );
+  const [hqOverhead, setHqOverhead] = useState(String(params.daily_rent_overhead ?? 380));
   const [opsRationale, setOpsRationale] = useState("");
 
-  // Category D: Financing & Capital Allocation
   const [equityAmount, setEquityAmount] = useState("150000");
   const [equityRationale, setEquityRationale] = useState("");
-  const [creLoanPropId, setCreLoanPropId] = useState<number>(
-    dataset.properties[0]?.property_id ?? 0
-  );
+  const [creLoanPropId, setCreLoanPropId] = useState<number>(dataset.properties[0]?.property_id ?? 0);
   const [creFacilityType, setCreFacilityType] = useState("commercial_mortgage");
   const [creLoanAmount, setCreLoanAmount] = useState("250000");
 
@@ -188,19 +193,19 @@ export function PropertiesDecisionsView({
   const tabs: Array<{ key: DecisionTab; label: string }> = [
     {
       key: "pricing",
-      label: isId ? "A. HARGA & SEWA PROPERTI" : "A. PROPERTY PRICING & LEASING",
+      label: isId ? "A. HARGA SEWA & KONTRAK TENANT" : "A. PRICING & LEASE TERMS",
+    },
+    {
+      key: "acquisitions",
+      label: isId ? "B. AKUISISI & PELEPASAN ASET" : "B. ACQUISITIONS & DISPOSALS",
     },
     {
       key: "development",
-      label: isId ? "B. PENGEMBANGAN & INVESTASI" : "B. DEVELOPMENT & INVESTMENT",
+      label: isId ? "C. PROYEK CIP & RENOVASI CAPEX" : "C. DEVELOPMENT & CAPEX",
     },
     {
       key: "maintenance",
-      label: isId ? "C. PERAWATAN & OPERASIONAL" : "C. MAINTENANCE & OPERATIONS",
-    },
-    {
-      key: "financing",
-      label: isId ? "D. PEMBIAYAAN & ALOKASI MODAL" : "D. FINANCING & CAPITAL ALLOCATION",
+      label: isId ? "D. PERAWATAN & PEMBIAYAAN" : "D. MAINTENANCE & FINANCING",
     },
   ];
 
@@ -218,7 +223,7 @@ export function PropertiesDecisionsView({
               <span>{t.decisions.eyebrow}</span>
               <span>·</span>
               <span>
-                {isId ? "Hari" : "Day"} {clock?.current_sim_day ?? brand.current_sim_day} ({fmtDate(clock?.sim_date ?? "2027-01-02")})
+                {isId ? "Hari" : "Day"} {clock?.current_sim_day ?? brand.current_sim_day} ({fmtDate(clock?.sim_date ?? "2026-01-01")})
               </span>
             </div>
             <h1 className="font-serif text-3xl tracking-tight">
@@ -306,12 +311,12 @@ export function PropertiesDecisionsView({
             </div>
           </div>
 
-          {/* A. PROPERTY PRICING & LEASING */}
+          {/* A. PRICING & TENANT LEASE TERMS */}
           {tab === "pricing" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
               <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
                 <h3 className="font-serif text-base">
-                  {isId ? "Kebijakan Tarif Sewa, Harga Jual & Insentif" : "Rental Rate, Sale Pricing & Occupancy Strategy"}
+                  {isId ? "1. Kebijakan Tarif Sewa, Harga Jual & Insentif" : "1. Rental Rate, Sale Pricing & Occupancy Strategy"}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -377,38 +382,204 @@ export function PropertiesDecisionsView({
 
               <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
                 <h3 className="font-serif text-base">
-                  {isId ? "Status Pemasaran Properti" : "Property Market Listing Status"}
+                  {isId ? "2. Ubah Ketentuan Kontrak Sewa Tenant" : "2. Renegotiate Tenant Lease Terms"}
                 </h3>
                 <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Property</label>
+                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                    {isId ? "Kontrak Sewa Aktif" : "Active Lease Contract"}
+                  </label>
                   <select
-                    value={listingPropId}
+                    value={leaseId}
                     onChange={(e) => {
-                      const pid = Number(e.target.value);
-                      setListingPropId(pid);
-                      const found = dataset.properties.find((p) => p.property_id === pid);
-                      if (found) setListingStatus(found.listing_status);
+                      const id = Number(e.target.value);
+                      setLeaseId(id);
+                      const found = activeLeases.find((l) => l.id === id);
+                      if (found) {
+                        setLeaseRent(String(found.monthly_rent));
+                        setLeaseSvc(String(found.monthly_service_charge));
+                        setLeaseDur(String(found.duration_months));
+                      }
                     }}
                     className="w-full px-2.5 py-2 border bg-white"
                     style={{ borderColor: theme.border }}
                   >
-                    {dataset.properties.map((p) => (
-                      <option key={p.property_id} value={p.property_id}>
-                        {p.property_code} — {p.property_name} ({p.listing_status})
+                    {activeLeases.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.lease_code} · {l.tenant_name} ({fmtUsd(l.monthly_rent, 0)}/mo)
                       </option>
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Listing Status</label>
-                  <select value={listingStatus} onChange={(e) => setListingStatus(e.target.value)} className="w-full px-2.5 py-2 border bg-white" style={{ borderColor: theme.border }}>
-                    <option value="leased">leased</option>
-                    <option value="for_lease">for_lease</option>
-                    <option value="for_sale">for_sale</option>
-                    <option value="under_development">under_development</option>
-                    <option value="held">held</option>
-                  </select>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                      {isId ? "Sewa / Bln ($)" : "Rent / Mo ($)"}
+                    </label>
+                    <input type="number" value={leaseRent} onChange={(e) => setLeaseRent(e.target.value)} className="w-full px-2 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                      {isId ? "Service ($)" : "Service ($)"}
+                    </label>
+                    <input type="number" value={leaseSvc} onChange={(e) => setLeaseSvc(e.target.value)} className="w-full px-2 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                      {isId ? "Durasi (Bln)" : "Term (Mo)"}
+                    </label>
+                    <input type="number" value={leaseDur} onChange={(e) => setLeaseDur(e.target.value)} className="w-full px-2 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
                 </div>
+                <input
+                  type="text"
+                  placeholder={isId ? "Alasan penyesuaian kontrak tenant..." : "Lease renegotiation rationale..."}
+                  value={leaseRationale}
+                  onChange={(e) => setLeaseRationale(e.target.value)}
+                  className="w-full px-2.5 py-2 border bg-white"
+                  style={{ borderColor: theme.border }}
+                />
+                <button
+                  type="button"
+                  disabled={!canManage || submitting}
+                  onClick={() =>
+                    void commitPropertyAction(
+                      {
+                        action: "update_lease_terms",
+                        leaseId,
+                        monthlyRent: Number(leaseRent),
+                        monthlyServiceCharge: Number(leaseSvc),
+                        durationMonths: Number(leaseDur),
+                        rationale: leaseRationale || "Tenant lease commercial terms updated.",
+                      },
+                      isId ? "Ketentuan kontrak sewa berhasil diperbarui & dicatat." : "Tenant lease terms updated and logged."
+                    )
+                  }
+                  className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                  style={{ backgroundColor: "#B08D57" }}
+                >
+                  {isId ? "Simpan Ketentuan Sewa Tenant" : "Update Tenant Lease Terms"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* B. ACQUISITIONS, DISPOSALS & LISTING */}
+          {tab === "acquisitions" && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+              <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
+                <h3 className="font-serif text-base">
+                  {isId ? "3. Akuisisi Properti Pasar" : "3. Acquire Market Property"}
+                </h3>
+                {availMarket.length === 0 ? (
+                  <p style={{ color: theme.muted }}>{isId ? "Seluruh daftar pasar telah diakuisisi." : "All market listings acquired."}</p>
+                ) : (
+                  <>
+                    <select value={acqListingId} onChange={(e) => setAcqListingId(Number(e.target.value))} className="w-full px-2.5 py-2 border bg-white" style={{ borderColor: theme.border }}>
+                      {availMarket.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.listing_code} — {m.property_name} ({fmtUsd(m.asking_price, 0)})
+                        </option>
+                      ))}
+                    </select>
+                    <select value={acqLtvPct} onChange={(e) => setAcqLtvPct(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }}>
+                      <option value="0">0% Loan (All Cash)</option>
+                      <option value="50">50% Sterling & Vale LTV</option>
+                      <option value="65">65% Sterling & Vale LTV</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!canManage || submitting}
+                      onClick={() => {
+                        const m = availMarket.find((x) => x.id === acqListingId) ?? availMarket[0];
+                        const loanAmt = m ? Math.round((m.asking_price * Number(acqLtvPct)) / 100) : 0;
+                        void commitPropertyAction(
+                          { action: "acquire_property", listingId: acqListingId, loanAmount: loanAmt },
+                          isId ? "Akuisisi properti berhasil dibukukan ke neraca." : "Property acquisition completed and capitalized."
+                        );
+                      }}
+                      className="w-full py-2.5 font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                      style={{ backgroundColor: theme.wallDark }}
+                    >
+                      {isId ? "Eksekusi Akuisisi Properti" : "Acquire Selected Property"}
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
+                <h3 className="font-serif text-base">
+                  {isId ? "4. Jual Properti Dimiliki (Kosong)" : "4. Sell Owned Property (Vacant)"}
+                </h3>
+                {vacantAssets.length === 0 ? (
+                  <p style={{ color: theme.muted }}>
+                    {isId
+                      ? "Belum ada aset aktif yang 100% kosong. Kosongkan unit sewa & lunasi utang terkait di Operasional sebelum menjual aset."
+                      : "No 100% vacant unencumbered asset ready for disposal. End active leases in Operations first."}
+                  </p>
+                ) : (
+                  <>
+                    <select value={sellPropId} onChange={(e) => setSellPropId(Number(e.target.value))} className="w-full px-2.5 py-2 border bg-white" style={{ borderColor: theme.border }}>
+                      {vacantAssets.map((p) => (
+                        <option key={p.property_id} value={p.property_id}>
+                          {p.property_code} — {p.property_name} ({fmtUsd(p.current_book_value, 0)})
+                        </option>
+                      ))}
+                    </select>
+                    <input type="text" value={sellBuyer} onChange={(e) => setSellBuyer(e.target.value)} placeholder={isId ? "Pembeli..." : "Buyer..."} className="w-full px-2.5 py-1.5 border bg-white" style={{ borderColor: theme.border }} />
+                    <input type="number" value={sellPrice} onChange={(e) => setSellPrice(e.target.value)} placeholder={isId ? "Harga jual (opsional)" : "Sale price (optional)"} className="w-full px-2.5 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                    <input type="text" value={sellRationale} onChange={(e) => setSellRationale(e.target.value)} placeholder={isId ? "Alasan divestasi..." : "Disposal rationale..."} className="w-full px-2.5 py-1.5 border bg-white" style={{ borderColor: theme.border }} />
+                    <button
+                      type="button"
+                      disabled={!canManage || submitting}
+                      onClick={() =>
+                        void commitPropertyAction(
+                          {
+                            action: "sell_owned_property",
+                            propertyId: sellPropId,
+                            buyerName: sellBuyer,
+                            salePrice: sellPrice ? Number(sellPrice) : undefined,
+                            rationale: sellRationale || "Strategic portfolio disposal",
+                          },
+                          isId ? "Aset properti terjual & laba/rugi pelepasan dibukukan." : "Owned property divested and logged cleanly."
+                        )
+                      }
+                      className="w-full py-2.5 font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                      style={{ backgroundColor: "#B08D57" }}
+                    >
+                      {isId ? "Eksekusi Penjualan Properti" : "Sell Owned Property"}
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
+                <h3 className="font-serif text-base">
+                  {isId ? "Status Pemasaran Properti" : "Property Market Listing Status"}
+                </h3>
+                <select
+                  value={listingPropId}
+                  onChange={(e) => {
+                    const pid = Number(e.target.value);
+                    setListingPropId(pid);
+                    const found = dataset.properties.find((p) => p.property_id === pid);
+                    if (found) setListingStatus(found.listing_status);
+                  }}
+                  className="w-full px-2.5 py-2 border bg-white"
+                  style={{ borderColor: theme.border }}
+                >
+                  {dataset.properties.map((p) => (
+                    <option key={p.property_id} value={p.property_id}>
+                      {p.property_code} — {p.property_name} ({p.listing_status})
+                    </option>
+                  ))}
+                </select>
+                <select value={listingStatus} onChange={(e) => setListingStatus(e.target.value)} className="w-full px-2.5 py-2 border bg-white" style={{ borderColor: theme.border }}>
+                  <option value="leased">leased</option>
+                  <option value="for_lease">for_lease</option>
+                  <option value="for_sale">for_sale</option>
+                  <option value="under_development">under_development</option>
+                  <option value="held">held</option>
+                </select>
                 <input
                   type="text"
                   placeholder={isId ? "Alasan perubahan listing..." : "Listing adjustment rationale..."}
@@ -428,7 +599,7 @@ export function PropertiesDecisionsView({
                         listingStatus,
                         rationale: listingRationale,
                       },
-                      "Property listing status updated and logged."
+                      isId ? "Status pemasaran properti diperbarui." : "Property listing status updated and logged."
                     )
                   }
                   className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
@@ -440,15 +611,17 @@ export function PropertiesDecisionsView({
             </div>
           )}
 
-          {/* B. DEVELOPMENT & INVESTMENT */}
+          {/* C. DEVELOPMENT PROJECTS & RENOVATIONS / CAPEX */}
           {tab === "development" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
               <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
                 <h3 className="font-serif text-base">
-                  {isId ? "Alokasi Anggaran & Prioritas Proyek Pengembangan" : "Development Priority & Construction Budget Allocation"}
+                  {isId ? "5. Setujui Proyek & Alokasikan Anggaran Konstruksi" : "5. Approve Development Projects & Construction Budgets"}
                 </h3>
                 <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Development Project</label>
+                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                    {isId ? "Proyek Pengembangan" : "Development Project"}
+                  </label>
                   <select
                     value={devProjId}
                     onChange={(e) => {
@@ -465,7 +638,7 @@ export function PropertiesDecisionsView({
                   >
                     {dataset.projects.map((p) => (
                       <option key={p.project_id} value={p.project_id}>
-                        {p.project_code} — {p.project_name} ({p.construction_progress_pct.toFixed(1)}%)
+                        {p.project_code} — {p.project_name} ({p.status}, {p.construction_progress_pct.toFixed(1)}%)
                       </option>
                     ))}
                   </select>
@@ -486,139 +659,137 @@ export function PropertiesDecisionsView({
                 </div>
                 <input
                   type="text"
-                  placeholder={isId ? "Alasan alokasi proyek..." : "Development capital rationale..."}
+                  placeholder={isId ? "Alasan alokasi & persetujuan proyek..." : "Development capital rationale..."}
                   value={devRationale}
                   onChange={(e) => setDevRationale(e.target.value)}
                   className="w-full px-2.5 py-2 border bg-white"
                   style={{ borderColor: theme.border }}
                 />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!canManage || submitting}
+                    onClick={() =>
+                      void commitPropertyAction(
+                        {
+                          action: "approve_development_project",
+                          projectId: devProjId,
+                          priorityLevel: devPriority,
+                          constructionBudget: Number(devBudget),
+                          rationale: devRationale || "Executive project approval & construction budget",
+                        },
+                        isId ? "Proyek disetujui & anggaran konstruksi dialokasikan." : "Development project approved & budget committed."
+                      )
+                    }
+                    className="py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                    style={{ backgroundColor: theme.wallDark }}
+                  >
+                    {isId ? "Setujui & Alokasikan" : "Approve & Allocate"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canManage || submitting}
+                    onClick={() =>
+                      void commitDecision(
+                        {
+                          decisionType: "real_estate_project_priority",
+                          projectId: devProjId,
+                          priorityLevel: devPriority,
+                          constructionBudget: Number(devBudget),
+                          rationale: devRationale,
+                        },
+                        "Development priority & budget decision logged."
+                      )
+                    }
+                    className="py-2.5 border bg-white text-xs font-mono uppercase disabled:opacity-50 cursor-pointer"
+                    style={{ borderColor: theme.border }}
+                  >
+                    {isId ? "Catat ke Audit Log" : "Log Causal Decision"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
+                <h3 className="font-serif text-base">
+                  {isId ? "6. Setujui Renovasi & CapEx Properti" : "6. Approve Property Renovations & Capital Expenditure"}
+                </h3>
+                <p style={{ color: theme.muted }}>
+                  {isId
+                    ? "Meningkatkan nilai buku bangunan (1500 Fixed Assets) dan menurunkan kas tanpa membebani laba operasional hari berjalan."
+                    : "Capitalizes renovation investments onto Building Cost Basis (1500 Fixed Assets) cleanly via balanced double-entry ledger."}
+                </p>
+                <select value={capexPropId} onChange={(e) => setCapexPropId(Number(e.target.value))} className="w-full px-2.5 py-2 border bg-white" style={{ borderColor: theme.border }}>
+                  {dataset.properties.filter((p) => p.status === "active").map((p) => (
+                    <option key={p.property_id} value={p.property_id}>
+                      {p.property_code} — {p.property_name}
+                    </option>
+                  ))}
+                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="text" value={capexScope} onChange={(e) => setCapexScope(e.target.value)} placeholder={isId ? "Lingkup renovasi..." : "Renovation scope..."} className="px-2.5 py-2 border bg-white" style={{ borderColor: theme.border }} />
+                  <input type="number" min="1000" value={capexCost} onChange={(e) => setCapexCost(e.target.value)} className="px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                </div>
+                <input type="text" value={capexVendor} onChange={(e) => setCapexVendor(e.target.value)} placeholder="Contractor / Vendor" className="w-full px-2.5 py-2 border bg-white" style={{ borderColor: theme.border }} />
                 <button
                   type="button"
                   disabled={!canManage || submitting}
                   onClick={() =>
-                    void commitDecision(
+                    void commitPropertyAction(
                       {
-                        decisionType: "real_estate_project_priority",
-                        projectId: devProjId,
-                        priorityLevel: devPriority,
-                        constructionBudget: Number(devBudget),
-                        rationale: devRationale,
+                        action: "log_maintenance",
+                        propertyId: capexPropId,
+                        maintenanceType: capexScope,
+                        category: "capital_improvement",
+                        vendorName: capexVendor,
+                        cost: Number(capexCost),
+                        notes: "Executive CapEx renovation approval",
                       },
-                      "Development priority & budget logged."
+                      isId ? "Renovasi CapEx dikapitalisasi ke nilai aset properti." : "Renovation CapEx approved & capitalized to property book value."
                     )
                   }
                   className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
-                  style={{ backgroundColor: theme.wallDark }}
+                  style={{ backgroundColor: "#B08D57" }}
                 >
-                  {isId ? "Simpan Kebijakan Pengembangan" : "Commit Development Allocation"}
+                  {isId ? "Setujui Renovasi & Kapitalisasi CapEx" : "Approve Renovation & Capitalize CapEx"}
                 </button>
               </div>
-
-              <div className="space-y-3 border p-4 flex flex-col justify-between" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
-                <div className="space-y-2">
-                  <h3 className="font-serif text-base">
-                    {isId ? "Akuisisi Lahan, Peluncuran Proyek & Pencairan CIP" : "Land Acquisitions & New Project Launches"}
-                  </h3>
-                  <p style={{ color: theme.muted }}>
-                    {isId
-                      ? "Akuisisi aset baru dari pasar dan peluncuran proyek konstruksi baru melibatkan pengeluaran kas investasi & underwriting Sterling & Vale Bank secara langsung di modul Operasional."
-                      : "Purchasing market properties or breaking ground on new land parcels executes direct Balance Sheet capitalization and Sterling & Vale underwriting in the Operations hub."}
-                  </p>
-                </div>
-                <Link
-                  href={`/brands/${brand.slug}/ops`}
-                  className="inline-flex items-center justify-center py-2.5 px-4 border bg-white font-mono uppercase hover:opacity-85"
-                  style={{ borderColor: theme.border }}
-                >
-                  {isId ? "Buka Akuisisi & Proyek di Operasional →" : "Open Acquisitions & CIP Ops →"}
-                </Link>
-              </div>
             </div>
           )}
 
-          {/* C. MAINTENANCE & OPERATIONS */}
+          {/* D. MAINTENANCE BUDGETS & FINANCING */}
           {tab === "maintenance" && (
-            <div className="space-y-3 border p-4 text-xs" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
-              <h3 className="font-serif text-base">
-                {isId ? "Anggaran Perawatan, Fasilitas, Keamanan & Staf Properti" : "Maintenance, Facility Management, Security & Staffing Budgets"}
-              </h3>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Daily Maint. ($)</label>
-                  <input type="number" min="0" value={maintBudget} onChange={(e) => setMaintBudget(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Daily Facility ($)</label>
-                  <input type="number" min="0" value={facBudget} onChange={(e) => setFacBudget(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Daily Security ($)</label>
-                  <input type="number" min="0" value={secBudget} onChange={(e) => setSecBudget(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Asset Staff</label>
-                  <input type="number" min="1" max="30" value={staffCount} onChange={(e) => setStaffCount(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>HQ Overhead ($)</label>
-                  <input type="number" min="20" value={hqOverhead} onChange={(e) => setHqOverhead(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                </div>
-              </div>
-              <input
-                type="text"
-                placeholder={isId ? "Alasan penyesuaian opex & perawatan..." : "Operating efficiency rationale..."}
-                value={opsRationale}
-                onChange={(e) => setOpsRationale(e.target.value)}
-                className="w-full px-2.5 py-2 border bg-white"
-                style={{ borderColor: theme.border }}
-              />
-              <button
-                type="button"
-                disabled={!canManage || submitting}
-                onClick={() =>
-                  void commitDecision(
-                    {
-                      decisionType: "real_estate_ops_budget",
-                      title: `Asset Ops Allocation (Maint $${maintBudget}/d, Fac $${facBudget}/d, Sec $${secBudget}/d, Staff ${staffCount})`,
-                      rationale: opsRationale || "Calibrated daily property maintenance, facility, security, and asset management budgets.",
-                      daily_maintenance_budget: Number(maintBudget),
-                      daily_facility_budget: Number(facBudget),
-                      daily_security_budget: Number(secBudget),
-                      staff_per_shift: Number(staffCount),
-                      daily_rent_overhead: Number(hqOverhead),
-                    },
-                    isId ? "Anggaran perawatan & operasional gedung diperbarui." : "Maintenance & facility operating budgets updated."
-                  )
-                }
-                className="px-6 py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
-                style={{ backgroundColor: theme.wallDark }}
-              >
-                {isId ? "Terapkan Anggaran Operasional" : "Apply Maintenance & Ops Budgets"}
-              </button>
-            </div>
-          )}
-
-          {/* D. FINANCING & CAPITAL ALLOCATION */}
-          {tab === "financing" && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+            <div className="space-y-4 text-xs">
               <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
                 <h3 className="font-serif text-base">
-                  {isId ? "Suntikan Modal Ekuitas Holding (Paid-In Equity)" : "Holding Paid-In Equity Injection"}
+                  {isId ? "7. Anggaran Perawatan, Fasilitas, Keamanan & Staf Properti" : "7. Maintenance, Facility Management, Security & Staffing Budgets"}
                 </h3>
-                <p style={{ color: theme.muted }}>
-                  {isId
-                    ? "Menambah kas perusahaan dan Ekuitas Disetor tanpa diakui sebagai pendapatan operasional."
-                    : "Injects treasury cash and Paid-In Equity Capital directly onto the Balance Sheet without booking revenue."}
-                </p>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Equity Injection Amount ($)</label>
-                  <input type="number" min="10000" value={equityAmount} onChange={(e) => setEquityAmount(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Daily Maint. ($)</label>
+                    <input type="number" min="0" value={maintBudget} onChange={(e) => setMaintBudget(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Daily Facility ($)</label>
+                    <input type="number" min="0" value={facBudget} onChange={(e) => setFacBudget(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Daily Security ($)</label>
+                    <input type="number" min="0" value={secBudget} onChange={(e) => setSecBudget(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Asset Staff</label>
+                    <input type="number" min="1" max="30" value={staffCount} onChange={(e) => setStaffCount(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>HQ Overhead ($)</label>
+                    <input type="number" min="20" value={hqOverhead} onChange={(e) => setHqOverhead(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
                 </div>
                 <input
                   type="text"
-                  placeholder={isId ? "Alasan alokasi modal ekuitas..." : "Capital allocation rationale..."}
-                  value={equityRationale}
-                  onChange={(e) => setEquityRationale(e.target.value)}
+                  placeholder={isId ? "Alasan penyesuaian opex & perawatan..." : "Operating efficiency rationale..."}
+                  value={opsRationale}
+                  onChange={(e) => setOpsRationale(e.target.value)}
                   className="w-full px-2.5 py-2 border bg-white"
                   style={{ borderColor: theme.border }}
                 />
@@ -628,27 +799,53 @@ export function PropertiesDecisionsView({
                   onClick={() =>
                     void commitDecision(
                       {
-                        decisionType: "real_estate_equity_injection",
-                        amount: Number(equityAmount),
-                        rationale: equityRationale,
+                        decisionType: "real_estate_ops_budget",
+                        title: `Asset Ops Allocation (Maint $${maintBudget}/d, Fac $${facBudget}/d, Sec $${secBudget}/d, Staff ${staffCount})`,
+                        rationale: opsRationale || "Calibrated daily property maintenance, facility, security, and asset management budgets.",
+                        daily_maintenance_budget: Number(maintBudget),
+                        daily_facility_budget: Number(facBudget),
+                        daily_security_budget: Number(secBudget),
+                        staff_per_shift: Number(staffCount),
+                        daily_rent_overhead: Number(hqOverhead),
                       },
-                      `Paid-in equity injection of ${fmtUsd(Number(equityAmount), 0)} reconciled.`
+                      isId ? "Anggaran perawatan & operasional gedung diperbarui." : "Maintenance & facility operating budgets updated."
                     )
                   }
-                  className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                  className="px-6 py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
                   style={{ backgroundColor: theme.wallDark }}
                 >
-                  {isId ? "Eksekusi Suntikan Ekuitas" : "Commit Equity Capital Allocation"}
+                  {isId ? "Terapkan Anggaran Perawatan & Staf" : "Apply Maintenance & Ops Budgets"}
                 </button>
               </div>
 
-              <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
-                <h3 className="font-serif text-base">
-                  {isId ? "Fasilitas Utang CRE Sterling & Vale Bank" : "Sterling & Vale CRE Debt Facility"}
-                </h3>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Property Collateral</label>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
+                  <h3 className="font-serif text-base">
+                    {isId ? "8a. Suntikan Modal Ekuitas Holding" : "8a. Holding Paid-In Equity Injection"}
+                  </h3>
+                  <input type="number" min="10000" value={equityAmount} onChange={(e) => setEquityAmount(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  <input type="text" placeholder={isId ? "Alasan alokasi modal ekuitas..." : "Capital allocation rationale..."} value={equityRationale} onChange={(e) => setEquityRationale(e.target.value)} className="w-full px-2.5 py-2 border bg-white" style={{ borderColor: theme.border }} />
+                  <button
+                    type="button"
+                    disabled={!canManage || submitting}
+                    onClick={() =>
+                      void commitDecision(
+                        { decisionType: "real_estate_equity_injection", amount: Number(equityAmount), rationale: equityRationale },
+                        `Paid-in equity injection of ${fmtUsd(Number(equityAmount), 0)} reconciled.`
+                      )
+                    }
+                    className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                    style={{ backgroundColor: theme.wallDark }}
+                  >
+                    {isId ? "Eksekusi Suntikan Ekuitas" : "Commit Equity Capital Allocation"}
+                  </button>
+                </div>
+
+                <div className="space-y-3 border p-4" style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}>
+                  <h3 className="font-serif text-base">
+                    {isId ? "8b. Fasilitas Utang CRE Sterling & Vale Bank" : "8b. Sterling & Vale CRE Debt Facility"}
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2">
                     <select value={creLoanPropId} onChange={(e) => setCreLoanPropId(Number(e.target.value))} className="w-full px-2 py-2 border bg-white" style={{ borderColor: theme.border }}>
                       {dataset.properties.map((p) => (
                         <option key={p.property_id} value={p.property_id}>
@@ -656,39 +853,28 @@ export function PropertiesDecisionsView({
                         </option>
                       ))}
                     </select>
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Facility Type</label>
                     <select value={creFacilityType} onChange={(e) => setCreFacilityType(e.target.value)} className="w-full px-2 py-2 border bg-white" style={{ borderColor: theme.border }}>
                       <option value="commercial_mortgage">Commercial Mortgage</option>
                       <option value="construction_loan">Construction Loan</option>
                       <option value="refinancing">Refinancing</option>
                     </select>
                   </div>
-                </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Principal ($)</label>
                   <input type="number" min="10000" value={creLoanAmount} onChange={(e) => setCreLoanAmount(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  <button
+                    type="button"
+                    disabled={!canManage || submitting}
+                    onClick={() =>
+                      void commitPropertyAction(
+                        { action: "request_cre_financing", propertyId: creLoanPropId, facilityType: creFacilityType, loanAmount: Number(creLoanAmount) },
+                        `Sterling & Vale underwrote & disbursed ${fmtUsd(Number(creLoanAmount), 0)}.`
+                      )
+                    }
+                    className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                    style={{ backgroundColor: "#B08D57" }}
+                  >
+                    {isId ? "Ajukan Kredit CRE Bank" : "Draw CRE Financing (Bank Underwritten)"}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={!canManage || submitting}
-                  onClick={() =>
-                    void commitPropertyAction(
-                      {
-                        action: "request_cre_financing",
-                        propertyId: creLoanPropId,
-                        facilityType: creFacilityType,
-                        loanAmount: Number(creLoanAmount),
-                      },
-                      `Sterling & Vale underwrote & disbursed ${fmtUsd(Number(creLoanAmount), 0)}.`
-                    )
-                  }
-                  className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
-                  style={{ backgroundColor: theme.wallDark }}
-                >
-                  {isId ? "Ajukan Kredit CRE Bank" : "Draw CRE Financing (Bank Underwritten)"}
-                </button>
               </div>
             </div>
           )}

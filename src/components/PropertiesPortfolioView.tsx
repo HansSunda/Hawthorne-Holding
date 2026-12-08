@@ -185,7 +185,7 @@ export function PropertiesPortfolioView({
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
             <span
               className="inline-flex items-center gap-1.5 px-3 py-1.5 border bg-white"
-              style={{ borderColor: theme.border, color: isReconciled ? "#166534" : "#991B1B" }}
+              style={{ borderColor: theme.border, color: isReconciled ? "#263B35" : "#991B1B" }}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               {isReconciled
@@ -231,10 +231,10 @@ export function PropertiesPortfolioView({
             <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
               {isId ? "Estimasi Nilai Pasar*" : "Est. Market Value*"}
             </div>
-            <div className="mt-1 font-serif text-2xl tabular-nums" style={{ color: theme.accent }}>
+            <div className="mt-1 font-serif text-2xl tabular-nums" style={{ color: "#B08D57" }}>
               {fmtUsd(totals.marketValue, 0)}
             </div>
-            <div className="mt-1 text-[11px] font-mono text-emerald-700">
+            <div className="mt-1 text-[11px] font-mono" style={{ color: "#263B35" }}>
               +{totals.appreciation.toFixed(1)}% {isId ? "vs Nilai Buku" : "vs Book"}
             </div>
           </div>
@@ -256,10 +256,14 @@ export function PropertiesPortfolioView({
               {isId ? "NOI Tahunan (30h)" : "Annualized NOI (30d)"}
             </div>
             <div className="mt-1 font-serif text-2xl tabular-nums">
-              {fmtUsd(totals.annualizedNoi, 0)}
+              {pnlHistory.length === 0 ? "—" : fmtUsd(totals.annualizedNoi, 0)}
             </div>
             <div className="mt-1 text-[11px] font-mono" style={{ color: theme.muted }}>
-              {isId ? "Cap Rate" : "Cap Rate"} {fmtPct(totals.capRate, 2)}
+              {pnlHistory.length === 0
+                ? isId
+                  ? "Pembukaan Hari 0 (0h direalisasi)"
+                  : "Day 0 opening (0d realized)"
+                : `Cap Rate ${fmtPct(totals.capRate, 2)}`}
             </div>
           </div>
 
@@ -277,13 +281,23 @@ export function PropertiesPortfolioView({
 
           <div className="bg-white border p-4" style={{ borderColor: theme.border }}>
             <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
-              {isId ? "Kinerja 60 Hari (P&L)" : "60-Day Realized P&L"}
+              {pnlHistory.length === 0
+                ? isId
+                  ? "Kinerja Realisasi (H0)"
+                  : "Realized P&L (Day 0)"
+                : isId
+                ? `Laba ${pnlHistory.length}h (P&L)`
+                : `${pnlHistory.length}-Day Realized P&L`}
             </div>
             <div className="mt-1 font-serif text-2xl tabular-nums">
-              {fmtUsd(total60dProfit, 0)}
+              {pnlHistory.length === 0 ? "—" : fmtUsd(total60dProfit, 0)}
             </div>
             <div className="mt-1 text-[11px] font-mono" style={{ color: theme.muted }}>
-              {isId ? "Pendapatan" : "Rev"}: {fmtUsd(total60dRev, 0)}
+              {pnlHistory.length === 0
+                ? isId
+                  ? "Majukan simulasi +1/+7h di Keputusan"
+                  : "Advance +1/+7d on Decisions"
+                : `${isId ? "Pendapatan" : "Rev"}: ${fmtUsd(total60dRev, 0)}`}
             </div>
           </div>
         </section>
@@ -409,9 +423,9 @@ export function PropertiesPortfolioView({
               </thead>
               <tbody>
                 {filteredProperties.map((p) => (
-                  <tr
+                    <tr
                     key={p.property_id}
-                    className="border-b hover:bg-[#FAF8F4] transition-colors"
+                    className="border-b hover:bg-[#F4F5F3] transition-colors"
                     style={{ borderColor: theme.border }}
                   >
                     <td className="py-2.5 px-3 font-mono text-[11px]" style={{ color: theme.muted }}>
@@ -454,12 +468,12 @@ export function PropertiesPortfolioView({
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums">
                       {fmtUsd(p.monthly_rental_income, 0)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums text-amber-800">
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums" style={{ color: "#B08D57" }}>
                       {fmtUsd(p.monthly_operating_expenses, 0)}
                     </td>
                     <td
                       className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${
-                        p.monthly_noi >= 0 ? "text-emerald-700" : "text-red-700"
+                        p.monthly_noi >= 0 ? "text-[#263B35]" : "text-red-700"
                       }`}
                     >
                       {fmtUsd(p.monthly_noi, 0)}
@@ -499,7 +513,17 @@ export function PropertiesPortfolioView({
               </span>
             </div>
             <div className="space-y-2.5">
-              {divisionPnl.map((d) => (
+              {divisionPnl.length === 0 ? (
+                <div
+                  className="border p-3 text-xs"
+                  style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.muted }}
+                >
+                  {isId
+                    ? "Belum ada pendapatan sewa/penjualan harian yang dicatat pada Hari 0. Majukan simulasi (+1/+7 Hari) untuk menghasilkan kinerja divisi."
+                    : "No daily rental or sales P&L recorded yet at Day 0. Advance the simulation (+1/+7 Days) to populate realized division revenue & NOI."}
+                </div>
+              ) : (
+                divisionPnl.map((d) => (
                 <div
                   key={d.division}
                   className="border p-3 text-xs space-y-1"
@@ -526,7 +550,8 @@ export function PropertiesPortfolioView({
                     </span>
                   </div>
                 </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
@@ -664,7 +689,7 @@ export function PropertiesPortfolioView({
                       <span>{isId ? "Progres Konstruksi" : "Construction Progress"}</span>
                       <span>{dp.construction_progress_pct.toFixed(1)}%</span>
                     </div>
-                    <div className="h-2 w-full bg-[#E5DEC9]">
+                    <div className="h-2 w-full bg-[#D5CBB9]">
                       <div
                         className="h-2"
                         style={{

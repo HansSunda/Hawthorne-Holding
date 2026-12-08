@@ -1,4 +1,5 @@
 import { Pool, type PoolClient } from "pg";
+import { resetRealEstateToDay0 } from "@/lib/sim/resetRealEstate";
 
 let sharedResetPool: Pool | null = null;
 
@@ -137,6 +138,7 @@ export async function resetHoldingDataset(options?: {
           WHEN 'wren-stitch' THEN 3
           WHEN 'cairn-courier' THEN 11
           WHEN 'sterling-vale' THEN 6
+          WHEN 'hawthorne-properties' THEN 8
           ELSE 3
         END,
         daily_marketing_budget = CASE b.slug
@@ -149,10 +151,12 @@ export async function resetHoldingDataset(options?: {
           WHEN 'wren-stitch' THEN 85.00
           WHEN 'cairn-courier' THEN 30.00
           WHEN 'sterling-vale' THEN 60.00
+          WHEN 'hawthorne-properties' THEN 140.00
           ELSE 35.00
         END,
         daily_rent_overhead = CASE b.slug
           WHEN 'sterling-vale' THEN 320.00
+          WHEN 'hawthorne-properties' THEN 380.00
           ELSE p.daily_rent_overhead
         END,
         open_hour = COALESCE((b.hourly_profile->>'open')::INT, 7),
@@ -372,6 +376,20 @@ export async function resetHoldingDataset(options?: {
             rj.reason,
           ]
         );
+      }
+
+      // 9. Reset Hawthorne Properties Group to Day 0 & link CRE loans before computing Day 0 bank ratios
+      const propBiz = bizRows.rows.find((b) => b.slug === "hawthorne-properties");
+      if (propBiz) {
+        const brRes = await client.query<{ id: number }>(
+          `SELECT id FROM bank_branches WHERE branch_code = 'BR-MAIN' LIMIT 1`
+        );
+        await resetRealEstateToDay0(client, {
+          propBizId: propBiz.id,
+          bankId: bank.id,
+          cairnId: cairn?.id ?? null,
+          mainBranchId: brRes.rows[0]?.id ?? null,
+        });
       }
 
       await client.query(

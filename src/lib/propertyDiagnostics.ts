@@ -14,13 +14,20 @@ export interface PropertyConfigDiagnostics {
     lastRealTickAt: string | null;
   };
   tableCounts: Array<{ tableName: string; rowCount: number }>;
-  viewCounts: Array<{ viewName: string; rowCount: number }>;
+  viewCounts: Array<{ viewName: string; rowCount: number; sourceTables: string }>;
   consistency: {
     maxAbsDrift: number;
     maxLedgerImbalance: number;
     maxBsImbalance: number;
     holdingEliminationVariance: number;
     occupiedUnitsParityDiff: number;
+    cashParityDiff: number;
+    debtParityDiff: number;
+    cipParityDiff: number;
+    arParityDiff: number;
+    bookValueParityDiff: number;
+    simDayParityDiff: number;
+    bsLatestSimDay: number;
     isReconciled: boolean;
   };
   intercompany: {
@@ -34,8 +41,32 @@ export interface PropertyConfigDiagnostics {
     cairnLeaseCode: string | null;
     cairnLeaseStatus: string | null;
     cairnMonthlyRent: number;
+    intercompanyLeases: Array<{
+      leaseCode: string;
+      tenantName: string;
+      counterpartySlug: string;
+      propertyCode: string;
+      status: string;
+      monthlyTotal: number;
+      startDay: number;
+      endDay: number;
+    }>;
   };
 }
+
+const VIEW_SOURCE_MAP: Record<string, string> = {
+  dim_property: "properties, businesses",
+  dim_property_tenant: "property_tenants, businesses",
+  dim_development_project: "development_projects, businesses",
+  fact_property_daily_performance: "property_daily_metrics, properties, businesses",
+  fact_property_rental_ledger: "property_rental_transactions, property_leases, property_tenants, properties, businesses",
+  v_property_portfolio_summary: "properties, property_daily_metrics, property_leases, businesses",
+  v_property_division_pnl: "property_daily_metrics, properties, property_sales",
+  v_property_investment_valuation: "property_balance_sheet_daily, v_property_portfolio_summary, property_financing",
+  v_property_development_scorecard: "development_projects",
+  v_property_tenant_scorecard: "property_tenants, property_leases, property_rental_transactions",
+  v_property_diagnostics: "property_daily_metrics, properties, development_projects, v_property_portfolio_summary, v_property_tenant_scorecard",
+};
 
 export async function loadPropertyConfigurationDiagnostics(
   businessId: number
@@ -50,6 +81,7 @@ export async function loadPropertyConfigurationDiagnostics(
     elimRows,
     parityRows,
     icRows,
+    icLeaseRows,
   ] = await Promise.all([
     sql`
       SELECT
@@ -103,15 +135,52 @@ export async function loadPropertyConfigurationDiagnostics(
       FROM v_holding_consolidated_daily
     `,
     sql`
-      SELECT COALESCE(SUM(ABS(p.occupied_units - COALESCE(lease_sum.u, 0))), 0)::int AS occ_diff
-      FROM properties p
-      LEFT JOIN (
-        SELECT property_id, SUM(units_leased)::int AS u
-        FROM property_leases
-        WHERE status IN ('active', 'expiring_soon')
-        GROUP BY property_id
-      ) lease_sum ON lease_sum.property_id = p.id
-      WHERE p.business_id = ${businessId} AND p.status = 'active'
+      WITH latest_bs AS (
+        SELECT
+          sim_day,
+          cash_balance,
+          accounts_receivable,
+          cip_development_inventory,
+          net_property_assets,
+          total_debt
+        FROM property_balance_sheet_daily
+        WHERE business_id = ${businessId}
+        ORDER BY sim_day DESC
+        LIMIT 1
+      )
+      SELECT
+        COALESCE((
+          SELECT SUM(ABS(p.occupied_units - COALESCE(lease_sum.u, 0)))
+          FROM properties p
+          LEFT JOIN (
+            SELECT property_id, SUM(units_leased)::int AS u
+            FROM property_leases
+            WHERE status IN ('active', 'expiring_soon')
+            GROUP BY property_id
+          ) lease_sum ON lease_sum.property_id = p.id
+          WHERE p.business_id = ${businessId} AND p.status = 'active'
+        ), 0)::int AS occ_diff,
+        COALESCE((SELECT sim_day FROM latest_bs), -1)::int AS bs_sim_day,
+        ABS(
+          COALESCE((SELECT cash_balance FROM latest_bs), 0) -
+          COALESCE((SELECT cash_balance FROM businesses WHERE id = ${businessId}), 0)
+        )::float8 AS bs_cash_diff,
+        ABS(
+          COALESCE((SELECT total_debt FROM latest_bs), 0) -
+          COALESCE((SELECT SUM(outstanding_balance) FROM property_financing WHERE business_id = ${businessId} AND status = 'active'), 0)
+        )::float8 AS bs_debt_diff,
+        ABS(
+          COALESCE((SELECT cip_development_inventory FROM latest_bs), 0) -
+          COALESCE((SELECT SUM(cip_inventory_balance) FROM development_projects WHERE business_id = ${businessId}), 0)
+        )::float8 AS bs_cip_diff,
+        ABS(
+          COALESCE((SELECT accounts_receivable FROM latest_bs), 0) -
+          COALESCE((SELECT SUM(arrears_balance) FROM property_leases WHERE business_id = ${businessId}), 0)
+        )::float8 AS bs_ar_diff,
+        ABS(
+          COALESCE((SELECT net_property_assets FROM latest_bs), 0) -
+          COALESCE((SELECT SUM(current_book_value) FROM properties WHERE business_id = ${businessId} AND status != 'inactive'), 0)
+        )::float8 AS bs_book_diff
     `,
     sql`
       SELECT
@@ -125,6 +194,23 @@ export async function loadPropertyConfigurationDiagnostics(
         (SELECT status FROM property_leases WHERE business_id = ${businessId} AND is_intercompany = true ORDER BY id DESC LIMIT 1) AS cairn_status,
         (SELECT COALESCE(monthly_rent, 0)::float8 FROM property_leases WHERE business_id = ${businessId} AND is_intercompany = true ORDER BY id DESC LIMIT 1) AS cairn_rent
     `,
+    sql`
+      SELECT
+        l.lease_code,
+        t.tenant_name,
+        COALESCE(cp.slug, 'holding-internal') AS counterparty_slug,
+        p.property_code,
+        l.status,
+        ROUND((l.monthly_rent + l.monthly_service_charge), 2)::float8 AS monthly_total,
+        l.start_day,
+        l.end_day
+      FROM property_leases l
+      JOIN property_tenants t ON t.id = l.tenant_id
+      JOIN properties p ON p.id = l.property_id
+      LEFT JOIN businesses cp ON cp.id = l.counterparty_business_id
+      WHERE l.business_id = ${businessId} AND l.is_intercompany = true
+      ORDER BY l.id ASC
+    `,
   ]);
 
   const dbLatencyMs = Date.now() - t0;
@@ -135,6 +221,10 @@ export async function loadPropertyConfigurationDiagnostics(
   const par = (parityRows[0] ?? {}) as Record<string, number>;
   const ic = (icRows[0] ?? {}) as Record<string, unknown>;
 
+  const currentSimDay = Number(clk.current_sim_day ?? 0);
+  const bsLatestSimDay = Number(par.bs_sim_day ?? -1);
+  const simDayParityDiff = bsLatestSimDay >= 0 ? Math.abs(currentSimDay - bsLatestSimDay) : 0;
+
   const maxAbsDrift = Number(rec.max_drift ?? 0);
   const maxLedgerImbalance = Number(rec.max_imbal ?? 0);
   const maxBsImbalance = Number(rec.max_bs_imbal ?? 0);
@@ -143,6 +233,33 @@ export async function loadPropertyConfigurationDiagnostics(
 
   const bankAccBal = Number(ic.bank_acc_bal ?? 0);
   const bizCash = Number(ic.biz_cash ?? 0);
+  const bankCashDiff = Math.round(Math.abs(bankAccBal - bizCash) * 10000) / 10000;
+  const bsCashDiff = Number(par.bs_cash_diff ?? 0);
+  const cashParityDiff = Math.max(bankCashDiff, bsCashDiff);
+
+  const bankLoanTot = Number(ic.bank_loan_tot ?? 0);
+  const propFinTot = Number(ic.prop_fin_tot ?? 0);
+  const debtParityDiff = Math.max(
+    Math.round(Math.abs(bankLoanTot - propFinTot) * 10000) / 10000,
+    Number(par.bs_debt_diff ?? 0)
+  );
+  const cipParityDiff = Number(par.bs_cip_diff ?? 0);
+  const arParityDiff = Number(par.bs_ar_diff ?? 0);
+  const bookValueParityDiff = Number(par.bs_book_diff ?? 0);
+
+  const viewDefs: Array<[string, number]> = [
+    ["dim_property", cnt.v_dim_prop ?? 0],
+    ["dim_property_tenant", cnt.v_dim_ten ?? 0],
+    ["dim_development_project", cnt.v_dim_proj ?? 0],
+    ["fact_property_daily_performance", cnt.v_fact_perf ?? 0],
+    ["fact_property_rental_ledger", cnt.v_fact_rent ?? 0],
+    ["v_property_portfolio_summary", cnt.v_port ?? 0],
+    ["v_property_division_pnl", cnt.v_div ?? 0],
+    ["v_property_investment_valuation", cnt.v_val ?? 0],
+    ["v_property_development_scorecard", cnt.v_dev ?? 0],
+    ["v_property_tenant_scorecard", cnt.v_ten ?? 0],
+    ["v_property_diagnostics", cnt.v_diag ?? 0],
+  ];
 
   return {
     generatedAt: new Date().toISOString(),
@@ -152,7 +269,7 @@ export async function loadPropertyConfigurationDiagnostics(
     region: process.env.VERCEL_REGION ?? "local",
     nodeVersion: process.version,
     simClock: {
-      currentSimDay: Number(clk.current_sim_day ?? 0),
+      currentSimDay,
       simDate: String(clk.sim_date ?? ""),
       isRunning: Boolean(clk.is_running),
       lastRealTickAt: clk.last_real_tick_at ? String(clk.last_real_tick_at) : null,
@@ -170,42 +287,58 @@ export async function loadPropertyConfigurationDiagnostics(
       { tableName: "property_financing", rowCount: cnt.c_financing ?? 0 },
       { tableName: "property_balance_sheet_daily", rowCount: cnt.c_bs ?? 0 },
     ],
-    viewCounts: [
-      { viewName: "dim_property", rowCount: cnt.v_dim_prop ?? 0 },
-      { viewName: "dim_property_tenant", rowCount: cnt.v_dim_ten ?? 0 },
-      { viewName: "dim_development_project", rowCount: cnt.v_dim_proj ?? 0 },
-      { viewName: "fact_property_daily_performance", rowCount: cnt.v_fact_perf ?? 0 },
-      { viewName: "fact_property_rental_ledger", rowCount: cnt.v_fact_rent ?? 0 },
-      { viewName: "v_property_portfolio_summary", rowCount: cnt.v_port ?? 0 },
-      { viewName: "v_property_division_pnl", rowCount: cnt.v_div ?? 0 },
-      { viewName: "v_property_investment_valuation", rowCount: cnt.v_val ?? 0 },
-      { viewName: "v_property_development_scorecard", rowCount: cnt.v_dev ?? 0 },
-      { viewName: "v_property_tenant_scorecard", rowCount: cnt.v_ten ?? 0 },
-      { viewName: "v_property_diagnostics", rowCount: cnt.v_diag ?? 0 },
-    ],
+    viewCounts: viewDefs.map(([viewName, rowCount]) => ({
+      viewName,
+      rowCount,
+      sourceTables: VIEW_SOURCE_MAP[viewName] ?? "",
+    })),
     consistency: {
       maxAbsDrift,
       maxLedgerImbalance,
       maxBsImbalance,
       holdingEliminationVariance,
       occupiedUnitsParityDiff,
+      cashParityDiff,
+      debtParityDiff,
+      cipParityDiff,
+      arParityDiff,
+      bookValueParityDiff,
+      simDayParityDiff,
+      bsLatestSimDay,
       isReconciled:
         maxAbsDrift <= 0.0001 &&
         maxLedgerImbalance <= 0.0001 &&
         maxBsImbalance <= 0.0001 &&
-        holdingEliminationVariance <= 0.0001,
+        holdingEliminationVariance <= 0.0001 &&
+        occupiedUnitsParityDiff === 0 &&
+        cashParityDiff <= 0.01 &&
+        debtParityDiff <= 0.01 &&
+        cipParityDiff <= 0.01 &&
+        arParityDiff <= 0.01 &&
+        bookValueParityDiff <= 0.01 &&
+        simDayParityDiff === 0,
     },
     intercompany: {
       bankAccountCode: ic.bank_acc_code ? String(ic.bank_acc_code) : null,
       bankAccountBalance: bankAccBal,
       bizCashBalance: bizCash,
-      cashParityDiff: Math.round(Math.abs(bankAccBal - bizCash) * 10000) / 10000,
+      cashParityDiff: bankCashDiff,
       activeCreLoansCount: Number(ic.cre_loans_cnt ?? 0),
-      bankLoanPrincipalTotal: Number(ic.bank_loan_tot ?? 0),
-      propFinancingTotal: Number(ic.prop_fin_tot ?? 0),
+      bankLoanPrincipalTotal: bankLoanTot,
+      propFinancingTotal: propFinTot,
       cairnLeaseCode: ic.cairn_code ? String(ic.cairn_code) : null,
       cairnLeaseStatus: ic.cairn_status ? String(ic.cairn_status) : null,
       cairnMonthlyRent: Number(ic.cairn_rent ?? 0),
+      intercompanyLeases: (icLeaseRows as Array<Record<string, unknown>>).map((r) => ({
+        leaseCode: String(r.lease_code),
+        tenantName: String(r.tenant_name),
+        counterpartySlug: String(r.counterparty_slug),
+        propertyCode: String(r.property_code),
+        status: String(r.status),
+        monthlyTotal: Number(r.monthly_total ?? 0),
+        startDay: Number(r.start_day ?? 0),
+        endDay: Number(r.end_day ?? 0),
+      })),
     },
   };
 }

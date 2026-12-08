@@ -27,12 +27,14 @@ export async function simulateRealEstateDay(
   options?: {
     cairnActive?: boolean;
     bankActive?: boolean;
+    activeSlugs?: Set<string>;
     icWarehouseRentFromCairn?: number;
   }
 ): Promise<RealEstateDaySummary> {
   const rand = createPrng(20261010, simDay);
   const cairnActive = options?.cairnActive ?? true;
   const bankActive = options?.bankActive ?? true;
+  const activeSlugs = options?.activeSlugs;
 
   // 1. Load Hawthorne Properties business + operating params + peer IDs
   const bizRes = await client.query<{
@@ -133,24 +135,31 @@ export async function simulateRealEstateDay(
   const paidInEquity = Number(prevBs.paid_in_equity);
   const prevRetained = Number(prevBs.retained_earnings);
 
-  // 3. Activate pending leases, flag expiring_soon, auto-renew/expire ending leases
-  if (cairnActive) {
+  // 3. Activate pending leases (respecting selective activeSlugs for intercompany counterparties), flag expiring_soon, auto-renew/expire ending leases
+  const pendingIcRes = await client.query<{
+    id: string;
+    counterparty_slug: string | null;
+  }>(
+    `
+    SELECT l.id::text, b.slug AS counterparty_slug
+    FROM property_leases l
+    LEFT JOIN businesses b ON b.id = l.counterparty_business_id
+    WHERE l.business_id = $1 AND l.status = 'pending' AND l.start_day <= $2
+    `,
+    [propBizId, simDay]
+  );
+  const activateLeaseIds = pendingIcRes.rows
+    .filter((r) => {
+      if (!r.counterparty_slug) return true;
+      if (r.counterparty_slug === "cairn-courier" && !cairnActive) return false;
+      if (activeSlugs && !activeSlugs.has(r.counterparty_slug)) return false;
+      return true;
+    })
+    .map((r) => Number(r.id));
+  if (activateLeaseIds.length > 0) {
     await client.query(
-      `
-      UPDATE property_leases
-      SET status = 'active'
-      WHERE business_id = $1 AND status = 'pending' AND start_day <= $2
-      `,
-      [propBizId, simDay]
-    );
-  } else {
-    await client.query(
-      `
-      UPDATE property_leases
-      SET status = 'active'
-      WHERE business_id = $1 AND status = 'pending' AND start_day <= $2 AND is_intercompany = false
-      `,
-      [propBizId, simDay]
+      `UPDATE property_leases SET status = 'active' WHERE id = ANY($1::bigint[])`,
+      [activateLeaseIds]
     );
   }
 
@@ -266,6 +275,8 @@ export async function simulateRealEstateDay(
     monthly_rent: string;
     monthly_service_charge: string;
     is_intercompany: boolean;
+    counterparty_business_id: number | null;
+    counterparty_slug: string | null;
     arrears_balance: string;
     days_overdue: number;
     payment_reliability: string;
@@ -274,10 +285,13 @@ export async function simulateRealEstateDay(
     SELECT
       l.id::text, l.property_id, l.tenant_id, l.units_leased,
       l.monthly_rent::text, l.monthly_service_charge::text,
-      l.is_intercompany, l.arrears_balance::text, l.days_overdue,
+      l.is_intercompany, l.counterparty_business_id,
+      cp.slug AS counterparty_slug,
+      l.arrears_balance::text, l.days_overdue,
       COALESCE(t.payment_reliability, 0.95)::text AS payment_reliability
     FROM property_leases l
     JOIN property_tenants t ON t.id = l.tenant_id
+    LEFT JOIN businesses cp ON cp.id = l.counterparty_business_id
     WHERE l.business_id = $1 AND l.status IN ('active', 'expiring_soon')
     ORDER BY l.id ASC
     `,
@@ -312,8 +326,13 @@ export async function simulateRealEstateDay(
     const prop = propRowsRes.rows.find((p) => p.id === l.property_id);
     if (!prop) continue;
 
-    if (l.is_intercompany && !cairnActive) {
-      continue;
+    if (l.is_intercompany) {
+      if (l.counterparty_slug === "cairn-courier" && !cairnActive) {
+        continue;
+      }
+      if (l.counterparty_slug && activeSlugs && !activeSlugs.has(l.counterparty_slug)) {
+        continue;
+      }
     }
 
     const baseDailyRent = round2(Number(l.monthly_rent) / 30);

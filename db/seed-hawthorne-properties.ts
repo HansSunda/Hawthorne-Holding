@@ -239,7 +239,7 @@ async function main() {
           'real_estate',
           'Commercial, Development & Residential Real Estate',
           'Institutional real estate ownership, urban development, and active commercial leasing.',
-          '{"accent":"#9A7B4F","palette":"warm_stone"}'::jsonb,
+          '{"accent":"#263B35","secondary":"#B08D57","palette":"forest_stone"}'::jsonb,
           '{"open":8,"close":18}'::jsonb,
           'active',
           $1,

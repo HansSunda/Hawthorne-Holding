@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Building2,
   Wrench,
@@ -13,6 +13,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Lock,
+  ArrowUpRight,
+  Search,
 } from "lucide-react";
 import { AdvanceDaysControl } from "@/components/AdvanceDaysControl";
 import type { BrandTheme } from "@/lib/brandThemes";
@@ -35,7 +37,7 @@ interface PropertiesOpsViewProps {
   dataset: PropertyOpsDataset;
 }
 
-type OpsTab = "maintenance" | "acquisitions" | "leasing" | "development" | "sales";
+type OpsTab = "properties" | "leasing" | "maintenance" | "acquisitions" | "development";
 
 export function PropertiesOpsView({
   user,
@@ -49,8 +51,9 @@ export function PropertiesOpsView({
   const { locale, fmtUsd, fmtPct, fmtDate } = useI18n();
   const isId = locale === "id";
   const canManage = user?.role === "manager" || user?.role === "admin";
+  const currentSimDay = clock?.current_sim_day ?? brand.current_sim_day;
 
-  const [activeTab, setActiveTab] = useState<OpsTab>("maintenance");
+  const [activeTab, setActiveTab] = useState<OpsTab>("properties");
   const [advancing, setAdvancing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -68,21 +71,16 @@ export function PropertiesOpsView({
     bankApps,
   } = dataset;
 
-  // Maintenance Form State
-  const [maintPropId, setMaintPropId] = useState<number>(properties[0]?.property_id ?? 0);
-  const [maintType, setMaintType] = useState("HVAC Chiller & Air Handler Preventive");
-  const [maintCategory, setMaintCategory] = useState("preventive");
-  const [maintVendor, setMaintVendor] = useState("Cascade Mechanical Services");
-  const [maintCost, setMaintCost] = useState("1250");
-  const [maintNotes, setMaintNotes] = useState("");
+  // Property filters (Tab 1)
+  const [propSearch, setPropSearch] = useState("");
+  const [propDivFilter, setPropDivFilter] = useState("all");
 
-  // Acquisition Loan Map
-  const [acqLoanPct, setAcqLoanPct] = useState<Record<number, number>>({});
-
-  // New CRE Financing Form
-  const [creFacilityType, setCreFacilityType] = useState("commercial_mortgage");
-  const [crePropId, setCrePropId] = useState<number>(properties[0]?.property_id ?? 0);
-  const [creAmount, setCreAmount] = useState("350000");
+  // Lease filter & edit state (Tab 2)
+  const [leaseFilter, setLeaseFilter] = useState<"all" | "active" | "expiring" | "arrears" | "intercompany">("all");
+  const [editingLeaseId, setEditingLeaseId] = useState<number | null>(null);
+  const [editRentInput, setEditRentInput] = useState("");
+  const [editSvcInput, setEditSvcInput] = useState("");
+  const [editMonthsInput, setEditMonthsInput] = useState("");
 
   // Create Lease Form
   const [leasePropId, setLeasePropId] = useState<number>(properties[0]?.property_id ?? 0);
@@ -95,7 +93,22 @@ export function PropertiesOpsView({
   const [leaseDeposit, setLeaseDeposit] = useState("4800");
   const [leaseMonths, setLeaseMonths] = useState("12");
 
-  // Create Dev Project Form
+  // Maintenance Form State (Tab 3)
+  const [maintPropId, setMaintPropId] = useState<number>(properties[0]?.property_id ?? 0);
+  const [maintType, setMaintType] = useState("HVAC Chiller & Air Handler Preventive");
+  const [maintCategory, setMaintCategory] = useState("preventive");
+  const [maintVendor, setMaintVendor] = useState("Cascade Mechanical Services");
+  const [maintCost, setMaintCost] = useState("1250");
+  const [maintNotes, setMaintNotes] = useState("");
+  const [maintCatFilter, setMaintCatFilter] = useState("all");
+
+  // Acquisition & Financing State (Tab 4)
+  const [acqLoanPct, setAcqLoanPct] = useState<Record<number, number>>({});
+  const [creFacilityType, setCreFacilityType] = useState("commercial_mortgage");
+  const [crePropId, setCrePropId] = useState<number>(properties[0]?.property_id ?? 0);
+  const [creAmount, setCreAmount] = useState("350000");
+
+  // Development & Sales State (Tab 5)
   const [devName, setDevName] = useState("");
   const [devDivision, setDevDivision] = useState("residential");
   const [devType, setDevType] = useState("Mixed-Use Townhomes");
@@ -106,17 +119,24 @@ export function PropertiesOpsView({
   const [devUnits, setDevUnits] = useState("8");
   const [devExpectedSale, setDevExpectedSale] = useState("960000");
   const [devPriority, setDevPriority] = useState("normal");
-
-  // Draw Form per project
   const [drawAmounts, setDrawAmounts] = useState<Record<number, string>>({});
 
-  // Unit Sale Form
   const sellableProjects = projects.filter(
-    (p) => p.unsold_units > 0 && (p.construction_progress_pct >= 70 || p.status === "completed" || p.status === "launched")
+    (p) =>
+      p.unsold_units > 0 &&
+      (p.construction_progress_pct >= 70 || p.status === "completed" || p.status === "launched")
   );
-  const [saleProjId, setSaleProjId] = useState<number>(sellableProjects[0]?.project_id ?? projects[0]?.project_id ?? 0);
+  const [saleProjId, setSaleProjId] = useState<number>(
+    sellableProjects[0]?.project_id ?? projects[0]?.project_id ?? 0
+  );
   const [saleBuyer, setSaleBuyer] = useState("Hawthorne Urban Family Trust");
   const [salePriceInput, setSalePriceInput] = useState("");
+
+  // Whole-property sale
+  const vacantProperties = properties.filter((p) => p.status === "active" && p.occupied_units === 0);
+  const [sellPropId, setSellPropId] = useState<number>(vacantProperties[0]?.property_id ?? 0);
+  const [sellPropBuyer, setSellPropBuyer] = useState("Pacific Institutional REIT");
+  const [sellPropPrice, setSellPropPrice] = useState("");
 
   async function handleAdvance(days: number) {
     if (!canManage) return;
@@ -162,6 +182,7 @@ export function PropertiesOpsView({
         setFeedback({ type: "err", text: data.error ?? "Action failed." });
       } else {
         setFeedback({ type: "ok", text: successMsg });
+        setEditingLeaseId(null);
         router.refresh();
       }
     } catch {
@@ -171,37 +192,69 @@ export function PropertiesOpsView({
     }
   }
 
+  const filteredProps = useMemo(() => {
+    const q = propSearch.trim().toLowerCase();
+    return properties.filter((p) => {
+      if (propDivFilter !== "all" && p.division !== propDivFilter) return false;
+      if (!q) return true;
+      return (
+        p.property_name.toLowerCase().includes(q) ||
+        p.property_code.toLowerCase().includes(q) ||
+        p.location.toLowerCase().includes(q)
+      );
+    });
+  }, [properties, propSearch, propDivFilter]);
+
+  const filteredLeases = useMemo(() => {
+    return leases.filter((l) => {
+      if (leaseFilter === "active") return l.status === "active" || l.status === "pending";
+      if (leaseFilter === "expiring")
+        return l.status === "expiring_soon" || (l.end_day - currentSimDay <= 60 && l.status === "active");
+      if (leaseFilter === "arrears") return l.arrears_balance > 0;
+      if (leaseFilter === "intercompany") return l.is_intercompany;
+      return true;
+    });
+  }, [leases, leaseFilter, currentSimDay]);
+
+  const filteredMaint = useMemo(() => {
+    if (maintCatFilter === "all") return maintenanceLogs;
+    return maintenanceLogs.filter((m) => m.category === maintCatFilter);
+  }, [maintenanceLogs, maintCatFilter]);
+
   const tabs: Array<{ key: OpsTab; label: string; icon: React.ReactNode }> = [
     {
+      key: "properties",
+      label: isId ? "Properti & Okupansi" : "Properties & Occupancy",
+      icon: <Building2 className="w-3.5 h-3.5" />,
+    },
+    {
+      key: "leasing",
+      label: isId ? "Tenant & Kontrak Sewa" : "Tenants & Leases",
+      icon: <Users className="w-3.5 h-3.5" />,
+    },
+    {
       key: "maintenance",
-      label: isId ? "Operasional & Perawatan" : "Operations & Maintenance",
+      label: isId ? "Perawatan & CapEx" : "Maintenance & CapEx",
       icon: <Wrench className="w-3.5 h-3.5" />,
     },
     {
       key: "acquisitions",
-      label: isId ? "Akuisisi & Kredit CRE" : "Acquisitions & CRE Debt",
+      label: isId ? "Akuisisi & Kredit CRE" : "Acquisitions & Debt",
       icon: <Landmark className="w-3.5 h-3.5" />,
     },
     {
-      key: "leasing",
-      label: isId ? "Tenant & Kontrak Sewa" : "Tenants & Leasing",
-      icon: <Users className="w-3.5 h-3.5" />,
-    },
-    {
       key: "development",
-      label: isId ? "Konstruksi & Proyek" : "Construction & Projects",
+      label: isId ? "Proyek CIP & Penjualan" : "Development & Sales",
       icon: <Hammer className="w-3.5 h-3.5" />,
-    },
-    {
-      key: "sales",
-      label: isId ? "Penjualan Unit Properti" : "Property Unit Sales",
-      icon: <Tag className="w-3.5 h-3.5" />,
     },
   ];
 
   const currentCash = balanceSheet?.cash_balance ?? brand.cash_balance;
   const totalArrears = leases.reduce((s, l) => s + l.arrears_balance, 0);
   const totalDebt = balanceSheet?.total_debt ?? 0;
+  const expiringCount = leases.filter(
+    (l) => l.status === "expiring_soon" || ((l.status === "active") && l.end_day - currentSimDay <= 60)
+  ).length;
 
   return (
     <div style={{ backgroundColor: theme.bg, color: theme.ink }} className="min-h-screen">
@@ -217,16 +270,16 @@ export function PropertiesOpsView({
               <span>{isId ? "OPERASIONAL & MANAJEMEN ASET REAL ESTAT" : "REAL ESTATE OPERATIONS & EXECUTION"}</span>
               <span>·</span>
               <span>
-                {isId ? "Hari" : "Day"} {clock?.current_sim_day ?? brand.current_sim_day} ({fmtDate(clock?.sim_date ?? "2027-01-02")})
+                {isId ? "Hari" : "Day"} {currentSimDay} ({fmtDate(clock?.sim_date ?? "2026-01-01")})
               </span>
             </div>
             <h1 className="font-serif text-3xl tracking-tight">
               {brand.brand_name} — {isId ? "Pusat Operasional" : "Operations Dashboard"}
             </h1>
-            <p className="text-sm" style={{ color: theme.muted }}>
+            <p className="text-sm max-w-3xl" style={{ color: theme.muted }}>
               {isId
-                ? "Kelola perawatan gedung, akuisisi properti baru, sewa tenant & Cairn Courier, progres proyek CIP, penjualan unit, serta kredit CRE Sterling & Vale."
-                : "Execute asset maintenance, market acquisitions, tenant & Cairn Courier leases, CIP construction draws, unit sales, and Sterling & Vale CRE facilities."}
+                ? "Kelola bangunan & okupansi, kontrak tenant & sewa internal holding, penagihan piutang, perawatan/CapEx, akuisisi & pembiayaan CRE, serta proyek CIP."
+                : "Manage buildings & occupancy, tenant & internal holding leases, rent collection, maintenance/CapEx, market acquisitions, CRE debt, and CIP developments."}
             </p>
           </div>
 
@@ -261,17 +314,22 @@ export function PropertiesOpsView({
           </div>
           <div className="bg-white border p-3.5" style={{ borderColor: theme.border }}>
             <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>
-              {isId ? "Sewa Aktif" : "Active Leases"}
+              {isId ? "Sewa Aktif / Akan Berakhir" : "Active / Expiring Leases"}
             </div>
             <div className="mt-1 font-serif text-xl tabular-nums">
-              {leases.filter((l) => l.status === "active" || l.status === "expiring_soon").length}
+              {leases.filter((l) => l.status === "active" || l.status === "expiring_soon").length}{" "}
+              <span className="text-xs font-mono" style={{ color: "#B08D57" }}>
+                ({expiringCount} ≤60d)
+              </span>
             </div>
           </div>
           <div className="bg-white border p-3.5" style={{ borderColor: theme.border }}>
             <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>
               {isId ? "Tunggakan Sewa (AR)" : "Rental Arrears (AR)"}
             </div>
-            <div className="mt-1 font-serif text-xl tabular-nums text-amber-800">{fmtUsd(totalArrears, 2)}</div>
+            <div className="mt-1 font-serif text-xl tabular-nums" style={{ color: "#B08D57" }}>
+              {fmtUsd(totalArrears, 2)}
+            </div>
           </div>
           <div className="bg-white border p-3.5" style={{ borderColor: theme.border }}>
             <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>
@@ -283,7 +341,7 @@ export function PropertiesOpsView({
             <div className="text-[10px] font-mono uppercase" style={{ color: theme.muted }}>
               {isId ? "Rekonsiliasi" : "Reconciliation"}
             </div>
-            <div className={`mt-1 font-mono text-sm font-semibold ${isReconciled ? "text-emerald-700" : "text-red-700"}`}>
+            <div className={`mt-1 font-mono text-sm font-semibold ${isReconciled ? "text-[#263B35]" : "text-red-700"}`}>
               {isReconciled ? "0.0000 RECONCILED" : "DRIFT"}
             </div>
           </div>
@@ -340,12 +398,465 @@ export function PropertiesOpsView({
           })}
         </div>
 
-        {/* TAB 1: MAINTENANCE & FACILITY OPERATIONS */}
+        {/* TAB 1: PROPERTIES & OCCUPANCY */}
+        {activeTab === "properties" && (
+          <div className="bg-white border p-4 space-y-4" style={{ borderColor: theme.border }}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-xl">
+                  {isId ? "Manajemen Bangunan, Okupansi & Kekosongan Unit" : "Building Management, Occupancy & Vacancy Control"}
+                </h2>
+                <p className="text-xs" style={{ color: theme.muted }}>
+                  {isId
+                    ? "Pantau unit terisi vs unit kosong, pendapatan sewa 30h, OpEx, dan navigasi cepat ke sewa atau perawatan tiap aset."
+                    : "Track leased vs. vacant inventory, trailing 30d rent & OpEx, and jump directly to leasing or maintenance per building."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5" style={{ color: theme.muted }} />
+                  <input
+                    type="text"
+                    value={propSearch}
+                    onChange={(e) => setPropSearch(e.target.value)}
+                    placeholder={isId ? "Cari properti..." : "Search building..."}
+                    className="pl-8 pr-3 py-1.5 border bg-white text-xs"
+                    style={{ borderColor: theme.border }}
+                  />
+                </div>
+                <select
+                  value={propDivFilter}
+                  onChange={(e) => setPropDivFilter(e.target.value)}
+                  className="px-2.5 py-1.5 border bg-white text-xs font-mono"
+                  style={{ borderColor: theme.border }}
+                >
+                  <option value="all">{isId ? "Semua Divisi" : "All Divisions"}</option>
+                  <option value="commercial">{isId ? "Komersial" : "Commercial"}</option>
+                  <option value="residential">{isId ? "Hunian" : "Residential"}</option>
+                  <option value="development">{isId ? "Pengembangan" : "Development"}</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
+                    <th className="py-2 pr-2">{isId ? "Properti" : "Property"}</th>
+                    <th className="py-2 px-2">{isId ? "Divisi" : "Division"}</th>
+                    <th className="py-2 px-2">{isId ? "Okupansi / Unit Kosong" : "Occupancy / Vacancy"}</th>
+                    <th className="py-2 px-2 text-right">{isId ? "Sewa (30h)" : "Rent (30d)"}</th>
+                    <th className="py-2 px-2 text-right">{isId ? "OpEx (30h)" : "OpEx (30d)"}</th>
+                    <th className="py-2 px-2 text-right">{isId ? "Tunggakan" : "Arrears"}</th>
+                    <th className="py-2 pl-2 text-right">{isId ? "Kontrol" : "Actions"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredProps.map((p) => (
+                    <tr key={p.property_id} className="border-b hover:bg-[#F4F5F3]" style={{ borderColor: theme.border }}>
+                      <td className="py-2.5 pr-2">
+                        <Link
+                          href={`/brands/${brand.slug}/properties/${p.property_id}`}
+                          className="font-medium hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>{p.property_code} — {p.property_name}</span>
+                          <ArrowUpRight className="w-3 h-3" style={{ color: theme.accent }} />
+                        </Link>
+                        <div className="text-[11px]" style={{ color: theme.muted }}>
+                          {p.location} · {p.active_leases} {isId ? "kontrak aktif" : "active leases"}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-2 font-mono text-[11px] uppercase" style={{ color: theme.accent }}>
+                        {p.division}
+                      </td>
+                      <td className="py-2.5 px-2 min-w-[170px]">
+                        <div className="flex justify-between text-[11px] font-mono mb-1">
+                          <span>{fmtPct(p.occupancy_rate_pct, 1)}</span>
+                          <span style={{ color: theme.muted }}>
+                            {p.occupied_units}/{p.total_units} ({p.vacant_units} {isId ? "kosong" : "vac"})
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full bg-[#D5CBB9]">
+                          <div
+                            className="h-1.5"
+                            style={{
+                              width: `${Math.min(100, p.occupancy_rate_pct)}%`,
+                              backgroundColor: "#263B35",
+                            }}
+                          />
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums">{fmtUsd(p.monthly_rental_income, 0)}</td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums" style={{ color: "#B08D57" }}>
+                        {fmtUsd(p.monthly_operating_expenses, 0)}
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums">{fmtUsd(p.arrears_balance, 2)}</td>
+                      <td className="py-2.5 pl-2 text-right space-x-1 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLeasePropId(p.property_id);
+                            setActiveTab("leasing");
+                          }}
+                          className="px-2 py-1 border bg-white font-mono text-[10px] cursor-pointer hover:opacity-80"
+                          style={{ borderColor: theme.border }}
+                        >
+                          {isId ? "Sewa" : "Lease"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMaintPropId(p.property_id);
+                            setActiveTab("maintenance");
+                          }}
+                          className="px-2 py-1 border bg-white font-mono text-[10px] cursor-pointer hover:opacity-80"
+                          style={{ borderColor: theme.border }}
+                        >
+                          {isId ? "Perawatan" : "Maint"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: TENANTS & LEASING */}
+        {activeTab === "leasing" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
+              <h2 className="font-serif text-lg">
+                {isId ? "Buat Kontrak Sewa Baru" : "Create New Lease Contract"}
+              </h2>
+              <div className="space-y-2 text-xs">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                    {isId ? "Properti (dengan Unit Kosong)" : "Property (with Vacant Units)"}
+                  </label>
+                  <select
+                    value={leasePropId}
+                    onChange={(e) => setLeasePropId(Number(e.target.value))}
+                    className="w-full px-2.5 py-2 border bg-white"
+                    style={{ borderColor: theme.border }}
+                  >
+                    {properties.filter((p) => p.status === "active").map((p) => (
+                      <option key={p.property_id} value={p.property_id}>
+                        {p.property_code} — {p.property_name} ({p.vacant_units} {isId ? "kosong" : "vacant"})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                    {isId ? "Tenant (Eksternal atau Anak Perusahaan Holding)" : "Tenant (External or Sister Subsidiary IC)"}
+                  </label>
+                  <select
+                    value={leaseTenantId}
+                    onChange={(e) => setLeaseTenantId(e.target.value)}
+                    className="w-full px-2.5 py-2 border bg-white"
+                    style={{ borderColor: theme.border }}
+                  >
+                    {tenants.map((t) => (
+                      <option key={t.id} value={String(t.id)}>
+                        {t.tenant_name} ({t.tenant_type.toUpperCase()})
+                      </option>
+                    ))}
+                    <option value="new">{isId ? "+ Tenant Eksternal Baru..." : "+ New External Tenant..."}</option>
+                  </select>
+                </div>
+                {leaseTenantId === "new" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder={isId ? "Nama Tenant Baru" : "New Tenant Name"}
+                      value={newTenantName}
+                      onChange={(e) => setNewTenantName(e.target.value)}
+                      className="px-2 py-1.5 border bg-white"
+                      style={{ borderColor: theme.border }}
+                    />
+                    <select
+                      value={newTenantType}
+                      onChange={(e) => setNewTenantType(e.target.value)}
+                      className="px-2 py-1.5 border bg-white"
+                      style={{ borderColor: theme.border }}
+                    >
+                      <option value="corporate">Corporate</option>
+                      <option value="retail">Retail</option>
+                      <option value="industrial">Industrial</option>
+                      <option value="residential">Residential</option>
+                    </select>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                      {isId ? "Jumlah Unit" : "Units"}
+                    </label>
+                    <input type="number" min="1" value={leaseUnits} onChange={(e) => setLeaseUnits(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                      {isId ? "Durasi (Bln)" : "Duration (Mo)"}
+                    </label>
+                    <input type="number" min="3" value={leaseMonths} onChange={(e) => setLeaseMonths(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                      {isId ? "Sewa/Bln" : "Rent/Mo"}
+                    </label>
+                    <input type="number" min="100" value={leaseMonthlyRent} onChange={(e) => setLeaseMonthlyRent(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                      {isId ? "Layanan" : "Service"}
+                    </label>
+                    <input type="number" min="0" value={leaseSvcCharge} onChange={(e) => setLeaseSvcCharge(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
+                      Deposit
+                    </label>
+                    <input type="number" min="0" value={leaseDeposit} onChange={(e) => setLeaseDeposit(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!canManage || submitting}
+                  onClick={() =>
+                    void postAction(
+                      {
+                        action: "create_lease",
+                        propertyId: leasePropId,
+                        tenantId: leaseTenantId === "new" ? null : Number(leaseTenantId),
+                        newTenantName,
+                        newTenantType,
+                        unitsLeased: Number(leaseUnits),
+                        monthlyRent: Number(leaseMonthlyRent),
+                        monthlyServiceCharge: Number(leaseSvcCharge),
+                        securityDeposit: Number(leaseDeposit),
+                        durationMonths: Number(leaseMonths),
+                      },
+                      isId ? "Kontrak sewa diterbitkan & okupansi diperbarui." : "Lease contract created & property occupancy updated."
+                    )
+                  }
+                  className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                  style={{ backgroundColor: theme.wallDark }}
+                >
+                  {isId ? "Terbitkan Kontrak Sewa" : "Execute Lease Contract"}
+                </button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-2 bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-lg">
+                  {isId ? "Daftar Kontrak Sewa, Penagihan & Kedaluwarsa" : "Lease Register, Collections & Expirations"}
+                </h2>
+                <div className="flex flex-wrap gap-1 text-[10px] font-mono uppercase">
+                  {(
+                    [
+                      ["all", isId ? "Semua" : "All"],
+                      ["active", isId ? "Aktif" : "Active"],
+                      ["expiring", isId ? "Akan Berakhir" : "Expiring ≤60d"],
+                      ["arrears", isId ? "Tunggakan" : "Arrears"],
+                      ["intercompany", "IC"],
+                    ] as const
+                  ).map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setLeaseFilter(k)}
+                      className="px-2 py-1 border cursor-pointer"
+                      style={{
+                        borderColor: leaseFilter === k ? theme.accent : theme.border,
+                        backgroundColor: leaseFilter === k ? theme.headerBg : "#FFFFFF",
+                      }}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
+                      <th className="py-2 pr-2">{isId ? "Kontrak / Aset" : "Lease / Property"}</th>
+                      <th className="py-2 px-2">Tenant</th>
+                      <th className="py-2 px-2 text-right">{isId ? "Sewa / Bln" : "Rent / Mo"}</th>
+                      <th className="py-2 px-2 text-right">{isId ? "Tunggakan" : "Arrears"}</th>
+                      <th className="py-2 px-2 text-center">Status</th>
+                      <th className="py-2 pl-2 text-right">{isId ? "Aksi" : "Actions"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredLeases.map((l) => (
+                      <tr key={l.id} className="border-b" style={{ borderColor: theme.border }}>
+                        <td className="py-2 pr-2">
+                          <div className="font-mono text-[11px]">{l.lease_code}</div>
+                          <div className="text-[11px]" style={{ color: theme.muted }}>
+                            {l.property_code} · {l.units_leased}u · D{l.start_day}→D{l.end_day}
+                          </div>
+                        </td>
+                        <td className="py-2 px-2">
+                          <div className="font-medium">
+                            {l.tenant_name}
+                            {l.is_intercompany && (
+                              <span
+                                className="ml-1 px-1 py-0.5 text-[9px] font-mono"
+                                style={{ backgroundColor: "#D5CBB9", color: "#263B35" }}
+                              >
+                                IC
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px]" style={{ color: theme.muted }}>{l.credit_rating}</div>
+                        </td>
+                        <td className="py-2 px-2 text-right font-mono tabular-nums">{fmtUsd(l.monthly_rent, 0)}</td>
+                        <td className={`py-2 px-2 text-right font-mono tabular-nums ${l.arrears_balance > 0 ? "font-semibold" : ""}`} style={l.arrears_balance > 0 ? { color: "#B08D57" } : undefined}>
+                          {fmtUsd(l.arrears_balance, 2)}
+                        </td>
+                        <td className="py-2 px-2 text-center font-mono text-[10px] uppercase">{l.status}</td>
+                        <td className="py-2 pl-2 text-right space-x-1 whitespace-nowrap">
+                          {l.arrears_balance > 0 && (
+                            <button
+                              type="button"
+                              disabled={!canManage || submitting}
+                              onClick={() =>
+                                void postAction(
+                                  { action: "collect_arrears", leaseId: l.id, amount: l.arrears_balance },
+                                  isId
+                                    ? `Menagih tunggakan ${fmtUsd(l.arrears_balance, 2)} pada ${l.lease_code}.`
+                                    : `Collected ${fmtUsd(l.arrears_balance, 2)} arrears on ${l.lease_code}.`
+                                )
+                              }
+                              className="px-2 py-1 border bg-emerald-50 border-emerald-300 text-emerald-900 font-mono text-[10px] cursor-pointer"
+                            >
+                              {isId ? "Tagih" : "Collect"}
+                            </button>
+                          )}
+                          {l.status !== "terminated" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingLeaseId(editingLeaseId === l.id ? null : l.id);
+                                setEditRentInput(String(l.monthly_rent));
+                                setEditSvcInput(String(l.monthly_service_charge));
+                                setEditMonthsInput(String(l.duration_months));
+                              }}
+                              className="px-2 py-1 border bg-white font-mono text-[10px] cursor-pointer"
+                              style={{ borderColor: theme.border }}
+                            >
+                              {isId ? "Ubah" : "Edit"}
+                            </button>
+                          )}
+                          {l.status !== "terminated" && (
+                            <button
+                              type="button"
+                              disabled={!canManage || submitting}
+                              onClick={() =>
+                                void postAction(
+                                  { action: "renew_lease", leaseId: l.id, durationMonths: 12 },
+                                  isId ? `Memperpanjang ${l.lease_code} (+12 bln).` : `Renewed ${l.lease_code} for +12 months.`
+                                )
+                              }
+                              className="px-2 py-1 border bg-white font-mono text-[10px] cursor-pointer"
+                              style={{ borderColor: theme.border }}
+                            >
+                              +12m
+                            </button>
+                          )}
+                          {(l.status === "active" || l.status === "expiring_soon") && (
+                            <button
+                              type="button"
+                              disabled={!canManage || submitting}
+                              onClick={() =>
+                                void postAction(
+                                  { action: "terminate_lease", leaseId: l.id },
+                                  isId ? `Kontrak sewa ${l.lease_code} diakhiri.` : `Terminated lease ${l.lease_code}.`
+                                )
+                              }
+                              className="px-2 py-1 border border-red-200 text-red-800 bg-red-50 font-mono text-[10px] cursor-pointer"
+                            >
+                              {isId ? "Akhiri" : "End"}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {editingLeaseId !== null && (
+                <div
+                  className="border p-3 text-xs space-y-2"
+                  style={{ borderColor: theme.accent, backgroundColor: theme.surfaceMuted }}
+                >
+                  <div className="font-mono text-[11px] font-semibold">
+                    {isId ? "Negosiasi Ulang Ketentuan Sewa" : "Adjust Tenant Lease Terms"} (ID #{editingLeaseId})
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-mono text-[10px]">{isId ? "Sewa / Bln" : "Rent / Mo"}</label>
+                      <input type="number" value={editRentInput} onChange={(e) => setEditRentInput(e.target.value)} className="w-full px-2 py-1 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                    </div>
+                    <div>
+                      <label className="block font-mono text-[10px]">{isId ? "Service Charge" : "Service Charge"}</label>
+                      <input type="number" value={editSvcInput} onChange={(e) => setEditSvcInput(e.target.value)} className="w-full px-2 py-1 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                    </div>
+                    <div>
+                      <label className="block font-mono text-[10px]">{isId ? "Durasi (Bln)" : "Term (Mo)"}</label>
+                      <input type="number" value={editMonthsInput} onChange={(e) => setEditMonthsInput(e.target.value)} className="w-full px-2 py-1 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={!canManage || submitting}
+                      onClick={() =>
+                        void postAction(
+                          {
+                            action: "update_lease_terms",
+                            leaseId: editingLeaseId,
+                            monthlyRent: Number(editRentInput),
+                            monthlyServiceCharge: Number(editSvcInput),
+                            durationMonths: Number(editMonthsInput),
+                          },
+                          isId ? "Ketentuan kontrak sewa diperbarui." : "Lease terms updated."
+                        )
+                      }
+                      className="px-3 py-1.5 text-[11px] font-mono uppercase text-white cursor-pointer"
+                      style={{ backgroundColor: theme.wallDark }}
+                    >
+                      {isId ? "Simpan Ketentuan" : "Save Lease Terms"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingLeaseId(null)}
+                      className="px-3 py-1.5 border bg-white text-[11px] font-mono cursor-pointer"
+                      style={{ borderColor: theme.border }}
+                    >
+                      {isId ? "Batal" : "Cancel"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: MAINTENANCE & CAPEX */}
         {activeTab === "maintenance" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
               <h2 className="font-serif text-lg">
-                {isId ? "Catat Aktivitas Perawatan Aset" : "Record Asset Maintenance"}
+                {isId ? "Catat Perawatan atau Renovasi CapEx" : "Record Asset Maintenance or CapEx"}
               </h2>
               <div className="space-y-2.5 text-xs">
                 <div>
@@ -393,7 +904,7 @@ export function PropertiesOpsView({
                       <option value="facility">Facility (OpEx)</option>
                       <option value="security">Security (OpEx)</option>
                       <option value="utilities">Utilities (OpEx)</option>
-                      <option value="capital_improvement">CapEx Improvement (Asset)</option>
+                      <option value="capital_improvement">CapEx Renovation (Asset)</option>
                     </select>
                   </div>
                   <div>
@@ -461,35 +972,60 @@ export function PropertiesOpsView({
             </div>
 
             <div className="lg:col-span-2 bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
-              <h2 className="font-serif text-lg">
-                {isId ? "Log Perawatan & Biaya Fasilitas" : "Property Maintenance & Facility Log"}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-lg">
+                  {isId ? "Log Perawatan & Biaya Fasilitas" : "Property Maintenance & Facility Log"}
+                </h2>
+                <select
+                  value={maintCatFilter}
+                  onChange={(e) => setMaintCatFilter(e.target.value)}
+                  className="px-2 py-1 border bg-white text-[11px] font-mono"
+                  style={{ borderColor: theme.border }}
+                >
+                  <option value="all">{isId ? "Semua Kategori" : "All Categories"}</option>
+                  <option value="preventive">Preventive</option>
+                  <option value="corrective">Corrective</option>
+                  <option value="facility">Facility</option>
+                  <option value="security">Security</option>
+                  <option value="capital_improvement">CapEx Improvement</option>
+                </select>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
-                      <th className="py-2 pr-2">Day</th>
-                      <th className="py-2 px-2">Property</th>
-                      <th className="py-2 px-2">Activity & Vendor</th>
-                      <th className="py-2 px-2">Category</th>
-                      <th className="py-2 pl-2 text-right">Cost</th>
+                      <th className="py-2 pr-2">{isId ? "Hari" : "Day"}</th>
+                      <th className="py-2 px-2">{isId ? "Properti" : "Property"}</th>
+                      <th className="py-2 px-2">{isId ? "Pekerjaan & Vendor" : "Activity & Vendor"}</th>
+                      <th className="py-2 px-2">{isId ? "Kategori" : "Category"}</th>
+                      <th className="py-2 pl-2 text-right">{isId ? "Biaya" : "Cost"}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {maintenanceLogs.slice(0, 20).map((m) => (
-                      <tr key={m.id} className="border-b" style={{ borderColor: theme.border }}>
-                        <td className="py-2 pr-2 font-mono">D{m.sim_day}</td>
-                        <td className="py-2 px-2 font-mono text-[11px]">{m.property_code}</td>
-                        <td className="py-2 px-2">
-                          <div className="font-medium">{m.maintenance_type}</div>
-                          <div className="text-[11px]" style={{ color: theme.muted }}>{m.vendor_name}</div>
+                    {filteredMaint.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-6 text-center text-xs" style={{ color: theme.muted }}>
+                          {isId
+                            ? "Belum ada log perawatan pada hari ini. Catat work order di sebelah kiri atau majukan simulasi."
+                            : "No maintenance records logged yet. Submit a work order on the left or advance simulation days."}
                         </td>
-                        <td className="py-2 px-2 font-mono text-[10px] uppercase" style={{ color: theme.accent }}>
-                          {m.category}
-                        </td>
-                        <td className="py-2 pl-2 text-right font-mono tabular-nums">{fmtUsd(m.cost, 2)}</td>
                       </tr>
-                    ))}
+                    ) : (
+                      filteredMaint.slice(0, 25).map((m) => (
+                        <tr key={m.id} className="border-b" style={{ borderColor: theme.border }}>
+                          <td className="py-2 pr-2 font-mono">D{m.sim_day}</td>
+                          <td className="py-2 px-2 font-mono text-[11px]">{m.property_code}</td>
+                          <td className="py-2 px-2">
+                            <div className="font-medium">{m.maintenance_type}</div>
+                            <div className="text-[11px]" style={{ color: theme.muted }}>{m.vendor_name}</div>
+                          </td>
+                          <td className="py-2 px-2 font-mono text-[10px] uppercase" style={{ color: theme.accent }}>
+                            {m.category}
+                          </td>
+                          <td className="py-2 pl-2 text-right font-mono tabular-nums">{fmtUsd(m.cost, 2)}</td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -497,7 +1033,7 @@ export function PropertiesOpsView({
           </div>
         )}
 
-        {/* TAB 2: ACQUISITIONS & STERLING & VALE CRE FINANCING */}
+        {/* TAB 4: ACQUISITIONS & STERLING & VALE CRE FINANCING */}
         {activeTab === "acquisitions" && (
           <div className="space-y-5">
             <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
@@ -506,19 +1042,19 @@ export function PropertiesOpsView({
                   {isId ? "Akuisisi Properti dari Pasar (Tunai atau Kredit Sterling & Vale)" : "Market Property Acquisitions (Cash or Sterling & Vale CRE Financing)"}
                 </h2>
                 <span className="text-[11px] font-mono" style={{ color: theme.muted }}>
-                  {isId ? "Maks LTV 75% · Min DSCR 1.20×" : "Max LTV 75% · Min DSCR 1.20×"}
+                  Max LTV 75% · Min DSCR 1.20×
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
-                      <th className="py-2 pr-2">Listing</th>
-                      <th className="py-2 px-2">Div / Units</th>
-                      <th className="py-2 px-2 text-right">Asking Price</th>
+                      <th className="py-2 pr-2">{isId ? "Listing Properti" : "Listing"}</th>
+                      <th className="py-2 px-2">{isId ? "Divisi / Unit" : "Div / Units"}</th>
+                      <th className="py-2 px-2 text-right">{isId ? "Harga" : "Asking Price"}</th>
                       <th className="py-2 px-2 text-right">Est. Cap Rate</th>
-                      <th className="py-2 px-2 text-right">Sterling & Vale Loan %</th>
-                      <th className="py-2 pl-2 text-right">Execute</th>
+                      <th className="py-2 px-2 text-right">{isId ? "Pinjaman Bank %" : "Sterling & Vale Loan %"}</th>
+                      <th className="py-2 pl-2 text-right">{isId ? "Eksekusi" : "Execute"}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -567,7 +1103,7 @@ export function PropertiesOpsView({
                                 </span>
                               </div>
                             ) : (
-                              <span className="text-[11px] font-mono text-emerald-700">ACQUIRED</span>
+                              <span className="text-[11px] font-mono text-[#263B35]">ACQUIRED</span>
                             )}
                           </td>
                           <td className="py-2.5 pl-2 text-right">
@@ -609,7 +1145,7 @@ export function PropertiesOpsView({
                 <div className="space-y-2.5 text-xs">
                   <div>
                     <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
-                      Facility Type
+                      {isId ? "Jenis Fasilitas" : "Facility Type"}
                     </label>
                     <select
                       value={creFacilityType}
@@ -625,7 +1161,7 @@ export function PropertiesOpsView({
                   </div>
                   <div>
                     <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
-                      Collateral Property
+                      {isId ? "Agunan Properti" : "Collateral Property"}
                     </label>
                     <select
                       value={crePropId}
@@ -642,7 +1178,7 @@ export function PropertiesOpsView({
                   </div>
                   <div>
                     <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
-                      Requested Principal ($)
+                      {isId ? "Pokok Pinjaman ($)" : "Requested Principal ($)"}
                     </label>
                     <input
                       type="number"
@@ -714,7 +1250,7 @@ export function PropertiesOpsView({
                             className="px-2.5 py-1 border bg-white font-mono text-[10px] uppercase disabled:opacity-50 cursor-pointer"
                             style={{ borderColor: theme.border }}
                           >
-                            Pay $25k
+                            {isId ? "Bayar $25k" : "Pay $25k"}
                           </button>
                         )}
                       </div>
@@ -728,10 +1264,10 @@ export function PropertiesOpsView({
                       <thead>
                         <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
                           <th className="py-1.5 pr-2">App Code</th>
-                          <th className="py-1.5 px-2">Day</th>
-                          <th className="py-1.5 px-2 text-right">Amount</th>
+                          <th className="py-1.5 px-2">{isId ? "Hari" : "Day"}</th>
+                          <th className="py-1.5 px-2 text-right">{isId ? "Nominal" : "Amount"}</th>
                           <th className="py-1.5 px-2 text-right">LTV / DSCR</th>
-                          <th className="py-1.5 pl-2">Decision</th>
+                          <th className="py-1.5 pl-2">{isId ? "Keputusan" : "Decision"}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -741,7 +1277,7 @@ export function PropertiesOpsView({
                             <td className="py-1.5 px-2 font-mono">D{a.sim_day}</td>
                             <td className="py-1.5 px-2 text-right font-mono">{fmtUsd(a.requested_amount, 0)}</td>
                             <td className="py-1.5 px-2 text-right font-mono">{a.collateral_ltv_pct.toFixed(1)}% / {a.dscr.toFixed(2)}×</td>
-                            <td className={`py-1.5 pl-2 font-mono uppercase ${a.decision === "approved" ? "text-emerald-700" : "text-red-700"}`}>
+                            <td className={`py-1.5 pl-2 font-mono uppercase ${a.decision === "approved" ? "text-[#263B35]" : "text-red-700"}`}>
                               {a.decision}{a.rejection_reason ? ` — ${a.rejection_reason}` : ""}
                             </td>
                           </tr>
@@ -755,483 +1291,321 @@ export function PropertiesOpsView({
           </div>
         )}
 
-        {/* TAB 3: TENANTS & LEASING */}
-        {activeTab === "leasing" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
-              <h2 className="font-serif text-lg">
-                {isId ? "Buat Kontrak Sewa Baru" : "Create New Lease Contract"}
-              </h2>
-              <div className="space-y-2 text-xs">
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
-                    Property (with Vacant Units)
-                  </label>
-                  <select
-                    value={leasePropId}
-                    onChange={(e) => setLeasePropId(Number(e.target.value))}
+        {/* TAB 5: DEVELOPMENT PROJECTS & PROPERTY SALES */}
+        {activeTab === "development" && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
+                <h2 className="font-serif text-lg">
+                  {isId ? "Luncurkan Proyek Pengembangan Baru" : "Launch Development Project"}
+                </h2>
+                <div className="space-y-2 text-xs">
+                  <input
+                    type="text"
+                    placeholder={isId ? "Nama Proyek..." : "Project Name..."}
+                    value={devName}
+                    onChange={(e) => setDevName(e.target.value)}
                     className="w-full px-2.5 py-2 border bg-white"
                     style={{ borderColor: theme.border }}
-                  >
-                    {properties.map((p) => (
-                      <option key={p.property_id} value={p.property_id}>
-                        {p.property_code} — {p.property_name} ({p.vacant_units} {isId ? "kosong" : "vacant"})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
-                    Tenant (External or Cairn Courier IC)
-                  </label>
-                  <select
-                    value={leaseTenantId}
-                    onChange={(e) => setLeaseTenantId(e.target.value)}
-                    className="w-full px-2.5 py-2 border bg-white"
-                    style={{ borderColor: theme.border }}
-                  >
-                    {tenants.map((t) => (
-                      <option key={t.id} value={String(t.id)}>
-                        {t.tenant_name} ({t.tenant_type.toUpperCase()})
-                      </option>
-                    ))}
-                    <option value="new">+ New External Tenant...</option>
-                  </select>
-                </div>
-                {leaseTenantId === "new" && (
+                  />
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      placeholder="New Tenant Name"
-                      value={newTenantName}
-                      onChange={(e) => setNewTenantName(e.target.value)}
-                      className="px-2 py-1.5 border bg-white"
-                      style={{ borderColor: theme.border }}
-                    />
-                    <select
-                      value={newTenantType}
-                      onChange={(e) => setNewTenantType(e.target.value)}
-                      className="px-2 py-1.5 border bg-white"
-                      style={{ borderColor: theme.border }}
-                    >
-                      <option value="corporate">Corporate</option>
-                      <option value="retail">Retail</option>
-                      <option value="industrial">Industrial</option>
+                    <select value={devDivision} onChange={(e) => setDevDivision(e.target.value)} className="px-2 py-1.5 border bg-white" style={{ borderColor: theme.border }}>
                       <option value="residential">Residential</option>
+                      <option value="commercial">Commercial</option>
+                      <option value="development">Development</option>
+                    </select>
+                    <select value={devPriority} onChange={(e) => setDevPriority(e.target.value)} className="px-2 py-1.5 border bg-white" style={{ borderColor: theme.border }}>
+                      <option value="high">Priority: High</option>
+                      <option value="normal">Priority: Normal</option>
+                      <option value="low">Priority: Low</option>
                     </select>
                   </div>
-                )}
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Units</label>
-                    <input type="number" min="1" value={leaseUnits} onChange={(e) => setLeaseUnits(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  <input type="text" placeholder={isId ? "Tipe Properti" : "Property Type"} value={devType} onChange={(e) => setDevType(e.target.value)} className="w-full px-2.5 py-1.5 border bg-white" style={{ borderColor: theme.border }} />
+                  <input type="text" placeholder={isId ? "Lokasi" : "Location"} value={devLocation} onChange={(e) => setDevLocation(e.target.value)} className="w-full px-2.5 py-1.5 border bg-white" style={{ borderColor: theme.border }} />
+                  <input type="text" placeholder={isId ? "Kontraktor Utama" : "General Contractor"} value={devContractor} onChange={(e) => setDevContractor(e.target.value)} className="w-full px-2.5 py-1.5 border bg-white" style={{ borderColor: theme.border }} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-mono text-[10px]" style={{ color: theme.muted }}>Land Cost ($)</label>
+                      <input type="number" value={devLandCost} onChange={(e) => setDevLandCost(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                    </div>
+                    <div>
+                      <label className="block font-mono text-[10px]" style={{ color: theme.muted }}>Const. Budget ($)</label>
+                      <input type="number" value={devConstBudget} onChange={(e) => setDevConstBudget(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Duration (Mo)</label>
-                    <input type="number" min="3" value={leaseMonths} onChange={(e) => setLeaseMonths(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-mono text-[10px]" style={{ color: theme.muted }}>Total Units</label>
+                      <input type="number" value={devUnits} onChange={(e) => setDevUnits(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                    </div>
+                    <div>
+                      <label className="block font-mono text-[10px]" style={{ color: theme.muted }}>Exp. Sale Value ($)</label>
+                      <input type="number" value={devExpectedSale} onChange={(e) => setDevExpectedSale(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                    </div>
                   </div>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Rent/Mo</label>
-                    <input type="number" min="100" value={leaseMonthlyRent} onChange={(e) => setLeaseMonthlyRent(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Service</label>
-                    <input type="number" min="0" value={leaseSvcCharge} onChange={(e) => setLeaseSvcCharge(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>Deposit</label>
-                    <input type="number" min="0" value={leaseDeposit} onChange={(e) => setLeaseDeposit(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={!canManage || submitting}
-                  onClick={() =>
-                    void postAction(
-                      {
-                        action: "create_lease",
-                        propertyId: leasePropId,
-                        tenantId: leaseTenantId === "new" ? null : Number(leaseTenantId),
-                        newTenantName,
-                        newTenantType,
-                        unitsLeased: Number(leaseUnits),
-                        monthlyRent: Number(leaseMonthlyRent),
-                        monthlyServiceCharge: Number(leaseSvcCharge),
-                        securityDeposit: Number(leaseDeposit),
-                        durationMonths: Number(leaseMonths),
-                      },
-                      "Lease contract created & property occupancy updated."
-                    )
-                  }
-                  className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
-                  style={{ backgroundColor: theme.wallDark }}
-                >
-                  {isId ? "Terbitkan Kontrak Sewa" : "Execute Lease Contract"}
-                </button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-2 bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
-              <h2 className="font-serif text-lg">
-                {isId ? "Daftar Kontrak Sewa, Penagihan & Perpanjangan" : "Lease Register, Collections & Renewals"}
-              </h2>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
-                      <th className="py-2 pr-2">Lease / Property</th>
-                      <th className="py-2 px-2">Tenant</th>
-                      <th className="py-2 px-2 text-right">Rent / Mo</th>
-                      <th className="py-2 px-2 text-right">Arrears</th>
-                      <th className="py-2 px-2 text-center">Status</th>
-                      <th className="py-2 pl-2 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leases.map((l) => (
-                      <tr key={l.id} className="border-b" style={{ borderColor: theme.border }}>
-                        <td className="py-2 pr-2">
-                          <div className="font-mono text-[11px]">{l.lease_code}</div>
-                          <div className="text-[11px]" style={{ color: theme.muted }}>
-                            {l.property_code} · {l.units_leased}u · End D{l.end_day}
-                          </div>
-                        </td>
-                        <td className="py-2 px-2">
-                          <div className="font-medium">
-                            {l.tenant_name}
-                            {l.is_intercompany && (
-                              <span className="ml-1 px-1 py-0.5 text-[9px] font-mono bg-amber-100 text-amber-900">
-                                IC
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[10px]" style={{ color: theme.muted }}>{l.credit_rating}</div>
-                        </td>
-                        <td className="py-2 px-2 text-right font-mono tabular-nums">{fmtUsd(l.monthly_rent, 0)}</td>
-                        <td className={`py-2 px-2 text-right font-mono tabular-nums ${l.arrears_balance > 0 ? "text-amber-800 font-semibold" : ""}`}>
-                          {fmtUsd(l.arrears_balance, 2)}
-                        </td>
-                        <td className="py-2 px-2 text-center font-mono text-[10px] uppercase">{l.status}</td>
-                        <td className="py-2 pl-2 text-right space-x-1 whitespace-nowrap">
-                          {l.arrears_balance > 0 && (
-                            <button
-                              type="button"
-                              disabled={!canManage || submitting}
-                              onClick={() =>
-                                void postAction(
-                                  { action: "collect_arrears", leaseId: l.id, amount: l.arrears_balance },
-                                  `Collected ${fmtUsd(l.arrears_balance, 2)} arrears on ${l.lease_code}.`
-                                )
-                              }
-                              className="px-2 py-1 border bg-emerald-50 border-emerald-300 text-emerald-900 font-mono text-[10px] cursor-pointer"
-                            >
-                              Collect
-                            </button>
-                          )}
-                          {l.status !== "terminated" && (
-                            <button
-                              type="button"
-                              disabled={!canManage || submitting}
-                              onClick={() =>
-                                void postAction(
-                                  { action: "renew_lease", leaseId: l.id, durationMonths: 12 },
-                                  `Renewed ${l.lease_code} for +12 months.`
-                                )
-                              }
-                              className="px-2 py-1 border bg-white font-mono text-[10px] cursor-pointer"
-                              style={{ borderColor: theme.border }}
-                            >
-                              +12m
-                            </button>
-                          )}
-                          {(l.status === "active" || l.status === "expiring_soon") && (
-                            <button
-                              type="button"
-                              disabled={!canManage || submitting}
-                              onClick={() =>
-                                void postAction(
-                                  { action: "terminate_lease", leaseId: l.id },
-                                  `Terminated lease ${l.lease_code}.`
-                                )
-                              }
-                              className="px-2 py-1 border border-red-200 text-red-800 bg-red-50 font-mono text-[10px] cursor-pointer"
-                            >
-                              End
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: CONSTRUCTION & DEVELOPMENT */}
-        {activeTab === "development" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
-              <h2 className="font-serif text-lg">
-                {isId ? "Luncurkan Proyek Pengembangan Baru" : "Launch Development Project"}
-              </h2>
-              <div className="space-y-2 text-xs">
-                <input
-                  type="text"
-                  placeholder={isId ? "Nama Proyek..." : "Project Name..."}
-                  value={devName}
-                  onChange={(e) => setDevName(e.target.value)}
-                  className="w-full px-2.5 py-2 border bg-white"
-                  style={{ borderColor: theme.border }}
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <select value={devDivision} onChange={(e) => setDevDivision(e.target.value)} className="px-2 py-1.5 border bg-white" style={{ borderColor: theme.border }}>
-                    <option value="residential">Residential</option>
-                    <option value="commercial">Commercial</option>
-                    <option value="development">Development</option>
-                  </select>
-                  <select value={devPriority} onChange={(e) => setDevPriority(e.target.value)} className="px-2 py-1.5 border bg-white" style={{ borderColor: theme.border }}>
-                    <option value="high">Priority: High</option>
-                    <option value="normal">Priority: Normal</option>
-                    <option value="low">Priority: Low</option>
-                  </select>
-                </div>
-                <input type="text" placeholder="Property Type" value={devType} onChange={(e) => setDevType(e.target.value)} className="w-full px-2.5 py-1.5 border bg-white" style={{ borderColor: theme.border }} />
-                <input type="text" placeholder="Location" value={devLocation} onChange={(e) => setDevLocation(e.target.value)} className="w-full px-2.5 py-1.5 border bg-white" style={{ borderColor: theme.border }} />
-                <input type="text" placeholder="General Contractor" value={devContractor} onChange={(e) => setDevContractor(e.target.value)} className="w-full px-2.5 py-1.5 border bg-white" style={{ borderColor: theme.border }} />
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block font-mono text-[10px]" style={{ color: theme.muted }}>Land Cost ($)</label>
-                    <input type="number" value={devLandCost} onChange={(e) => setDevLandCost(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px]" style={{ color: theme.muted }}>Const. Budget ($)</label>
-                    <input type="number" value={devConstBudget} onChange={(e) => setDevConstBudget(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block font-mono text-[10px]" style={{ color: theme.muted }}>Total Units</label>
-                    <input type="number" value={devUnits} onChange={(e) => setDevUnits(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px]" style={{ color: theme.muted }}>Exp. Sale Value ($)</label>
-                    <input type="number" value={devExpectedSale} onChange={(e) => setDevExpectedSale(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={!canManage || submitting}
-                  onClick={() =>
-                    void postAction(
-                      {
-                        action: "create_development_project",
-                        projectName: devName,
-                        division: devDivision,
-                        propertyType: devType,
-                        location: devLocation,
-                        contractorName: devContractor,
-                        landCost: Number(devLandCost),
-                        constructionBudget: Number(devConstBudget),
-                        totalUnits: Number(devUnits),
-                        expectedSellingPrice: Number(devExpectedSale),
-                        priorityLevel: devPriority,
-                      },
-                      `Created development project "${devName}" and capitalized land to CIP.`
-                    )
-                  }
-                  className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
-                  style={{ backgroundColor: theme.wallDark }}
-                >
-                  {isId ? "Mulai Proyek & Kapitalisasi CIP" : "Create Project & Capitalize CIP"}
-                </button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-2 bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
-              <h2 className="font-serif text-lg">
-                {isId ? "Progres Konstruksi & Alokasi Anggaran CIP" : "Construction Progress & CIP Draws"}
-              </h2>
-              <div className="space-y-3">
-                {projects.map((dp) => (
-                  <div
-                    key={dp.project_id}
-                    className="border p-3.5 text-xs space-y-2"
-                    style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}
+                  <button
+                    type="button"
+                    disabled={!canManage || submitting}
+                    onClick={() =>
+                      void postAction(
+                        {
+                          action: "create_development_project",
+                          projectName: devName,
+                          division: devDivision,
+                          propertyType: devType,
+                          location: devLocation,
+                          contractorName: devContractor,
+                          landCost: Number(devLandCost),
+                          constructionBudget: Number(devConstBudget),
+                          totalUnits: Number(devUnits),
+                          expectedSellingPrice: Number(devExpectedSale),
+                          priorityLevel: devPriority,
+                        },
+                        `Created development project "${devName}" and capitalized land to CIP.`
+                      )
+                    }
+                    className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                    style={{ backgroundColor: theme.wallDark }}
                   >
-                    <div className="flex flex-wrap justify-between gap-2">
-                      <div>
-                        <div className="font-mono text-[11px]" style={{ color: theme.accent }}>
-                          {dp.project_code} · {dp.contractor_name} · Priority: {dp.priority_level.toUpperCase()}
+                    {isId ? "Mulai Proyek & Kapitalisasi CIP" : "Create Project & Capitalize CIP"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-2 bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
+                <h2 className="font-serif text-lg">
+                  {isId ? "Monitoring Konstruksi, Persetujuan & Pencairan CIP" : "Development Monitoring, Approval & CIP Draws"}
+                </h2>
+                <div className="space-y-3">
+                  {projects.map((dp) => (
+                    <div
+                      key={dp.project_id}
+                      className="border p-3.5 text-xs space-y-2"
+                      style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}
+                    >
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <div>
+                          <div className="font-mono text-[11px]" style={{ color: theme.accent }}>
+                            {dp.project_code} · {dp.contractor_name} · Priority: {dp.priority_level.toUpperCase()}
+                          </div>
+                          <div className="font-serif text-base">{dp.project_name}</div>
                         </div>
-                        <div className="font-serif text-base">{dp.project_name}</div>
+                        <div className="text-right font-mono">
+                          <div>{dp.construction_progress_pct.toFixed(1)}% · {dp.status.toUpperCase()}</div>
+                          {dp.delay_days > 0 && (
+                            <div style={{ color: "#B08D57" }}>{dp.delay_days}d delay</div>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-right font-mono">
-                        <div>{dp.construction_progress_pct.toFixed(1)}% · {dp.status.toUpperCase()}</div>
-                        {dp.delay_days > 0 && (
-                          <div className="text-amber-700">{dp.delay_days}d delay</div>
+                      <div className="h-2 w-full bg-[#D5CBB9]">
+                        <div
+                          className="h-2"
+                          style={{
+                            width: `${Math.min(100, dp.construction_progress_pct)}%`,
+                            backgroundColor: "#263B35",
+                          }}
+                        />
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 text-[11px] font-mono">
+                        <div>Budget: {fmtUsd(dp.construction_budget, 0)}</div>
+                        <div>Actual: {fmtUsd(dp.actual_construction_cost, 0)}</div>
+                        <div>CIP: {fmtUsd(dp.cip_inventory_balance, 0)}</div>
+                        <div>Sold: {dp.units_sold}/{dp.total_units}</div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <input
+                          type="number"
+                          placeholder="Draw $25,000"
+                          value={drawAmounts[dp.project_id] ?? "25000"}
+                          onChange={(e) =>
+                            setDrawAmounts((prev) => ({ ...prev, [dp.project_id]: e.target.value }))
+                          }
+                          className="w-32 px-2 py-1 border bg-white font-mono text-[11px]"
+                          style={{ borderColor: theme.border }}
+                        />
+                        <button
+                          type="button"
+                          disabled={!canManage || submitting}
+                          onClick={() =>
+                            void postAction(
+                              {
+                                action: "advance_project",
+                                projectId: dp.project_id,
+                                drawAmount: Number(drawAmounts[dp.project_id] ?? 25000),
+                              },
+                              `Allocated CIP construction draw on ${dp.project_code}.`
+                            )
+                          }
+                          className="px-3 py-1 text-[11px] font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                          style={{ backgroundColor: theme.wallDark }}
+                        >
+                          {isId ? "Cairkan CIP" : "Fund CIP Draw"}
+                        </button>
+                        {(dp.status === "planning" || dp.status === "on_hold") && (
+                          <button
+                            type="button"
+                            disabled={!canManage || submitting}
+                            onClick={() =>
+                              void postAction(
+                                { action: "approve_development_project", projectId: dp.project_id, priorityLevel: "high" },
+                                `Approved ${dp.project_code} for active construction.`
+                              )
+                            }
+                            className="px-3 py-1 border bg-white text-[11px] font-mono uppercase cursor-pointer"
+                            style={{ borderColor: theme.border }}
+                          >
+                            {isId ? "Setujui Konstruksi" : "Approve Project"}
+                          </button>
                         )}
                       </div>
                     </div>
-                    <div className="grid grid-cols-4 gap-2 text-[11px] font-mono">
-                      <div>Budget: {fmtUsd(dp.construction_budget, 0)}</div>
-                      <div>Actual: {fmtUsd(dp.actual_construction_cost, 0)}</div>
-                      <div>CIP: {fmtUsd(dp.cip_inventory_balance, 0)}</div>
-                      <div>Sold: {dp.units_sold}/{dp.total_units}</div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <input
-                        type="number"
-                        placeholder="Draw $25,000"
-                        value={drawAmounts[dp.project_id] ?? "25000"}
-                        onChange={(e) =>
-                          setDrawAmounts((prev) => ({ ...prev, [dp.project_id]: e.target.value }))
-                        }
-                        className="w-32 px-2 py-1 border bg-white font-mono text-[11px]"
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Unit Sales & Whole Property Divestment + Sales Ledger */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div className="space-y-4">
+                <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
+                  <h2 className="font-serif text-lg inline-flex items-center gap-1.5">
+                    <Tag className="w-4 h-4" style={{ color: theme.accent }} />
+                    <span>{isId ? "Jual Unit Proyek Selesai" : "Record Completed Unit Sale"}</span>
+                  </h2>
+                  <div className="space-y-2 text-xs">
+                    <select
+                      value={saleProjId}
+                      onChange={(e) => setSaleProjId(Number(e.target.value))}
+                      className="w-full px-2.5 py-2 border bg-white"
+                      style={{ borderColor: theme.border }}
+                    >
+                      {projects.map((p) => (
+                        <option key={p.project_id} value={p.project_id}>
+                          {p.project_code} — {p.project_name} ({p.unsold_units} unsold, {p.construction_progress_pct.toFixed(0)}%)
+                        </option>
+                      ))}
+                    </select>
+                    <input type="text" value={saleBuyer} onChange={(e) => setSaleBuyer(e.target.value)} placeholder={isId ? "Nama Pembeli" : "Buyer Name"} className="w-full px-2.5 py-2 border bg-white" style={{ borderColor: theme.border }} />
+                    <input type="number" placeholder={isId ? "Harga Jual ($) opsional" : "Sale Price ($) optional"} value={salePriceInput} onChange={(e) => setSalePriceInput(e.target.value)} className="w-full px-2.5 py-2 border bg-white font-mono" style={{ borderColor: theme.border }} />
+                    <button
+                      type="button"
+                      disabled={!canManage || submitting}
+                      onClick={() =>
+                        void postAction(
+                          {
+                            action: "sell_property_unit",
+                            projectId: saleProjId,
+                            buyerName: saleBuyer,
+                            salePrice: salePriceInput ? Number(salePriceInput) : undefined,
+                          },
+                          "Property unit sale recorded with matching CIP cost-of-sales release."
+                        )
+                      }
+                      className="w-full py-2 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
+                      style={{ backgroundColor: theme.wallDark }}
+                    >
+                      {isId ? "Jual Unit Proyek" : "Complete Unit Sale"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white border p-4 space-y-2.5 text-xs" style={{ borderColor: theme.border }}>
+                  <h3 className="font-serif text-base">
+                    {isId ? "Divestasi / Jual Aset Properti Kosong" : "Sell Owned Vacant Property Asset"}
+                  </h3>
+                  {vacantProperties.length === 0 ? (
+                    <p style={{ color: theme.muted }}>
+                      {isId
+                        ? "Semua properti aktif masih memiliki sewa atau utang. Akhiri sewa & lunasi kredit terkait sebelum melepas aset."
+                        : "All active properties have active leases. End leases and clear linked debt before whole-asset disposal."}
+                    </p>
+                  ) : (
+                    <>
+                      <select
+                        value={sellPropId}
+                        onChange={(e) => setSellPropId(Number(e.target.value))}
+                        className="w-full px-2.5 py-2 border bg-white"
                         style={{ borderColor: theme.border }}
-                      />
+                      >
+                        {vacantProperties.map((p) => (
+                          <option key={p.property_id} value={p.property_id}>
+                            {p.property_code} — {p.property_name} (Book {fmtUsd(p.current_book_value, 0)})
+                          </option>
+                        ))}
+                      </select>
+                      <input type="text" value={sellPropBuyer} onChange={(e) => setSellPropBuyer(e.target.value)} className="w-full px-2 py-1.5 border bg-white" style={{ borderColor: theme.border }} />
+                      <input type="number" placeholder={isId ? "Harga Jual ($) opsional" : "Disposal Price ($) optional"} value={sellPropPrice} onChange={(e) => setSellPropPrice(e.target.value)} className="w-full px-2 py-1.5 border bg-white font-mono" style={{ borderColor: theme.border }} />
                       <button
                         type="button"
                         disabled={!canManage || submitting}
                         onClick={() =>
                           void postAction(
                             {
-                              action: "advance_project",
-                              projectId: dp.project_id,
-                              drawAmount: Number(drawAmounts[dp.project_id] ?? 25000),
+                              action: "sell_owned_property",
+                              propertyId: sellPropId,
+                              buyerName: sellPropBuyer,
+                              salePrice: sellPropPrice ? Number(sellPropPrice) : undefined,
                             },
-                            `Allocated CIP construction draw on ${dp.project_code}.`
+                            isId ? "Aset properti berhasil dijual & didekonsolidasi dari neraca." : "Property asset divested and derecognized cleanly."
                           )
                         }
-                        className="px-3 py-1 text-[11px] font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
-                        style={{ backgroundColor: theme.wallDark }}
+                        className="w-full py-2 font-mono uppercase text-white cursor-pointer"
+                        style={{ backgroundColor: "#B08D57" }}
                       >
-                        Fund CIP Draw
+                        {isId ? "Eksekusi Penjualan Aset" : "Execute Asset Disposal"}
                       </button>
-                    </div>
-                  </div>
-                ))}
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          </div>
-        )}
 
-        {/* TAB 5: PROPERTY UNIT SALES */}
-        {activeTab === "sales" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
-              <h2 className="font-serif text-lg">
-                {isId ? "Jual Unit Proyek Selesai" : "Record Completed Unit Sale"}
-              </h2>
-              <p className="text-[11px]" style={{ color: theme.muted }}>
-                {isId
-                  ? "Mengakui pendapatan penjualan properti sekaligus menurunkan persediaan CIP (tidak dihitung ganda dengan pendapatan sewa)."
-                  : "Recognizes property sales revenue and releases pro-rata CIP cost of sales without double-counting rental income."}
-              </p>
-              <div className="space-y-2.5 text-xs">
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
-                    Project Inventory
-                  </label>
-                  <select
-                    value={saleProjId}
-                    onChange={(e) => setSaleProjId(Number(e.target.value))}
-                    className="w-full px-2.5 py-2 border bg-white"
-                    style={{ borderColor: theme.border }}
-                  >
-                    {projects.map((p) => (
-                      <option key={p.project_id} value={p.project_id}>
-                        {p.project_code} — {p.project_name} ({p.unsold_units} unsold, {p.construction_progress_pct.toFixed(0)}%)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
-                    Buyer Name
-                  </label>
-                  <input
-                    type="text"
-                    value={saleBuyer}
-                    onChange={(e) => setSaleBuyer(e.target.value)}
-                    className="w-full px-2.5 py-2 border bg-white"
-                    style={{ borderColor: theme.border }}
-                  />
-                </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1" style={{ color: theme.muted }}>
-                    Sale Price ($) — optional override
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="Auto from project price/unit"
-                    value={salePriceInput}
-                    onChange={(e) => setSalePriceInput(e.target.value)}
-                    className="w-full px-2.5 py-2 border bg-white font-mono"
-                    style={{ borderColor: theme.border }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={!canManage || submitting}
-                  onClick={() =>
-                    void postAction(
-                      {
-                        action: "sell_property_unit",
-                        projectId: saleProjId,
-                        buyerName: saleBuyer,
-                        salePrice: salePriceInput ? Number(salePriceInput) : undefined,
-                      },
-                      "Property unit sale recorded with matching CIP cost-of-sales release."
-                    )
-                  }
-                  className="w-full py-2.5 text-xs font-mono uppercase text-white disabled:opacity-50 cursor-pointer"
-                  style={{ backgroundColor: theme.wallDark }}
-                >
-                  {isId ? "Selesaikan Penjualan Unit" : "Complete Unit Sale"}
-                </button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-2 bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
-              <h2 className="font-serif text-lg">
-                {isId ? "Buku Penjualan Properti & Laba Pengembangan" : "Property Sales Ledger & Development Profit"}
-              </h2>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
-                      <th className="py-2 pr-2">Sale # / Day</th>
-                      <th className="py-2 px-2">Project & Unit</th>
-                      <th className="py-2 px-2">Buyer</th>
-                      <th className="py-2 px-2 text-right">Sale Price</th>
-                      <th className="py-2 px-2 text-right">CIP Cost</th>
-                      <th className="py-2 pl-2 text-right">Dev Profit</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sales.map((s) => (
-                      <tr key={s.id} className="border-b" style={{ borderColor: theme.border }}>
-                        <td className="py-2 pr-2 font-mono text-[11px]">
-                          {s.sale_code} · D{s.sim_day}
-                        </td>
-                        <td className="py-2 px-2">
-                          <div className="font-medium">{s.project_name ?? "Project"}</div>
-                          <div className="text-[11px]" style={{ color: theme.muted }}>{s.unit_label} ({s.division})</div>
-                        </td>
-                        <td className="py-2 px-2">{s.buyer_name}</td>
-                        <td className="py-2 px-2 text-right font-mono">{fmtUsd(s.sale_price, 0)}</td>
-                        <td className="py-2 px-2 text-right font-mono" style={{ color: theme.muted }}>{fmtUsd(s.cost_of_sales, 0)}</td>
-                        <td className="py-2 pl-2 text-right font-mono font-semibold text-emerald-700">
-                          {fmtUsd(s.development_profit, 0)}
-                        </td>
+              <div className="lg:col-span-2 bg-white border p-4 space-y-3" style={{ borderColor: theme.border }}>
+                <h2 className="font-serif text-lg">
+                  {isId ? "Buku Penjualan Properti & Laba Pengembangan" : "Property Sales Ledger & Development Profit"}
+                </h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
+                        <th className="py-2 pr-2">Sale # / Day</th>
+                        <th className="py-2 px-2">Project / Asset</th>
+                        <th className="py-2 px-2">Buyer</th>
+                        <th className="py-2 px-2 text-right">Sale Price</th>
+                        <th className="py-2 px-2 text-right">Book / CIP Cost</th>
+                        <th className="py-2 pl-2 text-right">Gain / Profit</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {sales.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-6 text-center text-xs" style={{ color: theme.muted }}>
+                            {isId
+                              ? "Belum ada transaksi penjualan unit atau pelepasan aset pada periode berjalan."
+                              : "No property unit sales or whole-asset disposals recorded yet."}
+                          </td>
+                        </tr>
+                      ) : (
+                        sales.map((s) => (
+                          <tr key={s.id} className="border-b" style={{ borderColor: theme.border }}>
+                            <td className="py-2 pr-2 font-mono text-[11px]">
+                              {s.sale_code} · D{s.sim_day}
+                            </td>
+                            <td className="py-2 px-2">
+                              <div className="font-medium">{s.project_name ?? "Owned Asset"}</div>
+                              <div className="text-[11px]" style={{ color: theme.muted }}>{s.unit_label} ({s.division})</div>
+                            </td>
+                            <td className="py-2 px-2">{s.buyer_name}</td>
+                            <td className="py-2 px-2 text-right font-mono">{fmtUsd(s.sale_price, 0)}</td>
+                            <td className="py-2 px-2 text-right font-mono" style={{ color: theme.muted }}>{fmtUsd(s.cost_of_sales, 0)}</td>
+                            <td className="py-2 pl-2 text-right font-mono font-semibold text-[#263B35]">
+                              {fmtUsd(s.development_profit, 0)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>

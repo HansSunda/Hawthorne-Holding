@@ -112,10 +112,10 @@ export function PropertyDetailView({
             <div className="text-[11px] font-mono uppercase" style={{ color: theme.muted }}>
               {isId ? "Est. Nilai Pasar*" : "Est. Market Value*"}
             </div>
-            <div className="mt-1 font-serif text-2xl tabular-nums" style={{ color: theme.accent }}>
+            <div className="mt-1 font-serif text-2xl tabular-nums" style={{ color: "#B08D57" }}>
               {fmtUsd(property.estimated_market_value, 0)}
             </div>
-            <div className="mt-1 text-[11px] font-mono text-emerald-700">
+            <div className="mt-1 text-[11px] font-mono" style={{ color: "#263B35" }}>
               +{property.unrealized_appreciation_pct.toFixed(1)}% {isId ? "non-tunai" : "appraisal"}
             </div>
           </div>
@@ -175,31 +175,44 @@ export function PropertyDetailView({
             </span>
           </div>
 
-          <div className="flex items-end gap-1 h-32 pt-4 border-b" style={{ borderColor: theme.border }}>
-            {recentMetrics.map((m) => {
-              const hPct = Math.max(8, Math.round((Math.abs(m.noi) / maxNoiAbs) * 100));
-              return (
-                <div
-                  key={m.sim_day}
-                  title={`D${m.sim_day} (${m.sim_date}): NOI ${fmtUsd(m.noi, 2)} | Occ ${m.occupancy_rate_pct}% | Maint ${fmtUsd(m.maintenance_cost, 0)}`}
-                  className="flex-1 flex flex-col justify-end items-center group"
-                  style={{ height: "100%" }}
-                >
-                  <div
-                    className="w-full transition-opacity group-hover:opacity-75"
-                    style={{
-                      height: `${hPct}%`,
-                      backgroundColor: m.noi >= 0 ? theme.accent : "#B91C1C",
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex justify-between text-[10px] font-mono" style={{ color: theme.muted }}>
-            <span>D{recentMetrics[0]?.sim_day ?? "-"}</span>
-            <span>D{recentMetrics[recentMetrics.length - 1]?.sim_day ?? "-"}</span>
-          </div>
+          {recentMetrics.length === 0 ? (
+            <div
+              className="border p-4 text-xs"
+              style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.muted }}
+            >
+              {isId
+                ? "Belum ada catatan property_daily_metrics pada Hari 0. Majukan simulasi untuk melihat telemetri NOI harian."
+                : "No property_daily_metrics recorded at Day 0 yet. Advance simulation days to populate daily NOI telemetry."}
+            </div>
+          ) : (
+            <>
+              <div className="flex items-end gap-1 h-32 pt-4 border-b" style={{ borderColor: theme.border }}>
+                {recentMetrics.map((m) => {
+                  const hPct = Math.max(8, Math.round((Math.abs(m.noi) / maxNoiAbs) * 100));
+                  return (
+                    <div
+                      key={m.sim_day}
+                      title={`D${m.sim_day} (${m.sim_date}): NOI ${fmtUsd(m.noi, 2)} | Occ ${m.occupancy_rate_pct}% | Maint ${fmtUsd(m.maintenance_cost, 0)}`}
+                      className="flex-1 flex flex-col justify-end items-center group"
+                      style={{ height: "100%" }}
+                    >
+                      <div
+                        className="w-full transition-opacity group-hover:opacity-75"
+                        style={{
+                          height: `${hPct}%`,
+                          backgroundColor: m.noi >= 0 ? theme.accent : "#B91C1C",
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex justify-between text-[10px] font-mono" style={{ color: theme.muted }}>
+                <span>D{recentMetrics[0]?.sim_day ?? "-"}</span>
+                <span>D{recentMetrics[recentMetrics.length - 1]?.sim_day ?? "-"}</span>
+              </div>
+            </>
+          )}
         </section>
 
         {/* Active Leases & Linked Financing */}
@@ -218,12 +231,12 @@ export function PropertyDetailView({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
-                    <th className="py-2 pr-2">Lease</th>
-                    <th className="py-2 px-2">Tenant</th>
-                    <th className="py-2 px-2 text-right">Units</th>
-                    <th className="py-2 px-2 text-right">Rent / Mo</th>
-                    <th className="py-2 px-2 text-right">End Day</th>
-                    <th className="py-2 px-2 text-right">Arrears</th>
+                    <th className="py-2 pr-2">{isId ? "Kode Sewa" : "Lease"}</th>
+                    <th className="py-2 px-2">{isId ? "Tenant" : "Tenant"}</th>
+                    <th className="py-2 px-2 text-right">{isId ? "Unit" : "Units"}</th>
+                    <th className="py-2 px-2 text-right">{isId ? "Sewa / Bln" : "Rent / Mo"}</th>
+                    <th className="py-2 px-2 text-right">{isId ? "Akhir" : "End Day"}</th>
+                    <th className="py-2 px-2 text-right">{isId ? "Tunggakan" : "Arrears"}</th>
                     <th className="py-2 pl-2 text-center">Status</th>
                   </tr>
                 </thead>
@@ -253,7 +266,10 @@ export function PropertyDetailView({
                         {fmtUsd(l.arrears_balance, 2)}
                       </td>
                       <td className="py-2 pl-2 text-center">
-                        <span className="px-2 py-0.5 text-[10px] font-mono uppercase border bg-[#FAF8F4]" style={{ borderColor: theme.border }}>
+                        <span
+                          className="px-2 py-0.5 text-[10px] font-mono uppercase border"
+                          style={{ borderColor: theme.border, backgroundColor: theme.surfaceMuted }}
+                        >
                           {l.status}
                         </span>
                       </td>
@@ -323,11 +339,11 @@ export function PropertyDetailView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b font-mono uppercase text-[10px]" style={{ borderColor: theme.border, color: theme.muted }}>
-                  <th className="py-2 pr-2">Day</th>
-                  <th className="py-2 px-2">Type</th>
-                  <th className="py-2 px-2">Category</th>
+                  <th className="py-2 pr-2">{isId ? "Hari" : "Day"}</th>
+                  <th className="py-2 px-2">{isId ? "Pekerjaan" : "Type"}</th>
+                  <th className="py-2 px-2">{isId ? "Kategori" : "Category"}</th>
                   <th className="py-2 px-2">Vendor</th>
-                  <th className="py-2 px-2 text-right">Cost</th>
+                  <th className="py-2 px-2 text-right">{isId ? "Biaya" : "Cost"}</th>
                   <th className="py-2 pl-2 text-center">Status</th>
                 </tr>
               </thead>

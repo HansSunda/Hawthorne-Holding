@@ -250,19 +250,19 @@ export function BrandLogo({ slug, size = 24, className = "" }: BrandLogoProps) {
         </svg>
       );
 
-    // 10. Hawthorne Properties Group — Warm Stone & Bronze Architectural Monolith
+    // 10. Hawthorne Properties Group — Deep Forest Green, Warm Stone & Muted Bronze Architectural Monolith
     case "hawthorne-properties":
       return (
         <svg width={s} height={s} viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
-          <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="#24211D" stroke="#9A7B4F" strokeWidth="1.2" />
-          {/* Center Tower */}
-          <path d="M12 7.5H20V24.5H12V7.5Z" fill="#E8DFD0" />
-          {/* Side Architectural Wings */}
-          <path d="M7.5 13.5H12V24.5H7.5V13.5Z" fill="#9A7B4F" />
-          <path d="M20 11.5H24.5V24.5H20V11.5Z" fill="#B89B72" />
-          {/* Windows / Crown */}
-          <path d="M14.2 10.5H17.8M14.2 14H17.8M14.2 17.5H17.8" stroke="#24211D" strokeWidth="1.4" strokeLinecap="square" />
-          <path d="M6.5 24.5H25.5" stroke="#9A7B4F" strokeWidth="1.5" strokeLinecap="round" />
+          <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="#263B35" stroke="#B08D57" strokeWidth="1.2" />
+          {/* Center Tower (Warm Stone) */}
+          <path d="M12 7.5H20V24.5H12V7.5Z" fill="#D5CBB9" />
+          {/* Side Architectural Wings (Muted Sage & Muted Bronze) */}
+          <path d="M7.5 13.5H12V24.5H7.5V13.5Z" fill="#A6A99B" />
+          <path d="M20 11.5H24.5V24.5H20V11.5Z" fill="#B08D57" />
+          {/* Windows & Architectural Plinth */}
+          <path d="M14.2 10.5H17.8M14.2 14H17.8M14.2 17.5H17.8" stroke="#263B35" strokeWidth="1.4" strokeLinecap="square" />
+          <path d="M6.5 24.5H25.5" stroke="#B08D57" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       );
 
