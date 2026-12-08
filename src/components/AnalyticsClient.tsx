@@ -90,6 +90,30 @@ const STAR_SCHEMA_EXPORTS = [
     name: "v_brand_product_profitability",
     label: "v_brand_product_profitability (SKU Profit & Margin)",
   },
+  {
+    name: "v_cairn_sender_scorecard",
+    label: "v_cairn_sender_scorecard (All 25 Senders & SLA)",
+  },
+  {
+    name: "v_cairn_shipper_cohort_retention",
+    label: "v_cairn_shipper_cohort_retention (Shipper Cohorts)",
+  },
+  {
+    name: "v_cairn_delivery_latency_stats",
+    label: "v_cairn_delivery_latency_stats (P50/P90/P95 Latency)",
+  },
+  {
+    name: "v_cairn_sla_volume_correlation",
+    label: "v_cairn_sla_volume_correlation (Daily Vol vs SLA)",
+  },
+  {
+    name: "v_cairn_3pl_vs_internal_econ",
+    label: "v_cairn_3pl_vs_internal_econ (IC vs 3PL Margin)",
+  },
+  {
+    name: "v_cairn_fleet_unit_economics",
+    label: "v_cairn_fleet_unit_economics (Monthly Fleet KPIs)",
+  },
 ];
 
 function fmtUsd(val: number): string {

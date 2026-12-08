@@ -136,6 +136,24 @@ const ALLOWED_EXPORT_QUERIES: Record<
     filteredBySlug:
       "SELECT * FROM v_brand_product_profitability WHERE slug = $1 ORDER BY contribution_profit DESC",
   },
+  v_cairn_sender_scorecard: {
+    base: "SELECT * FROM v_cairn_sender_scorecard ORDER BY total_shipments DESC",
+  },
+  v_cairn_shipper_cohort_retention: {
+    base: "SELECT * FROM v_cairn_shipper_cohort_retention ORDER BY cohort_week, week_offset",
+  },
+  v_cairn_delivery_latency_stats: {
+    base: "SELECT * FROM v_cairn_delivery_latency_stats ORDER BY dimension_type, shipment_count DESC",
+  },
+  v_cairn_sla_volume_correlation: {
+    base: "SELECT * FROM v_cairn_sla_volume_correlation ORDER BY sim_day",
+  },
+  v_cairn_3pl_vs_internal_econ: {
+    base: "SELECT * FROM v_cairn_3pl_vs_internal_econ ORDER BY shipment_count DESC",
+  },
+  v_cairn_fleet_unit_economics: {
+    base: "SELECT * FROM v_cairn_fleet_unit_economics ORDER BY month_idx",
+  },
 };
 
 function escapeCsvCell(val: unknown): string {

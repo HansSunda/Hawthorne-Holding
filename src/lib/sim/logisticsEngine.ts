@@ -99,9 +99,31 @@ export async function simulateLogisticsDay(
     Math.max(0.02, 0.03 + Math.max(0, utilization - 0.78) * 0.65 + slaPressure)
   );
 
+  const routeRes = await client.query<{ id: number }>(
+    `SELECT id FROM delivery_routes WHERE business_id = $1 AND is_active = true ORDER BY id`,
+    [cairnId]
+  );
+  const routeIds = routeRes.rows.map((r) => r.id);
+
+  const contractRes = await client.query<{ id: number }>(
+    `SELECT id FROM logistics_contracts WHERE business_id = $1 AND status = 'active' ORDER BY id`,
+    [cairnId]
+  );
+  const contractIds = contractRes.rows.map((r) => r.id);
+
+  function pickRouteId(distanceKm: number): number | null {
+    if (routeIds.length === 0) return null;
+    if (distanceKm <= 4.5) return routeIds[0];
+    if (distanceKm <= 6.0) return routeIds[(rand() < 0.55 ? 1 : 3) % routeIds.length];
+    if (distanceKm <= 7.8) return routeIds[(rand() < 0.5 ? 3 : 4) % routeIds.length];
+    return routeIds[2 % routeIds.length];
+  }
+
   interface PendingShipment {
     source_business_id: number | null;
     source_order_id: number | null;
+    route_id: number | null;
+    contract_id: number | null;
     dispatch_hour: number;
     is_intercompany: boolean;
     distance_km: number;
@@ -156,6 +178,8 @@ export async function simulateLogisticsDay(
     shipments.push({
       source_business_id: d.businessId,
       source_order_id: d.orderId,
+      route_id: pickRouteId(distanceKm),
+      contract_id: null,
       dispatch_hour: d.orderHour,
       is_intercompany: true,
       distance_km: distanceKm,
@@ -190,9 +214,13 @@ export async function simulateLogisticsDay(
     totalFuelCost = round4(totalFuelCost + fuelCost);
     totalDriverCost = round4(totalDriverCost + driverCost);
 
+    const chosenContractId =
+      contractIds.length > 0 ? contractIds[(i + simDay) % contractIds.length] : null;
     shipments.push({
       source_business_id: null,
       source_order_id: null,
+      route_id: pickRouteId(distanceKm),
+      contract_id: chosenContractId,
       dispatch_hour: Math.floor(8 + rand() * 12),
       is_intercompany: false,
       distance_km: distanceKm,
@@ -211,12 +239,12 @@ export async function simulateLogisticsDay(
       INSERT INTO shipments (
         courier_business_id, source_business_id, source_order_id, sim_day,
         dispatch_hour, is_intercompany, distance_km, shipping_fee, driver_cost,
-        fuel_cost, sla_target_min, actual_min, is_late, status
+        fuel_cost, sla_target_min, actual_min, is_late, status, route_id, contract_id
       )
       SELECT * FROM UNNEST(
         $1::int[], $2::int[], $3::bigint[], $4::int[], $5::int[], $6::boolean[],
         $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[], $11::int[],
-        $12::int[], $13::boolean[], $14::text[]
+        $12::int[], $13::boolean[], $14::text[], $15::int[], $16::int[]
       )
       `,
       [
@@ -234,6 +262,8 @@ export async function simulateLogisticsDay(
         shipments.map((s) => s.actual_min),
         shipments.map((s) => s.is_late),
         shipments.map(() => "delivered"),
+        shipments.map((s) => s.route_id),
+        shipments.map((s) => s.contract_id),
       ]
     );
   }
