@@ -3,6 +3,8 @@ import { getSql } from "@/lib/db";
 import { advanceHoldingSimulation } from "@/lib/sim/runner";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+export const preferredRegion = "sin1";
 
 export async function GET() {
   try {

@@ -183,6 +183,8 @@ export async function simulateRealEstateDay(
     [propBizId, simDay]
   );
 
+  const renewIds: number[] = [];
+  const expireIds: number[] = [];
   for (const el of endingLeases.rows) {
     const renewBias =
       Number(el.payment_reliability) -
@@ -190,22 +192,29 @@ export async function simulateRealEstateDay(
       (incentivePct / 100) * 0.35 +
       (occupancyStrategy === "maximize_occupancy" ? 0.12 : 0);
     if (el.is_intercompany || rand() < Math.min(0.95, Math.max(0.35, renewBias))) {
-      await client.query(
-        `
-        UPDATE property_leases
-        SET
-          end_day = end_day + GREATEST(180, duration_months * 30),
-          renewal_count = renewal_count + 1,
-          status = 'active'
-        WHERE id = $1
-        `,
-        [Number(el.id)]
-      );
+      renewIds.push(Number(el.id));
     } else {
-      await client.query(`UPDATE property_leases SET status = 'expired' WHERE id = $1`, [
-        Number(el.id),
-      ]);
+      expireIds.push(Number(el.id));
     }
+  }
+  if (renewIds.length > 0) {
+    await client.query(
+      `
+      UPDATE property_leases
+      SET
+        end_day = end_day + GREATEST(180, duration_months * 30),
+        renewal_count = renewal_count + 1,
+        status = 'active'
+      WHERE id = ANY($1::bigint[])
+      `,
+      [renewIds]
+    );
+  }
+  if (expireIds.length > 0) {
+    await client.query(
+      `UPDATE property_leases SET status = 'expired' WHERE id = ANY($1::bigint[])`,
+      [expireIds]
+    );
   }
 
   await client.query(
@@ -313,6 +322,26 @@ export async function simulateRealEstateDay(
 
   // Track which property already gets parking allocation today (first lease on property)
   const parkingAllocated = new Set<number>();
+  const propById = new Map(propRowsRes.rows.map((p) => [p.id, p]));
+
+  const leaseArrearsUpdates: Array<{
+    id: number;
+    arrears: number;
+    daysOverdue: number;
+  }> = [];
+  const pendingRentalTxs: Array<{
+    property_id: number;
+    lease_id: number;
+    tenant_id: number;
+    rent_billed: number;
+    service_charge_billed: number;
+    parking_income: number;
+    management_fee: number;
+    amount_collected: number;
+    arrears_delta: number;
+    is_intercompany: boolean;
+    payment_status: "paid" | "partial" | "overdue";
+  }> = [];
 
   let externalRentalRev = 0;
   let icRentRevenue = 0;
@@ -323,7 +352,7 @@ export async function simulateRealEstateDay(
 
   for (const l of leasesRes.rows) {
     const lid = Number(l.id);
-    const prop = propRowsRes.rows.find((p) => p.id === l.property_id);
+    const prop = propById.get(l.property_id);
     if (!prop) continue;
 
     if (l.is_intercompany) {
@@ -347,17 +376,19 @@ export async function simulateRealEstateDay(
       propRentRev.set(l.property_id, round4((propRentRev.get(l.property_id) ?? 0) + baseDailyRent));
       propSvcParkRev.set(l.property_id, round4((propSvcParkRev.get(l.property_id) ?? 0) + dailySvc));
 
-      await client.query(
-        `
-        INSERT INTO property_rental_transactions (
-          business_id, property_id, lease_id, tenant_id, sim_day, sim_date,
-          rent_billed, service_charge_billed, parking_income, management_fee,
-          amount_collected, arrears_delta, is_intercompany, payment_status
-        )
-        VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8,0,0,$9,0,true,'paid')
-        `,
-        [propBizId, l.property_id, lid, l.tenant_id, simDay, simDate, baseDailyRent, dailySvc, totalIc]
-      );
+      pendingRentalTxs.push({
+        property_id: l.property_id,
+        lease_id: lid,
+        tenant_id: l.tenant_id,
+        rent_billed: baseDailyRent,
+        service_charge_billed: dailySvc,
+        parking_income: 0,
+        management_fee: 0,
+        amount_collected: totalIc,
+        arrears_delta: 0,
+        is_intercompany: true,
+        payment_status: "paid",
+      });
       billingEventsCount++;
       continue;
     }
@@ -393,10 +424,11 @@ export async function simulateRealEstateDay(
     const nextArrears = round2(curArrears + arrearsDelta - settledPrior);
     const nextOverdue = nextArrears > 0 ? l.days_overdue + (arrearsDelta > 0 ? 1 : 0) : 0;
 
-    await client.query(
-      `UPDATE property_leases SET arrears_balance = $1, days_overdue = $2 WHERE id = $3`,
-      [nextArrears, nextOverdue, lid]
-    );
+    leaseArrearsUpdates.push({
+      id: lid,
+      arrears: nextArrears,
+      daysOverdue: nextOverdue,
+    });
     propArrearsMap.set(
       l.property_id,
       round2((propArrearsMap.get(l.property_id) ?? 0) + nextArrears)
@@ -416,6 +448,39 @@ export async function simulateRealEstateDay(
       round4((propSvcParkRev.get(l.property_id) ?? 0) + dailySvc + dailyPark)
     );
 
+    pendingRentalTxs.push({
+      property_id: l.property_id,
+      lease_id: lid,
+      tenant_id: l.tenant_id,
+      rent_billed: dailyRent,
+      service_charge_billed: dailySvc,
+      parking_income: dailyPark,
+      management_fee: dailyMgmtFee,
+      amount_collected: round2(collected + settledPrior),
+      arrears_delta: round2(arrearsDelta - settledPrior),
+      is_intercompany: false,
+      payment_status: payStatus,
+    });
+    billingEventsCount++;
+  }
+
+  if (leaseArrearsUpdates.length > 0) {
+    await client.query(
+      `
+      UPDATE property_leases AS l
+      SET arrears_balance = v.arrears, days_overdue = v.days_overdue
+      FROM UNNEST($1::bigint[], $2::numeric[], $3::int[]) AS v(id, arrears, days_overdue)
+      WHERE l.id = v.id
+      `,
+      [
+        leaseArrearsUpdates.map((u) => u.id),
+        leaseArrearsUpdates.map((u) => u.arrears),
+        leaseArrearsUpdates.map((u) => u.daysOverdue),
+      ]
+    );
+  }
+
+  if (pendingRentalTxs.length > 0) {
     await client.query(
       `
       INSERT INTO property_rental_transactions (
@@ -423,25 +488,29 @@ export async function simulateRealEstateDay(
         rent_billed, service_charge_billed, parking_income, management_fee,
         amount_collected, arrears_delta, is_intercompany, payment_status
       )
-      VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8,$9,$10,$11,$12,false,$13)
+      SELECT * FROM UNNEST(
+        $1::int[], $2::int[], $3::bigint[], $4::int[], $5::int[], $6::date[],
+        $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
+        $11::numeric[], $12::numeric[], $13::boolean[], $14::text[]
+      )
       `,
       [
-        propBizId,
-        l.property_id,
-        lid,
-        l.tenant_id,
-        simDay,
-        simDate,
-        dailyRent,
-        dailySvc,
-        dailyPark,
-        dailyMgmtFee,
-        round2(collected + settledPrior),
-        round2(arrearsDelta - settledPrior),
-        payStatus,
+        pendingRentalTxs.map(() => propBizId),
+        pendingRentalTxs.map((t) => t.property_id),
+        pendingRentalTxs.map((t) => t.lease_id),
+        pendingRentalTxs.map((t) => t.tenant_id),
+        pendingRentalTxs.map(() => simDay),
+        pendingRentalTxs.map(() => simDate),
+        pendingRentalTxs.map((t) => t.rent_billed),
+        pendingRentalTxs.map((t) => t.service_charge_billed),
+        pendingRentalTxs.map((t) => t.parking_income),
+        pendingRentalTxs.map((t) => t.management_fee),
+        pendingRentalTxs.map((t) => t.amount_collected),
+        pendingRentalTxs.map((t) => t.arrears_delta),
+        pendingRentalTxs.map((t) => t.is_intercompany),
+        pendingRentalTxs.map((t) => t.payment_status),
       ]
     );
-    billingEventsCount++;
   }
 
   if (
@@ -495,6 +564,29 @@ export async function simulateRealEstateDay(
   let dayCostOfSales = 0;
   let salesEventsCount = 0;
 
+  const pendingSales: Array<{
+    property_id: number | null;
+    project_id: number;
+    sale_code: string;
+    buyer_name: string;
+    unit_label: string;
+    sale_price: number;
+    cost_of_sales: number;
+    development_profit: number;
+    division: "commercial" | "residential" | "development";
+  }> = [];
+  const projectUpdates: Array<{
+    id: number;
+    actualConst: number;
+    cipBal: number;
+    progress: number;
+    unitsSold: number;
+    realizedRev: number;
+    realizedCogs: number;
+    status: string;
+    delayDays: number;
+  }> = [];
+
   for (const dp of projectsRes.rows) {
     const budget = Number(dp.construction_budget);
     let actualConst = Number(dp.actual_construction_cost);
@@ -547,53 +639,110 @@ export async function simulateRealEstateDay(
       dayCostOfSales = round4(dayCostOfSales + perUnitCost);
       salesEventsCount++;
 
-      await client.query(
-        `
-        INSERT INTO property_sales (
-          business_id, property_id, project_id, sale_code,
-          sim_day, sim_date, buyer_name, unit_label, units_count,
-          sale_price, cost_of_sales, development_profit, division
-        )
-        VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8,1,$9,$10,$11,$12)
-        ON CONFLICT (sale_code) DO NOTHING
-        `,
-        [
-          propBizId,
-          dp.property_id,
-          dp.id,
-          `SALE-${dp.project_code}-D${simDay}`,
-          simDay,
-          simDate,
-          `Market Buyer D${simDay}`,
-          `UNIT-${String(unitsSold).padStart(2, "0")}`,
-          perUnitSale,
-          perUnitCost,
-          devProfit,
-          dp.division === "commercial" ? "commercial" : dp.division === "residential" ? "residential" : "development",
-        ]
-      );
+      pendingSales.push({
+        property_id: dp.property_id,
+        project_id: dp.id,
+        sale_code: `SALE-${dp.project_code}-D${simDay}`,
+        buyer_name: `Market Buyer D${simDay}`,
+        unit_label: `UNIT-${String(unitsSold).padStart(2, "0")}`,
+        sale_price: perUnitSale,
+        cost_of_sales: perUnitCost,
+        development_profit: devProfit,
+        division:
+          dp.division === "commercial"
+            ? "commercial"
+            : dp.division === "residential"
+            ? "residential"
+            : "development",
+      });
 
       if (unitsSold >= dp.total_units) {
         status = "sold";
       }
     }
 
+    projectUpdates.push({
+      id: dp.id,
+      actualConst,
+      cipBal,
+      progress,
+      unitsSold,
+      realizedRev,
+      realizedCogs,
+      status,
+      delayDays,
+    });
+  }
+
+  if (pendingSales.length > 0) {
     await client.query(
       `
-      UPDATE development_projects
-      SET
-        actual_construction_cost = $1,
-        cip_inventory_balance = $2,
-        construction_progress_pct = $3,
-        units_sold = $4,
-        realized_sales_revenue = $5,
-        realized_cogs = $6,
-        status = $7,
-        delay_days = $8,
-        actual_completion_day = CASE WHEN $7::text IN ('completed','launched','sold') AND actual_completion_day IS NULL THEN $9 ELSE actual_completion_day END
-      WHERE id = $10
+      INSERT INTO property_sales (
+        business_id, property_id, project_id, sale_code,
+        sim_day, sim_date, buyer_name, unit_label, units_count,
+        sale_price, cost_of_sales, development_profit, division
+      )
+      SELECT * FROM UNNEST(
+        $1::int[], $2::int[], $3::int[], $4::text[],
+        $5::int[], $6::date[], $7::text[], $8::text[], $9::int[],
+        $10::numeric[], $11::numeric[], $12::numeric[], $13::text[]
+      )
+      ON CONFLICT (sale_code) DO NOTHING
       `,
-      [actualConst, cipBal, progress, unitsSold, realizedRev, realizedCogs, status, delayDays, simDay, dp.id]
+      [
+        pendingSales.map(() => propBizId),
+        pendingSales.map((s) => s.property_id),
+        pendingSales.map((s) => s.project_id),
+        pendingSales.map((s) => s.sale_code),
+        pendingSales.map(() => simDay),
+        pendingSales.map(() => simDate),
+        pendingSales.map((s) => s.buyer_name),
+        pendingSales.map((s) => s.unit_label),
+        pendingSales.map(() => 1),
+        pendingSales.map((s) => s.sale_price),
+        pendingSales.map((s) => s.cost_of_sales),
+        pendingSales.map((s) => s.development_profit),
+        pendingSales.map((s) => s.division),
+      ]
+    );
+  }
+
+  if (projectUpdates.length > 0) {
+    await client.query(
+      `
+      UPDATE development_projects AS dp
+      SET
+        actual_construction_cost = v.actual_const,
+        cip_inventory_balance = v.cip_bal,
+        construction_progress_pct = v.progress,
+        units_sold = v.units_sold,
+        realized_sales_revenue = v.realized_rev,
+        realized_cogs = v.realized_cogs,
+        status = v.status,
+        delay_days = v.delay_days,
+        actual_completion_day = CASE
+          WHEN v.status IN ('completed','launched','sold') AND dp.actual_completion_day IS NULL
+          THEN $10
+          ELSE dp.actual_completion_day
+        END
+      FROM UNNEST(
+        $1::int[], $2::numeric[], $3::numeric[], $4::numeric[],
+        $5::int[], $6::numeric[], $7::numeric[], $8::text[], $9::int[]
+      ) AS v(id, actual_const, cip_bal, progress, units_sold, realized_rev, realized_cogs, status, delay_days)
+      WHERE dp.id = v.id
+      `,
+      [
+        projectUpdates.map((u) => u.id),
+        projectUpdates.map((u) => u.actualConst),
+        projectUpdates.map((u) => u.cipBal),
+        projectUpdates.map((u) => u.progress),
+        projectUpdates.map((u) => u.unitsSold),
+        projectUpdates.map((u) => u.realizedRev),
+        projectUpdates.map((u) => u.realizedCogs),
+        projectUpdates.map((u) => u.status),
+        projectUpdates.map((u) => u.delayDays),
+        simDay,
+      ]
     );
   }
 
@@ -614,6 +763,37 @@ export async function simulateRealEstateDay(
     ["Stormwater & Parking Deck Utilities", "utilities", "Metro Civic Utilities", 315],
   ] as const;
 
+  const pendingMaintLogs: Array<{
+    property_id: number;
+    maintenance_type: string;
+    category: string;
+    vendor_name: string;
+    cost: number;
+    notes: string;
+  }> = [];
+  const propUpdates: Array<{
+    id: number;
+    nextAccum: number;
+    nextBook: number;
+    nextMarket: number;
+  }> = [];
+  const pendingDailyMetrics: Array<{
+    property_id: number;
+    total_units: number;
+    occupied_units: number;
+    vacant_units: number;
+    occPct: number;
+    rRev: number;
+    spRev: number;
+    dailyOpex: number;
+    propMaint: number;
+    noi: number;
+    dailyDepr: number;
+    nextBook: number;
+    nextMarket: number;
+    arrears: number;
+  }> = [];
+
   for (let pi = 0; pi < propRowsRes.rows.length; pi++) {
     const p = propRowsRes.rows[pi];
     const dailyOpex = round2(
@@ -629,26 +809,14 @@ export async function simulateRealEstateDay(
       propMaintMap.set(p.id, propMaint);
       totalMaintCost = round4(totalMaintCost + propMaint);
 
-      await client.query(
-        `
-        INSERT INTO property_maintenance_logs (
-          business_id, property_id, sim_day, sim_date,
-          maintenance_type, category, vendor_name, cost, status, notes
-        )
-        VALUES ($1,$2,$3,$4::date,$5,$6,$7,$8,'completed',$9)
-        `,
-        [
-          propBizId,
-          p.id,
-          simDay,
-          simDate,
-          mt[0],
-          mt[1],
-          mt[2],
-          propMaint,
-          `Scheduled asset maintenance — ${p.property_code}`,
-        ]
-      );
+      pendingMaintLogs.push({
+        property_id: p.id,
+        maintenance_type: mt[0],
+        category: mt[1],
+        vendor_name: mt[2],
+        cost: propMaint,
+        notes: `Scheduled asset maintenance — ${p.property_code}`,
+      });
     }
 
     const dailyDepr =
@@ -663,20 +831,84 @@ export async function simulateRealEstateDay(
     totalDepr = round4(totalDepr + dailyDepr);
     totalMarketEst = round2(totalMarketEst + nextMarket);
 
-    await client.query(
-      `
-      UPDATE properties
-      SET accumulated_depreciation = $1, current_book_value = $2, estimated_market_value = $3
-      WHERE id = $4
-      `,
-      [nextAccum, nextBook, nextMarket, p.id]
-    );
+    propUpdates.push({
+      id: p.id,
+      nextAccum,
+      nextBook,
+      nextMarket,
+    });
 
     const rRev = propRentRev.get(p.id) ?? 0;
     const spRev = propSvcParkRev.get(p.id) ?? 0;
     const noi = round4(rRev + spRev - dailyOpex - propMaint);
     const occPct = p.total_units > 0 ? round2((100 * p.occupied_units) / p.total_units) : 0;
 
+    pendingDailyMetrics.push({
+      property_id: p.id,
+      total_units: p.total_units,
+      occupied_units: p.occupied_units,
+      vacant_units: Math.max(0, p.total_units - p.occupied_units),
+      occPct,
+      rRev,
+      spRev,
+      dailyOpex,
+      propMaint,
+      noi,
+      dailyDepr,
+      nextBook,
+      nextMarket,
+      arrears: propArrearsMap.get(p.id) ?? 0,
+    });
+  }
+
+  if (pendingMaintLogs.length > 0) {
+    await client.query(
+      `
+      INSERT INTO property_maintenance_logs (
+        business_id, property_id, sim_day, sim_date,
+        maintenance_type, category, vendor_name, cost, status, notes
+      )
+      SELECT * FROM UNNEST(
+        $1::int[], $2::int[], $3::int[], $4::date[],
+        $5::text[], $6::text[], $7::text[], $8::numeric[], $9::text[], $10::text[]
+      )
+      `,
+      [
+        pendingMaintLogs.map(() => propBizId),
+        pendingMaintLogs.map((m) => m.property_id),
+        pendingMaintLogs.map(() => simDay),
+        pendingMaintLogs.map(() => simDate),
+        pendingMaintLogs.map((m) => m.maintenance_type),
+        pendingMaintLogs.map((m) => m.category),
+        pendingMaintLogs.map((m) => m.vendor_name),
+        pendingMaintLogs.map((m) => m.cost),
+        pendingMaintLogs.map(() => "completed"),
+        pendingMaintLogs.map((m) => m.notes),
+      ]
+    );
+  }
+
+  if (propUpdates.length > 0) {
+    await client.query(
+      `
+      UPDATE properties AS p
+      SET
+        accumulated_depreciation = v.accum,
+        current_book_value = v.book,
+        estimated_market_value = v.mkt
+      FROM UNNEST($1::int[], $2::numeric[], $3::numeric[], $4::numeric[]) AS v(id, accum, book, mkt)
+      WHERE p.id = v.id
+      `,
+      [
+        propUpdates.map((u) => u.id),
+        propUpdates.map((u) => u.nextAccum),
+        propUpdates.map((u) => u.nextBook),
+        propUpdates.map((u) => u.nextMarket),
+      ]
+    );
+  }
+
+  if (pendingDailyMetrics.length > 0) {
     await client.query(
       `
       INSERT INTO property_daily_metrics (
@@ -686,27 +918,34 @@ export async function simulateRealEstateDay(
         operating_expenses, maintenance_cost, noi, depreciation_expense,
         book_value, estimated_market_value, arrears_outstanding
       )
-      VALUES ($1,$2,$3,$4::date,$5,$6,$7,$8,$9,$10,0,$11,$12,$13,$14,$15,$16,$17)
+      SELECT * FROM UNNEST(
+        $1::int[], $2::int[], $3::int[], $4::date[], $5::int[],
+        $6::int[], $7::int[], $8::numeric[],
+        $9::numeric[], $10::numeric[], $11::numeric[],
+        $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[],
+        $16::numeric[], $17::numeric[], $18::numeric[]
+      )
       ON CONFLICT (property_id, sim_day) DO NOTHING
       `,
       [
-        propBizId,
-        p.id,
-        simDay,
-        simDate,
-        p.total_units,
-        p.occupied_units,
-        Math.max(0, p.total_units - p.occupied_units),
-        occPct,
-        rRev,
-        spRev,
-        dailyOpex,
-        propMaint,
-        noi,
-        dailyDepr,
-        nextBook,
-        nextMarket,
-        propArrearsMap.get(p.id) ?? 0,
+        pendingDailyMetrics.map(() => propBizId),
+        pendingDailyMetrics.map((m) => m.property_id),
+        pendingDailyMetrics.map(() => simDay),
+        pendingDailyMetrics.map(() => simDate),
+        pendingDailyMetrics.map((m) => m.total_units),
+        pendingDailyMetrics.map((m) => m.occupied_units),
+        pendingDailyMetrics.map((m) => m.vacant_units),
+        pendingDailyMetrics.map((m) => m.occPct),
+        pendingDailyMetrics.map((m) => m.rRev),
+        pendingDailyMetrics.map((m) => m.spRev),
+        pendingDailyMetrics.map(() => 0),
+        pendingDailyMetrics.map((m) => m.dailyOpex),
+        pendingDailyMetrics.map((m) => m.propMaint),
+        pendingDailyMetrics.map((m) => m.noi),
+        pendingDailyMetrics.map((m) => m.dailyDepr),
+        pendingDailyMetrics.map((m) => m.nextBook),
+        pendingDailyMetrics.map((m) => m.nextMarket),
+        pendingDailyMetrics.map((m) => m.arrears),
       ]
     );
   }
@@ -744,6 +983,7 @@ export async function simulateRealEstateDay(
       [propBizId]
     );
 
+    const finUpdates: Array<{ id: number; bal: number }> = [];
     for (const f of finRes.rows) {
       if (f.is_intercompany_bank && f.bl_status && f.bl_status !== "active") {
         continue;
@@ -765,15 +1005,20 @@ export async function simulateRealEstateDay(
         extPrincipalRepaid = round4(extPrincipalRepaid + repay);
       }
 
+      finUpdates.push({ id: f.pf_id, bal: nextBal });
+    }
+
+    if (finUpdates.length > 0) {
       await client.query(
         `
-        UPDATE property_financing
+        UPDATE property_financing AS pf
         SET
-          outstanding_balance = $1::numeric,
-          status = CASE WHEN $1::numeric <= 0 THEN 'repaid' ELSE status END
-        WHERE id = $2
+          outstanding_balance = v.bal,
+          status = CASE WHEN v.bal <= 0 THEN 'repaid' ELSE pf.status END
+        FROM UNNEST($1::int[], $2::numeric[]) AS v(id, bal)
+        WHERE pf.id = v.id
         `,
-        [nextBal, f.pf_id]
+        [finUpdates.map((u) => u.id), finUpdates.map((u) => u.bal)]
       );
     }
   }

@@ -164,7 +164,7 @@ export function BrandOpsView({
   }, [clock?.speed_multiplier]);
 
   useEffect(() => {
-    if (!isAutoRunning) return;
+    if (!isAutoRunning || advancing) return;
     const id = setInterval(async () => {
       try {
         const res = await fetch("/api/ops/tick", { cache: "no-store" });
@@ -184,7 +184,7 @@ export function BrandOpsView({
       }
     }, 15000);
     return () => clearInterval(id);
-  }, [isAutoRunning, brand.brand_name, router]);
+  }, [isAutoRunning, advancing, brand.brand_name, router]);
 
   const canManage = user?.role === "manager" || user?.role === "admin";
   const isAdmin = user?.role === "admin";
@@ -301,7 +301,7 @@ export function BrandOpsView({
   async function resetDataset() {
     if (
       !window.confirm(
-        "Reset seluruh dataset Hawthorne Holding (ke-9 perusahaan) kembali ke Day 0 (2026-01-01) dengan seed ini? Seluruh transaksi, P&L, dan log simulasi akan di-reset."
+        "Reset seluruh dataset Hawthorne Holding (ke-10 perusahaan) kembali ke Day 0 (2026-01-01) dengan seed ini? Seluruh transaksi, P&L, dan log simulasi akan di-reset."
       )
     ) {
       return;
@@ -339,7 +339,7 @@ export function BrandOpsView({
       1,
       Math.min(365, Math.floor(Number(requestedDays) || 1))
     );
-    const CHUNK_SIZE = 7;
+    const CHUNK_SIZE = 3;
 
     setBusy(true);
     setAdvancing(true);
@@ -351,28 +351,44 @@ export function BrandOpsView({
     let completed = 0;
     let lastToDay = 0;
 
+    type AdvanceResp = { error?: string; result?: { toDay: number } };
+    const runChunk = async (chunk: number) => {
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "advance",
+          days: chunk,
+          targetSlugs: isAutoRunning ? undefined : [brand.slug],
+          respectAutoToggles: isAutoRunning,
+        }),
+      });
+      const raw = await res.text();
+      let data: AdvanceResp | null = null;
+      try {
+        data = raw ? (JSON.parse(raw) as AdvanceResp) : null;
+      } catch {
+        data = null;
+      }
+      return { res, raw, data };
+    };
+
     try {
       while (remaining > 0) {
         const chunk = Math.min(CHUNK_SIZE, remaining);
         if (totalDays > CHUNK_SIZE) {
           setAdvanceProgress(`${completed}/${totalDays}D`);
         }
-        const res = await fetch("/api/ops/sim", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "advance",
-            days: chunk,
-            targetSlugs: isAutoRunning ? undefined : [brand.slug],
-            respectAutoToggles: isAutoRunning,
-          }),
-        });
-        const data = (await res.json()) as {
-          error?: string;
-          result?: { toDay: number };
-        };
-        if (!res.ok || !data.result) {
-          setErr(data.error ?? "Failed to advance simulation.");
+        let { res, raw, data } = await runChunk(chunk);
+        if (res.status === 409) {
+          await new Promise((r) => setTimeout(r, 1500));
+          ({ res, raw, data } = await runChunk(chunk));
+        }
+        if (!res.ok || !data?.result) {
+          setErr(
+            data?.error ??
+              `HTTP ${res.status}: ${raw.replace(/<[^>]+>/g, " ").trim().slice(0, 120) || "Failed to advance simulation."}`
+          );
           if (completed > 0) {
             router.refresh();
           }
@@ -1615,7 +1631,7 @@ export function BrandOpsView({
                 Assign workspace roles (<strong className="font-mono">customer</strong>,{" "}
                 <strong className="font-mono">analyst</strong>,{" "}
                 <strong className="font-mono">manager</strong>,{" "}
-                <strong className="font-mono">admin</strong>) across Hawthorne Holding &amp; all 9 subsidiaries.
+                <strong className="font-mono">admin</strong>) across Hawthorne Holding &amp; all 10 subsidiaries.
               </div>
               <table className="w-full text-left border-collapse text-xs">
                 <thead>

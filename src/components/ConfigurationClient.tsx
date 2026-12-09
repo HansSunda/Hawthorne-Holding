@@ -437,8 +437,8 @@ export function ConfigurationClient({
           <section className="bg-[#11151D] border border-[#262D3B] overflow-x-auto">
             <div className="px-5 py-3.5 border-b border-[#262D3B] bg-[#0B0D11]/60 font-serif text-lg text-[#F2ECE1]">
               {isId
-                ? "Audit Rekonsiliasi Akuntansi Per Anak Perusahaan (9 Entitas)"
-                : "Per-Subsidiary Accounting Reconciliation Audit (9 Entities)"}
+                ? `Audit Rekonsiliasi Akuntansi Per Anak Perusahaan (${di.perBrandAudit.length} Entitas)`
+                : `Per-Subsidiary Accounting Reconciliation Audit (${di.perBrandAudit.length} Entities)`}
             </div>
             <table className="w-full text-left border-collapse text-xs">
               <thead>

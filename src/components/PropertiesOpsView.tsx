@@ -79,7 +79,7 @@ export function PropertiesOpsView({
   }, [clock?.speed_multiplier]);
 
   useEffect(() => {
-    if (!isAutoRunning) return;
+    if (!isAutoRunning || advancing) return;
     const id = setInterval(async () => {
       try {
         const res = await fetch("/api/ops/tick", { cache: "no-store" });
@@ -102,7 +102,7 @@ export function PropertiesOpsView({
       }
     }, 15000);
     return () => clearInterval(id);
-  }, [isAutoRunning, brand.brand_name, isId, router]);
+  }, [isAutoRunning, advancing, brand.brand_name, isId, router]);
 
   const {
     properties,
@@ -291,7 +291,7 @@ export function PropertiesOpsView({
   async function handleAdvance(requestedDays: number) {
     if (!canManage) return;
     const totalDays = Math.max(1, Math.min(365, Math.floor(Number(requestedDays) || 1)));
-    const CHUNK_SIZE = 7;
+    const CHUNK_SIZE = 3;
 
     setBusy(true);
     setAdvancing(true);
@@ -302,27 +302,45 @@ export function PropertiesOpsView({
     let completed = 0;
     let lastToDay = 0;
 
+    type AdvanceResp = { error?: string; result?: { toDay: number; maxAbsDrift?: number } };
+    const runChunk = async (chunk: number) => {
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "advance",
+          days: chunk,
+          respectAutoToggles: isAutoRunning,
+        }),
+      });
+      const raw = await res.text();
+      let data: AdvanceResp | null = null;
+      try {
+        data = raw ? (JSON.parse(raw) as AdvanceResp) : null;
+      } catch {
+        data = null;
+      }
+      return { res, raw, data };
+    };
+
     try {
       while (remaining > 0) {
         const chunk = Math.min(CHUNK_SIZE, remaining);
         if (totalDays > CHUNK_SIZE) {
           setAdvanceProgress(`${completed}/${totalDays}D`);
         }
-        const res = await fetch("/api/ops/sim", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "advance",
-            days: chunk,
-            respectAutoToggles: isAutoRunning,
-          }),
-        });
-        const data = (await res.json()) as {
-          error?: string;
-          result?: { toDay: number; maxAbsDrift?: number };
-        };
-        if (!res.ok || !data.result) {
-          setFeedback({ type: "err", text: data.error ?? "Simulation advance failed." });
+        let { res, raw, data } = await runChunk(chunk);
+        if (res.status === 409) {
+          await new Promise((r) => setTimeout(r, 1500));
+          ({ res, raw, data } = await runChunk(chunk));
+        }
+        if (!res.ok || !data?.result) {
+          setFeedback({
+            type: "err",
+            text:
+              data?.error ??
+              `HTTP ${res.status}: ${raw.replace(/<[^>]+>/g, " ").trim().slice(0, 120) || "Simulation advance failed."}`,
+          });
           if (completed > 0) {
             router.refresh();
           }

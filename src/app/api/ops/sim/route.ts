@@ -7,6 +7,7 @@ import { logSystemEvent } from "@/lib/systemLog";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+export const preferredRegion = "sin1";
 
 export async function GET() {
   try {
@@ -224,7 +225,7 @@ export async function POST(req: NextRequest) {
         statusCode: 200,
         durationMs: Date.now() - started,
         severity: "info",
-        details: { days, targetCount: activeSlugs?.length ?? 9 },
+        details: { days, targetCount: result.brandsSimulated },
       });
       return NextResponse.json({ ok: true, result });
     }
@@ -432,6 +433,13 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   } catch (error) {
+    const pgCode = (error as { code?: string })?.code;
+    if (pgCode === "55P03") {
+      return NextResponse.json(
+        { error: "Simulation clock is busy with an active tick. Please retry in a few seconds." },
+        { status: 409 }
+      );
+    }
     const message =
       error instanceof Error ? error.message : "Operation failed";
     return NextResponse.json({ error: message }, { status: 500 });

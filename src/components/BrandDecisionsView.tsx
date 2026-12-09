@@ -395,26 +395,58 @@ export function BrandDecisionsView({
     }
   }
 
-  async function handleAdvance(days: number) {
+  async function handleAdvance(requestedDays: number) {
     if (!canManage || advancing) return;
+    const totalDays = Math.max(1, Math.min(365, Math.floor(Number(requestedDays) || 1)));
+    const CHUNK_SIZE = 3;
     setAdvancing(true);
     setMsg(null);
     setErr(null);
-    try {
+
+    let remaining = totalDays;
+    let completed = 0;
+
+    type AdvanceResp = { error?: string; result?: { toDay: number } };
+    const runChunk = async (chunk: number) => {
       const res = await fetch("/api/ops/sim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "advance", days }),
+        body: JSON.stringify({ action: "advance", days: chunk }),
       });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setErr(data.error ?? "Failed to advance simulation.");
-        return;
+      const raw = await res.text();
+      let data: AdvanceResp | null = null;
+      try {
+        data = raw ? (JSON.parse(raw) as AdvanceResp) : null;
+      } catch {
+        data = null;
       }
-      setMsg(`Advanced +${days} simulation day${days > 1 ? "s" : ""}. Audit metrics updated below.`);
+      return { res, raw, data };
+    };
+
+    try {
+      while (remaining > 0) {
+        const chunk = Math.min(CHUNK_SIZE, remaining);
+        let { res, raw, data } = await runChunk(chunk);
+        if (res.status === 409) {
+          await new Promise((r) => setTimeout(r, 1500));
+          ({ res, raw, data } = await runChunk(chunk));
+        }
+        if (!res.ok || !data?.result) {
+          setErr(
+            data?.error ??
+              `HTTP ${res.status}: ${raw.replace(/<[^>]+>/g, " ").trim().slice(0, 120) || "Failed to advance simulation."}`
+          );
+          if (completed > 0) router.refresh();
+          return;
+        }
+        completed += chunk;
+        remaining -= chunk;
+      }
+      setMsg(`Advanced +${totalDays} simulation day${totalDays > 1 ? "s" : ""}. Audit metrics updated below.`);
       router.refresh();
     } catch {
       setErr("Network error while advancing days.");
+      if (completed > 0) router.refresh();
     } finally {
       setAdvancing(false);
     }

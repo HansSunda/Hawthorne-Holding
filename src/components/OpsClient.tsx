@@ -98,9 +98,10 @@ export function OpsClient({
   }, [clock?.speed_multiplier]);
 
   const runningCount = Object.values(autoMap).filter(Boolean).length;
+  const totalEntities = businesses.length;
 
   useEffect(() => {
-    if (runningCount === 0) return;
+    if (runningCount === 0 || advancing) return;
     const id = setInterval(async () => {
       try {
         const res = await fetch("/api/ops/tick", { cache: "no-store" });
@@ -120,7 +121,7 @@ export function OpsClient({
       }
     }, 15000);
     return () => clearInterval(id);
-  }, [runningCount, router]);
+  }, [runningCount, advancing, router]);
 
   const selectedBiz =
     businesses.find((b) => b.slug === selectedSlug) ?? businesses[0];
@@ -148,7 +149,7 @@ export function OpsClient({
   async function handleResetDataset() {
     if (
       !window.confirm(
-        "Reset seluruh dataset Hawthorne Holding (ke-9 perusahaan) kembali ke Day 0 (2026-01-01) dengan seed ini? Seluruh transaksi, P&L, dan log simulasi akan di-reset."
+        `Reset seluruh dataset Hawthorne Holding (ke-${totalEntities} perusahaan) kembali ke Day 0 (2026-01-01) dengan seed ini? Seluruh transaksi, P&L, dan log simulasi akan di-reset.`
       )
     ) {
       return;
@@ -219,7 +220,7 @@ export function OpsClient({
       }
       setAutoMap((prev) => ({ ...prev, [biz.slug]: nextEnabled }));
       setFeedback(
-        `${biz.brand_name} Auto-Run ${nextEnabled ? "ENABLED" : "PAUSED"} (${data.runningSlugs?.length ?? 0}/9 running).`
+        `${biz.brand_name} Auto-Run ${nextEnabled ? "ENABLED" : "PAUSED"} (${data.runningSlugs?.length ?? 0}/${totalEntities} running).`
       );
       router.refresh();
     } catch {
@@ -247,8 +248,8 @@ export function OpsClient({
       setAutoMap(Object.fromEntries(businesses.map((b) => [b.slug, nextEnabled])));
       setFeedback(
         nextEnabled
-          ? "All 9 subsidiaries Auto-Run ENABLED."
-          : "All 9 subsidiaries PAUSED."
+          ? `All ${totalEntities} subsidiaries Auto-Run ENABLED.`
+          : `All ${totalEntities} subsidiaries PAUSED.`
       );
       router.refresh();
     } catch {
@@ -284,7 +285,7 @@ export function OpsClient({
       1,
       Math.min(365, Math.floor(Number(requestedDays) || 1))
     );
-    const CHUNK_SIZE = 7;
+    const CHUNK_SIZE = 3;
 
     setAdvancing(true);
     setAdvanceProgress(totalDays > CHUNK_SIZE ? `0/${totalDays}D` : null);
@@ -302,36 +303,56 @@ export function OpsClient({
     let lastOnTimeRatePct = 100;
     let maxDrift = 0;
 
+    type AdvanceResponse = {
+      error?: string;
+      result?: {
+        fromDay: number;
+        toDay: number;
+        brandsSimulated: number;
+        totalOrders: number;
+        totalShipments: number;
+        consolidatedNetRevenue: number;
+        onTimeRatePct: number;
+        maxAbsDrift: number;
+      };
+    };
+
+    const runChunk = async (chunk: number): Promise<{ res: Response; raw: string; data: AdvanceResponse | null }> => {
+      const res = await fetch("/api/ops/sim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "advance",
+          days: chunk,
+          respectAutoToggles: true,
+        }),
+      });
+      const raw = await res.text();
+      let data: AdvanceResponse | null = null;
+      try {
+        data = raw ? (JSON.parse(raw) as AdvanceResponse) : null;
+      } catch {
+        data = null;
+      }
+      return { res, raw, data };
+    };
+
     try {
       while (remaining > 0) {
         const chunk = Math.min(CHUNK_SIZE, remaining);
         if (totalDays > CHUNK_SIZE) {
           setAdvanceProgress(`${completed}/${totalDays}D`);
         }
-        const res = await fetch("/api/ops/sim", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "advance",
-            days: chunk,
-            respectAutoToggles: true,
-          }),
-        });
-        const data = (await res.json()) as {
-          error?: string;
-          result?: {
-            fromDay: number;
-            toDay: number;
-            brandsSimulated: number;
-            totalOrders: number;
-            totalShipments: number;
-            consolidatedNetRevenue: number;
-            onTimeRatePct: number;
-            maxAbsDrift: number;
-          };
-        };
-        if (!res.ok || !data.result) {
-          setError(data.error ?? "Simulation run failed.");
+        let { res, raw, data } = await runChunk(chunk);
+        if (res.status === 409) {
+          await new Promise((r) => setTimeout(r, 1500));
+          ({ res, raw, data } = await runChunk(chunk));
+        }
+        if (!res.ok || !data?.result) {
+          setError(
+            data?.error ??
+              `HTTP ${res.status}: ${raw.replace(/<[^>]+>/g, " ").trim().slice(0, 120) || "Simulation request timed out."}`
+          );
           if (completed > 0) {
             router.refresh();
           }
@@ -436,7 +457,7 @@ export function OpsClient({
           >
             {runningCount > 0 ? (
               <>
-                <Pause className="w-3.5 h-3.5" /> {t.ops.pauseAll} ({runningCount}/9)
+                <Pause className="w-3.5 h-3.5" /> {t.ops.pauseAll} ({runningCount}/{totalEntities})
               </>
             ) : (
               <>
@@ -494,7 +515,7 @@ export function OpsClient({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="font-serif text-xl text-[#F2ECE1]">
-              {t.ops.autoRunMaster} ({runningCount}/9 {t.ops.activeEntities})
+              {t.ops.autoRunMaster} ({runningCount}/{totalEntities} {t.ops.activeEntities})
             </h2>
             <p className="text-xs text-[#9AA4B2]">
               {locale === "id"
@@ -646,7 +667,7 @@ export function OpsClient({
         <div className="lg:col-span-5 border border-[#262D3B] bg-[#141820] p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-serif text-xl text-[#F2ECE1]">
-              Subsidiary Levers (9 Entities)
+              Subsidiary Levers ({totalEntities} Entities)
             </h2>
             <select
               value={selectedSlug}
@@ -816,7 +837,7 @@ export function OpsClient({
       <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div className="border border-[#262D3B] bg-[#141820] p-5 space-y-3">
           <h2 className="font-serif text-xl text-[#F2ECE1]">
-            Recent Daily Subsidiary P&amp;L (All 9 Entities)
+            Recent Daily Subsidiary P&amp;L (All {totalEntities} Entities)
           </h2>
           {latestPnl.length === 0 ? (
             <p className="text-xs font-mono text-[#9AA4B2]">No P&amp;L rows yet.</p>

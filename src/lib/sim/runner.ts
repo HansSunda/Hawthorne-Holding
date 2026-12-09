@@ -14,7 +14,15 @@ function getPool(): Pool {
     if (!connectionString) {
       throw new Error("Missing DATABASE_URL environment variable.");
     }
-    sharedPool = new Pool({ connectionString, max: 3 });
+    sharedPool = new Pool({
+      connectionString,
+      max: 3,
+      idleTimeoutMillis: 15000,
+      connectionTimeoutMillis: 10000,
+    });
+    sharedPool.on("error", () => {
+      sharedPool = null;
+    });
   }
   return sharedPool;
 }
@@ -57,6 +65,7 @@ export async function advanceHoldingSimulation(
 
   try {
     await client.query("BEGIN");
+    await client.query("SET LOCAL lock_timeout = '15s'");
 
     const clockRes = await client.query<{
       current_sim_day: number;
